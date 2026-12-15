@@ -8,8 +8,8 @@ public static class MarkerVisual {
     public static bool UseFlatIcons => MapDrawContext.Current.Config is { IsGratis: true, MarkerStyle: 1 } config
         && config.Markers.IconStyle != MarkerIconStyle.Game;
 
-    public static bool UseFlatMarker(MarkerInfo marker) => UseFlatIcons
-        || MapDrawContext.Current.Config.IsGratis && PlayerDrawing.IsPlayerMarker(marker);
+    public static bool UseFlatMarker(MarkerInfo marker) => !ZoneAreaStyle.IsZoneArea(marker)
+        && (UseFlatIcons || MapDrawContext.Current.Config.IsGratis && PlayerDrawing.IsPlayerMarker(marker));
 
     public static float FlatSize(MarkerInfo marker) {
         var context = MapDrawContext.Current;
@@ -62,13 +62,8 @@ public static class MarkerVisual {
         var iconScale = config.IconScale;
         if (marker.IconId is 60401 or 60402)
             scale *= 2;
-        if (DrawHelpers.IsRegionIcon(marker.IconId)) {
-            if (!config.IsGratis)
-                scale = marker.Scale;
-            else
-                scale = ViewportMath.SymbolScale(scale);
-            iconScale = .42f;
-        }
+        if (DrawHelpers.IsRegionIcon(marker.IconId))
+            return ZoneAreaStyle.Size(context, marker) / 2 + new Vector2(2 * context.GlobalScale);
         return context.GetIcon(marker.IconId).Size * scale * iconScale / 2
             + new Vector2(2 * context.GlobalScale);
     }

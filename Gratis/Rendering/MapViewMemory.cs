@@ -72,6 +72,13 @@ public sealed class MapViewMemory {
             || scale is < .001f or > 100 || !float.IsFinite(offset.X) || !float.IsFinite(offset.Y))
             return false;
         var previous = Find(config, mapId);
+        if (!manual && previous is { Manual: true }) {
+            var lens = config.ActiveLens ?? "Explore";
+            if (previous.Lens == lens)
+                return false;
+            previous.Lens = lens;
+            return true;
+        }
         var pan = config.FollowPlayer ? null : (Vector2?)offset;
         var extent = ViewportMath.FrameExtent(frame);
         if (previous is not null && previous.Scale == scale && previous.Offset == pan && previous.FrameExtent == extent

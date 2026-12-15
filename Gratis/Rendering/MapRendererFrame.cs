@@ -13,6 +13,7 @@ public interface IMapRendererHost {
     double Now { get; }
     int FrameId { get; }
     uint MapId { get; }
+    uint MapTerritoryId => 0;
     ulong MapKey { get; }
     MapContentBounds? ContentBounds => null;
     bool SmallMapHint => false;
@@ -274,6 +275,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
 
     public void DrawBaseTexture() {
         MapDrawContext.Current.Spotlight = Spotlight;
+        MapDrawContext.Current.MarkerRendering.BeginMap(host.MapId);
         MapDrawContext.Current.SynchronizePvp();
         MapDrawContext.Current.Pvp.BeginFrame(MapDrawContext.Current.IsPvP, host.FrameId);
         MapDrawContext.Current.Motion.BeginMap(host.MapId, host.Now);
@@ -289,8 +291,11 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
     }
 
     public void DrawDynamicElements() {
-        if (host.Config.IsGratis && !viewportReady)
+        if (host.Config.IsGratis && !ViewportReady) {
+            MapDrawContext.Current.EdgePointers.Begin(this);
+            MapDrawContext.Current.MarkerTargets.Begin(this);
             return;
+        }
         var motion = MapDrawContext.Current.Motion;
         using var alpha = new MapMotion.AlphaScope(motion.ZoneProgress(host.Now));
         SpotlightDrawing.DrawMapOverlay(Spotlight, ImGui.GetWindowPos() + DrawPosition, Scale);

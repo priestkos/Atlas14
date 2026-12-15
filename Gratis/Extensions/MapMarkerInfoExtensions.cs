@@ -174,10 +174,13 @@ public static class MapMarkerInfoExtensions {
         }
     }
 
+    private static bool Inert(uint iconId) => DrawHelpers.IsDisallowedIcon(iconId)
+        && !(DrawHelpers.IsRegionIcon(iconId) && Rendering.MapDrawContext.Current.Config.IsGratis);
+
     private static void OnMapLinkMarkerClicked(ref MapMarkerInfo marker) {
         if (marker.DataKey is 0)
             return;
-        if (DrawHelpers.IsDisallowedIcon(marker.MapMarker.IconId))
+        if (Inert(marker.MapMarker.IconId))
             return;
 
         System.IntegrationsController.OpenMap(marker.DataKey);
@@ -221,7 +224,7 @@ public static class MapMarkerInfoExtensions {
     private static string GetMapLinkTooltip(ref MapMarkerInfo marker) {
         if (marker.DataKey is 0)
             return string.Empty;
-        if (DrawHelpers.IsDisallowedIcon(marker.MapMarker.IconId))
+        if (Inert(marker.MapMarker.IconId))
             return string.Empty;
 
         var map = Service.DataManager.GetExcelSheet<Map>().GetRow(marker.DataKey);
@@ -275,7 +278,7 @@ public static class MapMarkerInfoExtensions {
 
     private static Func<string?> GetMarkerPrimaryTooltip(MapMarkerInfo marker, CachedText tooltipText,
         NativeCallbacks callbacks) {
-        if (DrawHelpers.IsDisallowedIcon(marker.MapMarker.IconId))
+        if (Inert(marker.MapMarker.IconId))
             return EmptyText;
         if (!System.SystemConfig.ShowMiscTooltips)
             return EmptyText;

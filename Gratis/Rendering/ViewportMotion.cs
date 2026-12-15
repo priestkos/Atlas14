@@ -11,6 +11,7 @@ public sealed class ViewportMotion {
     public Spotlight Spotlight { get; } = new();
     public Vector2 SpotlightTargetTexture, SpotlightPlayerTexture;
     public float? PendingZoom { get; private set; }
+    internal Vector2 ZoomCursor => zoomCursor;
     private Vector2 followVelocity, zoomCursor;
     public Vector2 FollowZoomOffset;
     private float zoomVelocity;
@@ -48,6 +49,10 @@ public sealed class ViewportMotion {
     public void Cancel() {
         CancelPan();
         followVelocity = Vector2.Zero;
+        CancelZoom();
+    }
+
+    internal void CancelZoom() {
         zoomVelocity = 0;
         PendingZoom = null;
     }

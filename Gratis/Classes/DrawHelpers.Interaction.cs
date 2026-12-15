@@ -9,7 +9,40 @@ using Gratis.Rendering;
 namespace Gratis.Classes;
 
 public static partial class DrawHelpers {
-    private static void ProcessInteractions(MarkerInfo marker) {
+    private static (uint Icon, uint Data) zonePress;
+    private static Vector2 zonePressAt;
+    private static int zonePressFrame;
+
+    private static void ProcessZoneClick(MarkerInfo marker, global::System.Action open) {
+        var key = (marker.IconId, marker.DataId ?? 0);
+        var frame = ImGui.GetFrameCount();
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Left)) {
+            zonePress = key;
+            zonePressAt = ImGui.GetMousePos();
+            zonePressFrame = frame;
+            return;
+        }
+
+        if (zonePress != key || zonePressFrame < frame - 1)
+            return;
+        var tolerance = 4 * MapDrawContext.Current.GlobalScale;
+        if (ImGui.IsMouseDragging(ImGuiMouseButton.Left)
+            || Vector2.DistanceSquared(ImGui.GetMousePos(), zonePressAt) > tolerance * tolerance) {
+            zonePress = default;
+            return;
+        }
+        if (ImGui.IsMouseReleased(ImGuiMouseButton.Left)) {
+            zonePress = default;
+            if (ImGui.IsItemHovered())
+                open();
+        }
+        else if (ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            zonePressFrame = frame;
+        else
+            zonePress = default;
+    }
+
+    private static void ProcessInteractions(MarkerInfo marker, bool clickOnRelease = false) {
         if (MapDrawContext.Current.Config is { IsGratis: true, GratisContextMenu: true }) {
             MapDrawContext.Current.ContextMenu.Observe(marker);
             if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
@@ -19,8 +52,11 @@ public static partial class DrawHelpers {
             rightClickAction.Invoke();
         }
 
-        if (marker is { OnLeftClicked: { } leftClickAction } && ImGui.IsItemClicked(ImGuiMouseButton.Left)) {
-            leftClickAction.Invoke();
+        if (marker is { OnLeftClicked: { } leftClickAction }) {
+            if (clickOnRelease)
+                ProcessZoneClick(marker, leftClickAction);
+            else if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
+                leftClickAction.Invoke();
         }
     }
 

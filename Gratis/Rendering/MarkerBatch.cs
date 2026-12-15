@@ -68,12 +68,13 @@ public sealed class MarkerBatch {
             return true;
         if (count == entries.Length)
             Array.Resize(ref entries, count * 2);
-        var keep = MarkerRelevance.IsProtected(marker) || MapDrawContext.Current.Spotlight?.Matches(marker) == true;
+        var keep = !ZoneAreaStyle.IsZoneArea(marker)
+            && (MarkerRelevance.IsProtected(marker) || MapDrawContext.Current.Spotlight?.Matches(marker) == true);
         entries[count] = new Entry {
             Marker = marker, Center = marker.Position + marker.Offset,
             HalfSize = keep ? MarkerVisual.HalfSize(marker) : Vector2.Zero,
             Category = FlatMarkerDrawing.Category(marker), Protected = keep,
-            Clusterable = !keep && MapDrawContext.Current.Config.Markers.Declutter
+            Clusterable = !keep && !ZoneAreaStyle.IsZoneArea(marker) && MapDrawContext.Current.Config.Markers.Declutter
                 && MapDrawContext.Current.Visibility.State(MarkerVisibility.Group(marker),
                     MarkerVisibility.IsPriority(marker)) == MarkerVisibilityState.Normal,
             Root = count, Count = 1, Next = -1, Tail = count, CellNext = -1,
@@ -181,7 +182,7 @@ public sealed class MarkerBatch {
         if (!Enabled)
             return;
         Resolve();
-        for (var tier = -1; tier <= 3; tier++)
+        for (var tier = MarkerOrder.ZoneAreaTier; tier <= 3; tier++)
             for (var i = 0; i < count; i++) {
                 if (MarkerOrder.Tier(entries[i].Marker) != tier || entries[i].Root != i)
                     continue;

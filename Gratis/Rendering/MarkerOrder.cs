@@ -3,7 +3,10 @@ using Gratis.Classes;
 namespace Gratis.Rendering;
 
 public static class MarkerOrder {
+    public const int ZoneAreaTier = -2;
+
     public static int Tier(MarkerInfo marker) {
+        if (ZoneAreaStyle.IsZoneArea(marker)) return ZoneAreaTier;
         var family = MarkerIcon.Family(marker);
         if (family == MarkerIconFamily.Pet && !marker.IsTarget) return -1;
         if (family == MarkerIconFamily.Player) return 3;

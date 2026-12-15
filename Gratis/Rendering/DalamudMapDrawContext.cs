@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -98,12 +99,25 @@ internal sealed partial class DalamudMapDrawContext : MapDrawContext, IDisposabl
     public override MapColourPreset ActiveColourPreset => System.SystemConfig.MapColour?.Preset
         ?? MapColourPreset.Original;
 
+    public override MapColourParameters ActiveColourParameters => System.SystemConfig.MapColour?.Parameters
+        ?? MapColourParameters.Identity;
+
     public override void ZoomCluster(Vector2 position, float scale) =>
         System.MapRenderer.ZoomToCluster(position, scale);
 
     public override float GlobalScale => ImGuiHelpers.GlobalScale;
 
     public override unsafe float MapSizeFactor => AgentMap.Instance()->SelectedMapSizeFactorFloat;
+
+    private readonly Dictionary<uint, string> regionIconPaths = [];
+
+    internal override string? RegionIconPath(uint id) {
+        if (regionIconPaths.TryGetValue(id, out var path))
+            return path;
+        if (!Service.TextureProvider.TryGetIconPath(new GameIconLookup(id), out path))
+            return null;
+        return regionIconPaths[id] = path;
+    }
 
     public override DrawTexture GetIcon(uint id) {
         if (!Service.TextureProvider.TryGetFromGameIcon(new GameIconLookup(id), out var shared))

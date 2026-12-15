@@ -32,5 +32,6 @@ public class MarkerInfo {
     public bool IsHovered { get; internal set; }
     public bool IsSpotlighted { get; internal set; }
     public FateDisplay? FateProgress { get; set; }
+    public ElevationDirection Elevation { get; set; }
     public uint MotionRevision { get; set; }
 }

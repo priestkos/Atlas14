@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Text;
 using Gratis.Classes;
 #if GRATIS_PREVIEW
@@ -16,11 +17,26 @@ public enum MarkerDrawPath {
 public sealed class MarkerRendering {
     private readonly int[] counts = new int[6];
     private readonly Sample[] samples = new Sample[4];
+    private readonly Area[] areas = new Area[12];
+    private readonly record struct Area(uint Icon, Vector2 Texture, Vector2 Size, float Zoom);
+    private uint areaMap;
+    private int areaCount;
     private readonly record struct Sample(uint Icon, MarkerIconFamily Family, char Glyph, float Pixels, bool Handle);
     private int frame = -1, sampleCount;
-    private bool glyphs;
+    private bool glyphs, checkedFont;
     private char missingGlyph;
     public int Count(MarkerDrawPath path) => counts[(int)path];
+    internal void BeginMap(uint map) {
+        areaMap = map;
+        areaCount = 0;
+        ResetCounts();
+    }
+
+    internal void RecordArea(MarkerInfo marker, Vector2 texture, Vector2 size) {
+        if (areaCount < areas.Length)
+            areas[areaCount] = new(marker.IconId, texture, size, marker.Scale);
+        areaCount++;
+    }
     public bool UseGlyphs {
         get {
             BeginFrame();
@@ -28,15 +44,20 @@ public sealed class MarkerRendering {
         }
     }
 
-    public void BeginFrame() {
-        var next = ImGui.GetFrameCount();
-        if (frame == next)
-            return;
-        frame = next;
+    private void ResetCounts() {
+        frame = ImGui.GetFrameCount();
         Array.Clear(counts);
         sampleCount = 0;
         missingGlyph = '\0';
-        glyphs = false;
+        glyphs = checkedFont = false;
+    }
+
+    public void BeginFrame() {
+        if (frame != ImGui.GetFrameCount())
+            ResetCounts();
+        if (checkedFont)
+            return;
+        checkedFont = true;
         var context = MapDrawContext.Current;
         if (!context.Config.IsGratis || context.Config.Markers.IconStyle != MarkerIconStyle.Icons)
             return;
@@ -76,6 +97,13 @@ public sealed class MarkerRendering {
             message.Append($"; fallback icon={sample.Icon} family={sample.Family} glyph=U+{(int)sample.Glyph:X4} "
                 + $"pixels={sample.Pixels:0.##}->{TextDrawing.PixelSize(sample.Pixels)} "
                 + $"handle={(sample.Handle ? "ready" : "unavailable/pending")}");
+        }
+        if (context.Config.IsGratis) {
+            message.Append($" areas map={areaMap} drawn={areaCount}");
+            for (var i = 0; i < Math.Min(areaCount, areas.Length); i++) {
+                var a = areas[i];
+                message.Append($" {a.Icon}={a.Texture.X}x{a.Texture.Y}→{a.Size.X:0.#}x{a.Size.Y:0.#}@{a.Zoom:0.####}");
+            }
         }
         return message.ToString();
     }

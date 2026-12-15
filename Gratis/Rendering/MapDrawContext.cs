@@ -94,6 +94,7 @@ public abstract class MapDrawContext {
     public abstract float GlobalScale { get; }
     public abstract float MapSizeFactor { get; }
     public abstract DrawTexture GetIcon(uint id);
+    internal virtual string? RegionIconPath(uint id) => null;
     public virtual bool IconPlated(uint id) => false;
     public virtual DrawTexture GetExpansionCrest(uint id) => GetIcon(id);
     public abstract bool PrepareMarker(MarkerInfo marker);
@@ -113,6 +114,7 @@ public abstract class MapDrawContext {
     public abstract bool IconButton(ToolbarAction action, string id, string tooltip);
     public abstract float SettingsButtonWidth { get; }
     public virtual MapColourPreset ActiveColourPreset => MapColourPreset.Original;
+    public virtual MapColourParameters ActiveColourParameters => MapColour.Preset(ActiveColourPreset);
     public virtual bool TryBlurBehind(ImDrawListPtr list, Vector2 min, Vector2 max, float rounding, float radius,
         float opacity = 1, bool prepend = false) =>
         false;

@@ -21,8 +21,11 @@ public unsafe partial class MapRenderer {
 
     private void DrawColouredMapImage(IDalamudTextureWrap original, string source, Func<MapColourPixels> load) {
         var coloured = ColourFor(mapColours, source, original, load, out var pending);
-        if (!pending)
-            DrawMapImage(coloured ?? original);
+        var tint = coloured is null ? default : new DrawTexture(coloured.Handle, coloured.Size);
+        var image = MapTerrain.Display(new(original.Handle, original.Size), tint, pending, System.SystemConfig.IsGratis);
+        terrainTrace.Display(original.Size, image, tint, pending);
+        if (image.Handle != default)
+            frame.DrawMapImage(image);
     }
 
     internal static IDalamudTextureWrap? ColourFor(MapColourTextureCache cache, string source, IDalamudTextureWrap original,

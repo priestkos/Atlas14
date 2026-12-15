@@ -15,6 +15,12 @@ public static class MapMarkerDataExtensions {
         if (agent != null && !Rendering.EventMarkerScope.Shows(marker.ObjectiveId, marker.MapId, agent->SelectedMapId))
             return;
         var questObjective = marker.ObjectiveId != 0 && Rendering.MarkerRelevance.IsActive(marker.ObjectiveId);
+        var elevation = Rendering.ElevationDirection.Level;
+        if (agent != null && marker.ObjectiveId != 0 && Rendering.MapDrawContext.Current.Config.IsGratis
+            && Rendering.ElevationArrow.Applies(marker.ObjectiveId, agent->SelectedMapId, agent->CurrentMapId,
+                agent->SelectedTerritoryId, agent->CurrentTerritoryId)
+            && Service.ObjectTable.LocalPlayer is { } player)
+            elevation = Rendering.ElevationArrow.Classify(marker.Position.Y, player.Position.Y);
 
         var position = marker.Position.AsMapVector() * DrawHelpers.GetMapScaleFactor()
             - DrawHelpers.GetMapOffsetVector() + DrawHelpers.GetMapCenterOffsetVector();
@@ -31,6 +37,7 @@ public static class MapMarkerDataExtensions {
             IsDynamicMarker = true,
             ObjectiveId = marker.ObjectiveId,
             IsObjective = questObjective,
+            Elevation = elevation,
             MarkerType = (MarkerType)marker.MarkerType,
             DataId = marker.DataId,
             IsRelevant = marker.ObjectiveId == 0 || marker.MarkerType != 0 || questObjective,

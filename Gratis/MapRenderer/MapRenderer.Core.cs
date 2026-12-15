@@ -41,6 +41,12 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
     private string blendedPath = string.Empty;
     private Task<Rendering.MapLayerPixels?>? blendedWork;
     private readonly MapContentCache mapContents = new(path => LoadMapPixels(path));
+    private readonly Rendering.MapTerrain terrain = new(ReadTerrain);
+    private readonly Rendering.TerrainTrace terrainTrace = new();
+    private static Rendering.TerrainSheet ReadTerrain(uint mapId) =>
+        Service.DataManager.GetExcelSheet<global::Lumina.Excel.Sheets.Map>().GetRowOrDefault(mapId) is { } row
+            ? new(row.Id.ExtractText(), new(row.OffsetX, row.OffsetY), row.SizeFactor / 100f, row.TerritoryType.RowId)
+            : default;
     private Rendering.MapContentBounds? contentBounds;
     private bool nativeTextureReady;
     private long viewSession = global::System.Diagnostics.Stopwatch.GetTimestamp();
@@ -76,6 +82,7 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
     double Rendering.IMapRendererHost.Now => ImGui.GetTime();
     int Rendering.IMapRendererHost.FrameId => ImGui.GetFrameCount();
     uint Rendering.IMapRendererHost.MapId => AgentMap.Instance()->SelectedMapId;
+    uint Rendering.IMapRendererHost.MapTerritoryId => terrain.ForMap(AgentMap.Instance()->SelectedMapId).Territory;
     ulong Rendering.IMapRendererHost.MapKey => ((ulong)AgentMap.Instance()->SelectedTerritoryId << 32)
         | AgentMap.Instance()->SelectedMapId;
     Rendering.MapContentBounds? Rendering.IMapRendererHost.ContentBounds => contentBounds;
@@ -118,38 +125,40 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
         var changing = !Service.ClientState.IsLoggedIn || Service.ObjectTable.LocalPlayer == null
             || Service.Condition[global::Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas]
             || Service.Condition[global::Dalamud.Game.ClientState.Conditions.ConditionFlag.BetweenAreas51];
-        var hasMap = agent->SelectedMapId != 0;
-        var hasPath = agent->SelectedMapPath.Length > 0;
+        var selected = agent->SelectedMapId;
+        var hasMap = selected != 0;
+        var origin = new Vector2(-agent->SelectedOffsetX, -agent->SelectedOffsetY);
+        var factor = agent->SelectedMapSizeFactorFloat;
+        var paths = terrain.Resolve(selected,
+            agent->SelectedMapPath.Length > 0 ? $"{agent->SelectedMapPath.ToString()}.tex" : "",
+            agent->SelectedMapBgPath.Length > 0 ? $"{agent->SelectedMapBgPath.ToString()}.tex" : "",
+            System.SystemConfig.IsGratis, origin, factor);
+        terrainTrace.Begin(selected, agent->SelectedTerritoryId, agent->CurrentMapId, agent->CurrentTerritoryId,
+            origin, factor, System.SystemConfig.IsGratis ? terrain.ForMap(selected) : default,
+            agent->SelectedMapPath.Length > 0, paths);
+        var hasPath = paths.Foreground.Length > 0;
         if (!hasMap || !hasPath) {
             var territory = Service.DataManager.GetExcelSheet<global::Lumina.Excel.Sheets.TerritoryType>()
                 .GetRowOrDefault(agent->SelectedTerritoryId);
             var map = Service.DataManager.GetExcelSheet<global::Lumina.Excel.Sheets.Map>()
-                .GetRowOrDefault(agent->SelectedMapId);
+                .GetRowOrDefault(selected);
             changing |= agent->SelectedTerritoryId == 0 || (!hasMap
                 ? territory == null || territory.Value.Map.RowId != 0
-                : map is { } selected && selected.Id.ToString().Length > 0);
+                : map is { } row && row.Id.ToString().Length > 0);
             contentBounds = null;
-            Rendering.UnavailableDrawing.Map(Rendering.UnavailableReason.MapState(false, changing,
-                hasMap, hasPath, false));
+            var unavailable = Rendering.UnavailableReason.MapState(false, changing, hasMap, hasPath, false);
+            terrainTrace.End(unavailable);
+            Rendering.UnavailableDrawing.Map(unavailable);
             return;
         }
         var failed = false;
+        var foregroundPath = paths.Foreground;
+        var layered = paths.Background.Length > 0;
         contentBounds = System.SystemConfig.IsGratis && System.SystemConfig.FitSmallRoomsToContent
-            ? mapContents.Get(AgentMap.Instance()->SelectedMapId,
-                $"{AgentMap.Instance()->SelectedMapPath.ToString()}.tex")
+            ? mapContents.Get(selected, foregroundPath)
             : null;
-        if (AgentMap.Instance()->SelectedMapBgPath.Length is 0) {
-            var path = $"{agent->SelectedMapPath.ToString()}.tex";
-            var shared = Service.TextureProvider.GetFromGame(path);
-            if (shared.TryGetWrap(out var texture, out var error)) {
-                nativeTextureReady = texture.Handle != default && texture.Width >= 16 && texture.Height >= 16;
-                if (nativeTextureReady) DrawColouredMapImage(texture, path, () => LoadMapPixels(path));
-            }
-            failed = error != null || texture != null && !nativeTextureReady;
-        }
-        else {
-            var foregroundPath = $"{AgentMap.Instance()->SelectedMapPath.ToString()}.tex";
-            var backgroundPath = $"{AgentMap.Instance()->SelectedMapBgPath.ToString()}.tex";
+        if (layered) {
+            var backgroundPath = paths.Background;
             var source = backgroundPath + "|" + foregroundPath;
             if (blendedPath != source) {
                 blendedTexture?.Dispose();
@@ -173,20 +182,33 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
 
             failed = blendedWork == null && blendedTexture == null;
             if (blendedTexture is not null) {
-                nativeTextureReady = blendedTexture.Handle != default && blendedTexture.Width >= 16
-                    && blendedTexture.Height >= 16;
+                nativeTextureReady = Rendering.MapTerrain.Ready(new(blendedTexture.Handle, blendedTexture.Size));
                 if (nativeTextureReady)
                     DrawColouredMapImage(blendedTexture, source, () => LoadMapPixels(foregroundPath, backgroundPath));
                 else
                     failed = true;
             }
         }
-        Rendering.UnavailableDrawing.Map(Rendering.UnavailableReason.MapState(nativeTextureReady, changing,
-            hasMap, hasPath, failed));
+        var useForeground = Rendering.MapTerrain.UseForeground(layered, nativeTextureReady, System.SystemConfig.IsGratis);
+        if (useForeground) {
+            var shared = Service.TextureProvider.GetFromGame(foregroundPath);
+            if (shared.TryGetWrap(out var texture, out var error)) {
+                var original = new Rendering.DrawTexture(texture.Handle, texture.Size);
+                nativeTextureReady = Rendering.MapTerrain.Ready(original);
+                if (nativeTextureReady) {
+                    if (layered && blendedWork != null) {
+                        terrainTrace.Display(original.Size, original);
+                        frame.DrawMapImage(original);
+                    } else
+                        DrawColouredMapImage(texture, foregroundPath, () => LoadMapPixels(foregroundPath));
+                }
+            }
+            failed = (!layered || blendedWork == null) && (error != null || texture != null && !nativeTextureReady);
+        }
+        var availability = Rendering.UnavailableReason.MapState(nativeTextureReady, changing, hasMap, hasPath, failed);
+        terrainTrace.End(availability, layered, useForeground, blendedWork != null, frame.ViewportReady);
+        Rendering.UnavailableDrawing.Map(availability);
     }
-
-    private void DrawMapImage(IDalamudTextureWrap texture) =>
-        frame.DrawMapImage(new Rendering.DrawTexture(texture.Handle, texture.Size));
 
     internal static Rendering.MapLayerPixels? BlendPixels(string vanillaBgPath, string vanillaFgPath) {
         try {

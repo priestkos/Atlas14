@@ -139,7 +139,7 @@ public sealed class MarkerVisibility {
     public MarkerVisibilityState State(MarkerGroup group, bool priority = false) =>
         Resolve(initialized ? states[(int)group] : MarkerVisibilityState.Normal, Overrides[(int)group], priority, Peek);
     public Vector2 Visual(MarkerInfo marker) {
-        if (!MapDrawContext.Current.Config.IsGratis)
+        if (!MapDrawContext.Current.Config.IsGratis || ZoneAreaStyle.IsZoneArea(marker))
             return Vector2.One;
         var group = Group(marker);
         var priority = IsPriority(marker);
@@ -153,6 +153,8 @@ public sealed class MarkerVisibility {
     }
 
     public void Count(MarkerInfo marker) {
+        if (ZoneAreaStyle.IsZoneArea(marker))
+            return;
         var group = (int)Group(marker);
         Counts[group]++;
         if (IsPriority(marker))

@@ -25,7 +25,9 @@ public partial class MapRenderer {
         foreach (ref readonly var marker in agent->EventMarkers.AsSpan())
             rows.Add(new(marker.ObjectiveId, marker.MapId, marker.TerritoryTypeId, marker.IconId, marker.Position.Y,
                 marker.Flags));
-        return Rendering.EventMarkerScope.Summary(rows, agent->SelectedMapId, agent->SelectedTerritoryId);
+        var onPlayerMap = agent->SelectedMapId == agent->CurrentMapId;
+        return Rendering.EventMarkerScope.Summary(rows, agent->SelectedMapId, agent->SelectedTerritoryId,
+            playerY: onPlayerMap ? Service.ObjectTable.LocalPlayer?.Position.Y : null);
     }
 
     private unsafe void DrawDynamicMarkers() {

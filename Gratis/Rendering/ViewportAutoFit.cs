@@ -8,6 +8,7 @@ public enum ViewportViewMode {
 
 public sealed class ViewportAutoFit {
     private ulong? map;
+    internal ulong? MapKey => map;
     private long session;
     private (Vector2 Frame, Vector2 Texture, float Dpi, float UiScale, MapContentBounds? Content, bool Circle,
         bool ContentFit, bool Clamp, bool Resize)
@@ -20,8 +21,9 @@ public sealed class ViewportAutoFit {
     public double LastFitAt { get; private set; } = double.NaN;
     public double EvaluatedAt { get; private set; } = double.NaN;
     public double ManualAt { get; private set; } = double.NaN;
+    public bool Matches(ulong key, long generation) => map == key && session == generation;
     public bool Observe(ulong key, long generation, double now) {
-        if (map == key && session == generation)
+        if (Matches(key, generation))
             return false;
         map = key;
         session = generation;

@@ -76,6 +76,20 @@ public static class MapColour {
 
     private static Vector3 Rgb(int r, int g, int b) => new Vector3(r, g, b) / 255;
 
+    public static Vector3 Sample(MapColourParameters parameters, Vector3 colour) {
+        if (parameters.IsIdentity)
+            return colour;
+        Span<byte> input = stackalloc byte[4];
+        Span<byte> output = stackalloc byte[4];
+        var scaled = Vector3.Clamp(colour, Vector3.Zero, Vector3.One) * 255 + new Vector3(.5f);
+        input[0] = (byte)scaled.X;
+        input[1] = (byte)scaled.Y;
+        input[2] = (byte)scaled.Z;
+        input[3] = 255;
+        new Transform(parameters).Apply(input, output, false);
+        return new Vector3(output[0], output[1], output[2]) / 255;
+    }
+
     public static byte[] Apply(byte[] rgba, MapColourParameters parameters, bool premultiplied = false,
         CancellationToken cancellationToken = default) {
         if (rgba.Length % 4 != 0)

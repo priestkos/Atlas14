@@ -7,7 +7,8 @@ public unsafe partial class MapRenderer {
         frame.UpdateFollowInteraction(interacting, hovered, focused);
     public void InteractWithViewport(bool drag = false) => frame.InteractWithViewport(drag);
     public void PanViewport(Vector2 delta) => frame.PanViewport(delta);
-    public string TakeMotionDiagnostics() => frame.TakeMotionDiagnostics() + " " + HeadingDiagnostics();
+    public string TakeMotionDiagnostics() => frame.TakeMotionDiagnostics() + " " + HeadingDiagnostics()
+        + (System.SystemConfig.IsGratis ? " " + terrainTrace.Describe() : "");
     public void PingTexturePosition(Vector2 position) => frame.PingTexturePosition(position);
     public void LocatePlayer() {
         if (Service.ObjectTable.LocalPlayer is not { } player)

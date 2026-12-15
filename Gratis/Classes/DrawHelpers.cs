@@ -37,7 +37,8 @@ public static partial class DrawHelpers {
             }
         }
 
-        if (!MapShape.Contains(marker.Position + marker.Offset + ImGui.GetWindowPos()))
+        if ((!context.Config.IsGratis || !ZoneAreaStyle.IsZoneArea(marker))
+            && !MapShape.Contains(marker.Position + marker.Offset + ImGui.GetWindowPos()))
             return;
 
         if (marker.Position.X < 0.0f || marker.Position.X > 2048.0f * marker.Scale || marker.Position.Y < 0.0f
@@ -53,7 +54,7 @@ public static partial class DrawHelpers {
             return;
         if (context.Config.IsGratis) {
             var center = marker.Position + marker.Offset + ImGui.GetWindowPos();
-            var half = MarkerVisual.HalfSize(marker);
+            var half = ZoneAreaStyle.IsZoneArea(marker) ? ZoneAreaStyle.TargetHalf(context) : MarkerVisual.HalfSize(marker);
             marker.IsHovered = !context.QuestLog.InputActive
                 && ImGui.IsMouseHoveringRect(center - half, center + half, false) && ImGui.IsWindowHovered();
         }
@@ -83,6 +84,13 @@ public static partial class DrawHelpers {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.MarkerDraw);
         if (!PvpMapPolicy.Allows(MapDrawContext.Current.IsPvP, marker))
             return;
+        if (ZoneAreaStyle.TryDraw(marker, out var zoneDrawn)) {
+            if (zoneDrawn && !MapDrawContext.Current.WindowMoveInputBlocked) {
+                ProcessInteractions(marker, clickOnRelease: true);
+                DrawTooltip(marker);
+            }
+            return;
+        }
         var alpha = MarkerVisual.Alpha(marker);
         if (marker.IsFlag)
             alpha *= MapDrawContext.Current.FlagArrival.FlagAlpha;
@@ -121,6 +129,8 @@ public static partial class DrawHelpers {
         }
         AetheryteAttunementDrawing.Ring(marker);
         FateProgress.Draw(marker);
+        if (context.Config.IsGratis && !MarkerVisual.UseFlatMarker(marker))
+            ElevationArrow.DrawOnIcon(marker);
         if (context.Config.IsGratis && MarkerOrder.Tier(marker) > 0) {
             var center = marker.Position + marker.Offset + ImGui.GetWindowPos();
             var half = MarkerVisual.HalfSize(marker) + new Vector2(context.GlobalScale);

@@ -7,7 +7,8 @@ public sealed partial class MapRendererFrame {
     private bool viewportReady, sawLocks, previousZoomLock, previousCenterLock;
     private MapContentBounds? roomBounds;
     private RememberedMapView? restoredMetadata;
-    public bool ViewportReady => viewportReady;
+    public bool ViewportReady => viewportReady && (!host.Config.IsGratis || AutoFit.Matches(host.MapKey, host.ViewSession));
+    internal (ulong Key, long Session) ViewIdentity => (host.MapKey, host.ViewSession);
     private static bool ValidSize(Vector2 size) => float.IsFinite(size.X) && float.IsFinite(size.Y) && size.X > 1
         && size.Y > 1;
     public ViewportMath.ZoomLimits ZoomLimits =>
@@ -21,8 +22,11 @@ public sealed partial class MapRendererFrame {
         + $"markerScale={ViewportMath.SymbolScale(Scale):0.##} clamp=0.6..1.5 {AutoFit.Diagnostics()}";
 
     private void ObserveViewIdentity() {
+        var previous = AutoFit.MapKey;
+        var manual = AutoFit.Mode == ViewportViewMode.Manual;
         if (!host.Config.IsGratis || !AutoFit.Observe(host.MapKey, host.ViewSession, host.Now))
             return;
+        ResolveRememberedTerritory(previous, manual);
         viewportTextureSize = Vector2.Zero;
         viewportReady = false;
         roomBounds = null;
@@ -49,6 +53,8 @@ public sealed partial class MapRendererFrame {
         config.ViewportSmallMap = false;
         if (!config.IsGratis)
             return;
+        if (config.ZoomLocked && viewportMotion.PendingZoom.HasValue)
+            viewportMotion.CancelZoom();
         if (sawLocks && ((!previousZoomLock && config.ZoomLocked) || (!previousCenterLock && config.LockCenterOnMap)))
             UseManualView("viewport locked");
         sawLocks = true;
