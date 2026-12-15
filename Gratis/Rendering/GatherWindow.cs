@@ -81,23 +81,29 @@ public static class GatherWindow {
         Evaluate(unixSeconds, slots) is { } r ? Format(r.Up, r.Seconds) : null;
 }
 
-public sealed class GatherWindowCache(Func<uint, GatherSlot[]?> loader) {
-    private sealed class Entry(GatherSlot[]? slots) {
+public sealed class GatherWindowCache(Func<uint, GatherSlot[]?> loader, Func<uint, string?>? itemsLoader = null) {
+    private sealed class Entry(GatherSlot[]? slots, string? items) {
         public readonly GatherSlot[]? Slots = slots;
+        public readonly string? Items = items;
         public long Second = long.MinValue;
         public string? Text;
     }
 
     private readonly Dictionary<uint, Entry> entries = [];
 
+    internal static bool ShowsHover(MapDrawingConfig config) => config.IsGratis && config.Markers.ShowGatherWindows;
+
     public string? Text(uint nodeId, long unixSeconds) {
-        if (!entries.TryGetValue(nodeId, out var entry))
-            entries[nodeId] = entry = new Entry(loader(nodeId));
+        if (!entries.TryGetValue(nodeId, out var entry)) {
+            var slots = loader(nodeId);
+            entries[nodeId] = entry = new Entry(slots, slots is { Length: > 0 } ? itemsLoader?.Invoke(nodeId) : null);
+        }
         if (entry.Slots is not { Length: > 0 })
             return null;
         if (entry.Second != unixSeconds) {
             entry.Second = unixSeconds;
-            entry.Text = GatherWindow.Describe(unixSeconds, entry.Slots);
+            var window = GatherWindow.Describe(unixSeconds, entry.Slots);
+            entry.Text = window is null || entry.Items is null ? window : window + "\n" + entry.Items;
         }
         return entry.Text;
     }

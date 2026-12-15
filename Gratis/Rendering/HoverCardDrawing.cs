@@ -6,6 +6,7 @@ using ImGuiNET;
 using Dalamud.Bindings.ImGui;
 #endif
 using Math = global::System.Math;
+using MathF = global::System.MathF;
 
 namespace Gratis.Rendering;
 
@@ -23,8 +24,10 @@ public static class HoverCardDrawing {
 
     private static readonly List<Entry> queued = [], shown = [];
     private static readonly Columns[] columns = [new(), new(), new(), new()];
-    private static readonly (Entry Entry, float Swatch, Vector2 Primary, Vector2 Secondary)[] layout =
-        new (Entry, float, Vector2, Vector2)[MaxRows];
+    private readonly record struct Row(Entry Entry, float Swatch, Vector2 Primary, Vector2 Secondary) {
+        public float Height(float scale) => Primary.Y + (Secondary.Y > 0 ? 4 * scale + Secondary.Y : 0);
+    }
+    private static readonly Row[] layout = new Row[MaxRows];
     private static MapDrawContext? owner;
     private static int queuedFrame = -1;
     private static Vector2 mouse;
@@ -93,12 +96,17 @@ public static class HoverCardDrawing {
         var titleSize = 14 * scale;
         var secondarySize = 12 * scale;
         var rowGap = 10 * scale;
-        var rows = Math.Min(shown.Count, MaxRows);
+        var position = mouse + new Vector2(24, 24 + (UiMotion.Full ? 4 * (1 - fade) : 0)) * scale;
+        var above = mouse.Y - 24 * scale - viewport.Pos.Y - margin.Y;
+        var below = viewport.Pos.Y + viewport.Size.Y - margin.Y - position.Y;
+        var minimum = titleSize + rowGap + secondarySize;
+        padding.Y = Math.Clamp((available.Y - minimum) / 2, 0, padding.Y);
+        var budget = Math.Min(available.Y - padding.Y * 2,
+            Math.Max(minimum, Math.Max(above, below) - padding.Y * 2));
+        var rows = 0;
         Rows = shown.Count;
-        var hidden = shown.Count - rows;
-        var width = 0f;
         var height = 0f;
-        for (var i = 0; i < rows; i++) {
+        for (var i = 0; i < Math.Min(shown.Count, MaxRows); i++) {
             var entry = shown[i];
             var swatch = context.Config.HoverCardSwatch && entry.Category.HasValue ? 24 * scale : 0;
             var wrap = Math.Max(1, Math.Min(300 * scale, available.X - padding.X * 2 - swatch));
@@ -110,20 +118,34 @@ public static class HoverCardDrawing {
                 secondary = string.IsNullOrEmpty(entry.Secondary) ? Vector2.Zero
                     : split ? MeasureColumns(i, secondarySize, wrap, scale)
                     : DrawBinding.MeasureText(secondarySize, entry.Secondary, wrap);
-            layout[i] = (entry, swatch, primary, secondary);
-            width = Math.Max(width, Math.Max(primary.X, secondary.X) + swatch);
-            height += primary.Y + (secondary.Y > 0 ? 4 * scale + secondary.Y : 0) + (i > 0 ? rowGap : 0);
+            layout[i] = new(entry, swatch, primary, secondary);
+            height += layout[i].Height(scale) + (i > 0 ? rowGap : 0);
+            rows++;
+            if (height > budget) break;
         }
-        var more = hidden > 0 ? $"+{hidden} more here" : "";
-        Vector2 moreSize = Vector2.Zero;
-        if (more.Length > 0)
+        var more = "";
+        var width = 0f;
+        var trimmed = false;
+        if (rows < shown.Count || height > budget) {
+            var bodyBudget = budget - rowGap - secondarySize;
+            while (rows > 1 && height > bodyBudget)
+                height -= rowGap + layout[--rows].Height(scale);
+            if (height > bodyBudget) {
+                trimmed = true;
+                layout[0] = TrimFirst(layout[0], bodyBudget, titleSize, secondarySize, scale);
+                height = layout[0].Height(scale);
+            }
+            var hidden = shown.Count - rows;
+            more = hidden == 0 ? "…" : trimmed ? $"…  +{hidden} more here" : $"+{hidden} more here";
             using (context.GetChromeFont(secondarySize, ChromeFontRole.Body)?.Push()) {
-                moreSize = DrawBinding.MeasureText(secondarySize, more);
-                width = Math.Max(width, moreSize.X);
+                var moreSize = DrawBinding.MeasureText(secondarySize, more);
+                width = moreSize.X;
                 height += rowGap + moreSize.Y;
             }
+        }
+        for (var i = 0; i < rows; i++)
+            width = Math.Max(width, Math.Max(layout[i].Primary.X, layout[i].Secondary.X) + layout[i].Swatch);
         var size = Vector2.Min(new Vector2(width, height) + padding * 2, available);
-        var position = mouse + new Vector2(24, 24 + (UiMotion.Full ? 4 * (1 - fade) : 0)) * scale;
         if (position.Y + size.Y > viewport.Pos.Y + viewport.Size.Y - margin.Y)
             position.Y = mouse.Y - size.Y - 24 * scale;
         position = Vector2.Clamp(position, viewport.Pos + margin, viewport.Pos + viewport.Size - margin - size);
@@ -141,10 +163,13 @@ public static class HoverCardDrawing {
                 list.AddLine(new(position.X + padding.X, line), new(position.X + size.X - padding.X, line),
                     ImGui.GetColorU32(GratisTheme.Secondary with { W = .18f * fade }), scale);
             }
-            DrawRow(list, entry, new(position.X + padding.X, y), swatch, primary.Y, secondary.Y > 0, fade, scale,
+            if (trimmed)
+                list.PushClipRect(position, new(position.X + size.X, y + layout[i].Height(scale)), true);
+            DrawRow(list, entry, new(position.X + padding.X, y), swatch, primary.Y, secondary.Y, fade, scale,
                 titleSize, secondarySize, Math.Max(1, Math.Min(300 * scale, available.X - padding.X * 2 - swatch)), i,
                 size.X - padding.X * 2 - swatch);
-            y += primary.Y + (secondary.Y > 0 ? 4 * scale + secondary.Y : 0) + rowGap;
+            if (trimmed) list.PopClipRect();
+            y += layout[i].Height(scale) + rowGap;
         }
         if (more.Length > 0)
             using (context.GetChromeFont(secondarySize, ChromeFontRole.Body)?.Push()) {
@@ -157,8 +182,19 @@ public static class HoverCardDrawing {
         DrawBinding.PopTexture(list);
     }
 
+    private static Row TrimFirst(Row row, float budget, float titleSize, float secondarySize, float scale) {
+        var title = Math.Min(row.Primary.Y, Math.Max(1, MathF.Floor(budget / titleSize)) * titleSize);
+        var remaining = Math.Max(0, budget - title - 4 * scale);
+        var secondary = columns[0].Active ? remaining
+            : Math.Min(row.Secondary.Y, MathF.Floor(remaining / secondarySize) * secondarySize);
+        return row with {
+            Primary = new(row.Primary.X, title),
+            Secondary = secondary > 0 ? new(row.Secondary.X, secondary) : Vector2.Zero,
+        };
+    }
+
     private static void DrawRow(ImDrawListPtr list, Entry entry, Vector2 origin, float swatch, float titleHeight,
-        bool hasSecondary, float fade, float scale, float titleSize, float secondarySize, float wrap, int row,
+        float secondaryHeight, float fade, float scale, float titleSize, float secondarySize, float wrap, int row,
         float columnWidth) {
         var context = MapDrawContext.Current;
         var marker = entry.Marker;
@@ -178,12 +214,12 @@ public static class HoverCardDrawing {
         }
         list.AddText(ImGui.GetFont(), titleSize, text, ImGui.GetColorU32(GratisTheme.Primary with { W = fade }),
             entry.Title, wrap);
-        if (!hasSecondary || string.IsNullOrEmpty(entry.Secondary))
+        if (secondaryHeight <= 0 || string.IsNullOrEmpty(entry.Secondary))
             return;
         using var secondaryFont = context.GetChromeFont(secondarySize, ChromeFontRole.Body)?.Push();
         var at = text + new Vector2(0, titleHeight + 4 * scale);
         if (columns[row].Active) {
-            DrawColumns(list, row, at, columnWidth, secondarySize, wrap, scale, fade);
+            DrawColumns(list, row, at, columnWidth, secondaryHeight, secondarySize, wrap, scale, fade);
             return;
         }
         DrawBinding.PushFontTexture(list);
@@ -224,8 +260,8 @@ public static class HoverCardDrawing {
         return total;
     }
 
-    private static void DrawColumns(ImDrawListPtr list, int row, Vector2 origin, float width, float size, float wrap,
-        float scale, float fade) {
+    private static void DrawColumns(ImDrawListPtr list, int row, Vector2 origin, float width, float availableHeight,
+        float size, float wrap, float scale, float fade) {
         var cache = columns[row];
         var colour = ImGui.GetColorU32(GratisTheme.Secondary with { W = fade });
         var y = origin.Y;
@@ -234,6 +270,7 @@ public static class HoverCardDrawing {
             var left = cache.Left[i].Length > 0 ? DrawBinding.MeasureText(size, cache.Left[i], wrap) : Vector2.Zero;
             var pill = cache.Right[i].Length > 0 ? Pill.Measure(cache.Right[i], PillFaces.Tag, scale) : Vector2.Zero;
             var height = Math.Max(left.Y, pill.Y);
+            if (y + height > origin.Y + availableHeight + .01f) break;
             if (left.X > 0) {
                 DrawBinding.PushFontTexture(list);
                 list.AddText(ImGui.GetFont(), size, new(origin.X, y + (height - left.Y) / 2), colour,

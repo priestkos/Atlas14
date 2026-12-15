@@ -148,9 +148,8 @@ public partial class MapRenderer {
     }
 
     private static string? GatherWindowText(IGameObject obj) =>
-        System.SystemConfig.IsGratis && System.SystemConfig.Markers.ShowGatherWindows
-        && obj.ObjectKind is ObjectKind.GatheringPoint
-            ? System.GatherWindowCache.Text(obj.BaseId, global::System.DateTimeOffset.UtcNow.ToUnixTimeSeconds()) : null;
+        Rendering.GatherWindowCache.ShowsHover(System.SystemConfig) && obj.ObjectKind is ObjectKind.GatheringPoint
+            ? System.GatherWindowCache.Text(obj.BaseId, Rendering.MapDrawContext.Current.UnixTimeSeconds) : null;
 
     private string GetTooltipForGameObject(IGameObject obj) {
         return obj switch {
