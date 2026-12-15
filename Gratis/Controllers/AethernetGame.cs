@@ -5,6 +5,7 @@ using System.Linq;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.IoC;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI;
@@ -22,14 +23,17 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
     private readonly Func<bool> enabled, canPresent;
     private readonly Func<IEnumerable<PlaceEntry>> places;
     private readonly AethernetMirrorState state = new();
-    private readonly CommandHandler resetCommand;
+    private readonly CommandHandler resetCommand, diagnosticsCommand;
+    [PluginService] private IChatGui ChatGui { get; set; } = null!;
     private nint liveAddon, shiftedAddon;
     private long opening;
     private bool disposed;
     private int misses;
+    private long flagsOpening = -1;
     private long closeRequestedAt;
     private const long CloseGraceMs = 500;
     private readonly HashSet<string> traced = [];
+    private readonly Queue<string> lifecycleTrace = new(8);
     private void Trace(string message) {
         if (traced.Add(message)) Service.Log.Information($"[Gratis aethernet] opening {opening}: {message}");
     }
@@ -47,20 +51,60 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         this.enabled = enabled ?? throw new ArgumentNullException(nameof(enabled));
         this.canPresent = canPresent ?? throw new ArgumentNullException(nameof(canPresent));
         this.places = places ?? throw new ArgumentNullException(nameof(places));
+        Service.PluginInterface.Inject(this);
         resetCommand = new CommandHandler {
             ActivationPath = "/aethernet/reset", Delegate = _ => Restore(),
         };
+        diagnosticsCommand = new CommandHandler {
+            ActivationPath = "/aethernet", Hidden = true, Delegate = _ => PrintDiagnostics(),
+        };
         System.CommandManager.RegisterCommand(resetCommand);
+        System.CommandManager.RegisterCommand(diagnosticsCommand);
         Service.AddonLifecycle.RegisterListener(AddonEvent.PostSetup, AddonName, OnLifecycle);
         Service.AddonLifecycle.RegisterListener(AddonEvent.PreShow, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PreClose, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PostClose, AddonName, OnLifecycle);
         Service.AddonLifecycle.RegisterListener(AddonEvent.PreHide, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PostHide, AddonName, OnLifecycle);
         Service.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PostDraw, AddonName, OnLifecycle);
         Service.AddonLifecycle.RegisterListener(AddonEvent.PostRefresh, AddonName, OnLifecycle);
         Service.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, AddonName, OnLifecycle);
         Service.Framework.Update += Update;
     }
 
     private static AddonTeleportTown* Native() => Service.GameGui.GetAddonByName<AddonTeleportTown>(AddonName);
+    private static uint NativeOwnerId() {
+        var agent = AgentTelepotTown.Instance();
+        return agent != null ? agent->AddonId : 0;
+    }
+
+    private static bool RootOffscreen(AddonTeleportTown* addon) => addon->RootNode != null
+        && addon->RootNode->X < -9000 && addon->RootNode->Y < -9000;
+
+    private void RecordLifecycle(string step, AddonTeleportTown* addon) {
+        var item = step + " " + NativeEvidence(addon);
+        if (lifecycleTrace.Count != 0 && lifecycleTrace.Last() == item) return;
+        if (lifecycleTrace.Count == 8) lifecycleTrace.Dequeue();
+        lifecycleTrace.Enqueue(item);
+    }
+
+    private static string NativeEvidence(AddonTeleportTown* addon) {
+        if (addon == null) return $"none owner={NativeOwnerId()}";
+        var position = addon->RootNode == null ? "missing" : RootOffscreen(addon) ? "off" : "on";
+        var alpha = addon->RootNode == null ? 0 : addon->RootNode->Color.A;
+        return $"{addon->Id}/{NativeOwnerId()} {(addon->IsVisible ? "shown" : "hidden")}/{alpha}/{position}";
+    }
+
+    private void PrintDiagnostics() {
+        var area = Service.GameGui.GetAddonByName<AtkUnitBase>("AreaMap");
+        var select = Service.GameGui.GetAddonByName<AtkUnitBase>("SelectString");
+        ChatGui.Print($"[Gratis] Aethernet trace 2 opening={opening} mirror={Open} closing={state.SuppressingClose} "
+            + $"TelepotTown={NativeEvidence(Native())} AreaMap={area != null && area->IsVisible} "
+            + $"SelectString={select != null && select->IsVisible}");
+        if (lifecycleTrace.Count != 0) ChatGui.Print("[Gratis] " + string.Join(" | ", lifecycleTrace));
+    }
+
     private AddonTeleportTown* Live() {
         if (liveAddon == 0) return null;
         var addon = Native();
@@ -77,7 +121,8 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
                     return;
                 }
                 traced.Clear();
-                RestorePosition(Live());
+                lifecycleTrace.Clear();
+                if ((nint)addon != liveAddon) RestorePosition(Live());
                 state.FinalizeNative();
                 liveAddon = (nint)addon;
                 misses = 0;
@@ -85,18 +130,47 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
                 opening++;
                 state.Show();
                 Trace("PostSetup observed");
+                RecordLifecycle("setup", addon);
             }
             if (liveAddon == 0 || (nint)addon != liveAddon) return;
             if (type == AddonEvent.PreFinalize) {
-                Apply(state.FinalizeNative(), addon);
+                RecordLifecycle("finalize", addon);
+                state.FinalizeNative();
                 liveAddon = shiftedAddon = 0;
                 closeRequestedAt = 0;
                 return;
             }
-            if (type == AddonEvent.PreHide) { Apply(state.Hide(), addon); return; }
+            if (type == AddonEvent.PreHide) {
+                RecordLifecycle("hide", addon);
+                closeRequestedAt = 0;
+                misses = 0;
+                Apply(state.Hide(shiftedAddon == (nint)addon), addon);
+                return;
+            }
+            if (type == AddonEvent.PreClose) {
+                RecordLifecycle("close", addon);
+                if (!state.Released && (state.Open || shiftedAddon == (nint)addon)) {
+                    closeRequestedAt = Environment.TickCount64;
+                    Apply(state.Close("Aethernet window is closing", shiftedAddon == (nint)addon), addon);
+                }
+                return;
+            }
+            if (type is AddonEvent.PostHide or AddonEvent.PostClose) {
+                RecordLifecycle(type == AddonEvent.PostHide ? "hidden" : "closed", addon);
+                if (state.SuppressingClose) Apply(AethernetMirrorAction.PushOffscreen, addon);
+                return;
+            }
+            if (type == AddonEvent.PostDraw) {
+                if (state.SuppressingClose && !RootOffscreen(addon)) RecordLifecycle("draw reset", addon);
+                return;
+            }
             if (type == AddonEvent.PreShow) {
-                if (!state.NativeOpen) opening++;
-                state.Show();
+                RecordLifecycle("show", addon);
+                if (state.Show(addon->IsVisible)) {
+                    opening++;
+                    misses = 0;
+                    closeRequestedAt = 0;
+                }
             }
             Refresh(addon, type == AddonEvent.PreDraw);
         }
@@ -112,22 +186,30 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
                 liveAddon = shiftedAddon = 0;
                 return;
             }
-            if (closeRequestedAt != 0 && Environment.TickCount64 - closeRequestedAt >= CloseGraceMs) {
+            if (closeRequestedAt != 0 && Environment.TickCount64 - closeRequestedAt >= CloseGraceMs
+                && !BetweenAreas) {
                 closeRequestedAt = 0;
-                if (addon->IsVisible) {
-                    RestorePosition(addon);
+                if (state.NativeOpen && addon->IsVisible) {
+                    RecordLifecycle("timeout restore", addon);
+                    Apply(state.Restore(), addon);
                     Service.Log.Warning("[Gratis aethernet] The game did not close its aethernet window; restored it on screen");
                 }
             }
-            var action = state.Watch(Now, BetweenAreas);
-            Apply(action, addon);
-            if (action == AethernetMirrorAction.Restore) Service.Log.Warning(state.Reason);
             Refresh(addon, false);
         }
         catch (Exception error) { Fail(error); }
     }
 
     private void Refresh(AddonTeleportTown* addon, bool preDraw) {
+        if (state.SuppressingClose) {
+            if (Enabled && !Service.ClientState.IsPvP && !PadMode)
+                Apply(state.DrawClosing(preDraw), addon);
+            else {
+                closeRequestedAt = 0;
+                Apply(state.Restore(nativeHidden: !addon->IsVisible), addon);
+            }
+            return;
+        }
         if (!state.NativeOpen) return;
         if (state.Released) {
             if (closeRequestedAt == 0) RestorePosition(addon);
@@ -137,18 +219,29 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         var pvp = Service.ClientState.IsPvP;
         var pad = !pvp && on && PadMode;
         var present = on && !pvp && !pad && canPresent();
+        var betweenAreas = BetweenAreas;
+        var watch = present ? state.Watch(Now, betweenAreas) : AethernetMirrorAction.None;
+        if (watch != AethernetMirrorAction.None) {
+            if (state.SuppressingClose) closeRequestedAt = Environment.TickCount64;
+            else Service.Log.Warning(state.Reason);
+            Apply(watch, addon);
+            return;
+        }
         AethernetEntry[] entries = [];
         var current = -1;
         var why = "";
         var eligible = !state.Released && present && addon != null && addon->IsReady && addon->RootNode != null
-            && !BetweenAreas && TryRead(out entries, out current, out why);
+            && !betweenAreas && TryRead(out entries, out current, out why);
         if (!eligible)
             Trace($"not eligible: enabled={on} isGratis={System.SystemConfig.IsGratis} pvp={pvp} pad={pad} present={present}"
-                + $" released={state.Released} ready={addon != null && addon->IsReady} betweenAreas={BetweenAreas} read={why}");
+                + $" released={state.Released} ready={addon != null && addon->IsReady} betweenAreas={betweenAreas} read={why}");
         else Trace($"eligible, {entries.Length} entries, current {current}");
         var wasOpen = state.Open;
         var action = state.Draw(on, eligible, present, pad, pvp);
-        if (state.Open) { misses = 0; state.Publish(entries, current); }
+        if (state.Open) {
+            misses = 0;
+            if (eligible) state.Publish(entries, current);
+        }
         else if ((wasOpen || misses > 0) && !state.Released && on && !pvp && !pad && ++misses <= 5) return;
         if (preDraw || action == AethernetMirrorAction.Restore) Apply(action, addon);
     }
@@ -203,6 +296,7 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         var result = new AethernetEntry[count];
         uint network = 0;
         var ids = new HashSet<uint>();
+        var flags = flagsOpening == opening ? null : new global::System.Text.StringBuilder();
         for (var i = 0; i < count; i++) {
             var item = data->Entries[i];
             var at = $"entry {i} (aetheryte {item.AetheryteId}, place {item.PlaceNameId}, territory {item.TerritoryTypeId}, map {item.MapId}, isAetheryte {item.IsAetheryte})";
@@ -235,7 +329,12 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
             var place = knownPlaces.FirstOrDefault(p => p.AetheryteId == item.AetheryteId
                 && (p.MapId == item.MapId || item.MapId == 0));
             result[i] = new AethernetEntry(i, item.AetheryteId, name, group, place?.MapId ?? 0, place?.World,
-                ui->IsAetheryteUnlocked(item.AetheryteId), i == current, item.IsUnusable);
+                ui->IsAetheryteUnlocked(item.AetheryteId), i == current, IsUnusable: false);
+            flags?.Append($" {i}:{(item.IsLocked ? "L" : "-")}{(item.IsUnusable ? "U" : "-")}{(result[i].Attuned ? "A" : "-")}");
+        }
+        if (flags != null) {
+            Service.Log.Information($"[Gratis aethernet] opening {opening}: flags{flags}");
+            flagsOpening = opening;
         }
         entries = result;
         return true;
@@ -250,7 +349,7 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
                 BetweenAreas: BetweenAreas, PadMode: PadMode, Eligible: state.Open,
                 CanPresent: canPresent(), NativeOpen: addon != null && addon->IsVisible && state.NativeOpen);
             var reason = state.Choose(entry, context, Now, FireNativeClick);
-            if (state.Released) {
+            if (state.Released && !state.SuppressingClose) {
                 RestorePosition(Live());
                 if (state.LastError is { } error) Service.Log.Error(error, "Aethernet callback failed; restored native controls");
             }
@@ -263,7 +362,8 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         var address = liveAddon;
         var generation = opening;
         AethernetNativeClick.Send(index,
-            () => address != 0 && liveAddon == address && opening == generation && state.NativeOpen && Live() != null,
+            () => address != 0 && liveAddon == address && opening == generation && state.NativeOpen
+                && !state.Released && Live() != null,
             (eventId, callbackData) => {
                 var addon = Live();
                 if (addon == null) throw new InvalidOperationException("Aethernet closed before the request");
@@ -283,30 +383,42 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
     }
 
     private void RestorePosition(AddonTeleportTown* addon, bool force = false) {
-        if (addon != null && (force || shiftedAddon == (nint)addon) && addon->RootNode != null)
+        if (addon != null && (force || shiftedAddon == (nint)addon) && addon->RootNode != null) {
+            RecordLifecycle("restore", addon);
             addon->RootNode->SetPositionFloat(addon->X, addon->Y);
+        }
         shiftedAddon = 0;
     }
 
     public void CloseNative() {
         if (!Service.Framework.IsInFrameworkUpdateThread) {
-            _ = Service.Framework.RunOnFrameworkThread(CloseNative);
+            var generation = opening;
+            _ = Service.Framework.RunOnFrameworkThread(() => {
+                if (opening == generation) CloseNative();
+            });
             return;
         }
+        if (disposed || state.Released || !state.NativeOpen) return;
         var addon = Live();
-        if (addon == null || !state.NativeOpen || state.Released || !addon->IsVisible) { Restore(); return; }
+        if (addon == null || !state.Open && shiftedAddon != (nint)addon) return;
         try {
-            state.Restore("Closed by the player");
+            if (!addon->IsVisible) {
+                Apply(state.Hide(shiftedAddon == (nint)addon), addon);
+                return;
+            }
+            Apply(state.Close("Closed by the player", shiftedAddon == (nint)addon), addon);
             closeRequestedAt = Environment.TickCount64;
-            addon->Close(true);
+            var accepted = addon->Close(true);
+            RecordLifecycle(accepted ? "request accepted" : "request declined", Live());
         }
         catch (Exception error) { closeRequestedAt = 0; Fail(error); }
     }
 
     public void Restore() {
         closeRequestedAt = 0;
-        state.Restore();
-        RestorePosition(Native(), true);
+        var addon = Native();
+        state.Restore(nativeHidden: state.SuppressingClose && (addon == null || !addon->IsVisible));
+        RestorePosition(addon, true);
     }
 
     private void Fail(Exception error) {
@@ -324,6 +436,7 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
             Service.Framework.Update -= Update;
             Service.AddonLifecycle.UnregisterListener(OnLifecycle);
             System.CommandManager.RemoveCommand(resetCommand);
+            System.CommandManager.RemoveCommand(diagnosticsCommand);
         }
     }
 }

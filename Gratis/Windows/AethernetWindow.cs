@@ -40,10 +40,10 @@ public sealed class AethernetWindow : Window {
         var viewport = ImGuiHelpers.MainViewport;
         Flags = AethernetPanel.GratisFlags;
         SizeConstraints = new WindowSizeConstraints {
-            MinimumSize = new Vector2(AethernetPanel.MinWidth, AethernetPanel.MinHeight) * scale,
+            MinimumSize = AethernetPanel.MinimumSize(viewport.Size),
             MaximumSize = new Vector2(float.PositiveInfinity),
         };
-        Size = AethernetPanel.SizeWithMap(scale);
+        Size = Vector2.Min(AethernetPanel.SizeWithMap(scale), viewport.Size);
         Position = viewport.Pos + AethernetPanel.DefaultPosition(viewport.Size, config.WindowPosition - viewport.Pos,
             config.WindowSize, scale, withMap: true);
         theme = SettingsTheme.Push(config);

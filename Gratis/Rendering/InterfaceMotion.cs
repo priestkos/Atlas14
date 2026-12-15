@@ -130,18 +130,30 @@ public sealed class InterfaceMotionStore {
 
 public struct InterfaceScroll {
     public float Position, Target, Velocity;
-    private bool initialized;
+    private float snapDelay;
+    private bool initialized, snapUp;
     public void Sync(float native) {
         Position = Target = native;
-        Velocity = 0;
+        Velocity = snapDelay = 0;
         initialized = true;
     }
 
-    public float Advance(float native, float maximum, float wheel, bool dragging, float dt, bool instant) {
+    public float Advance(float native, float maximum, float wheel, bool dragging, float dt, bool instant,
+        float rowStep = 0) {
         maximum = MathF.Max(0, maximum);
         if (!initialized || dragging)
             Sync(native);
         Target = Math.Clamp(Target + wheel, 0, maximum);
+        if (rowStep <= 0)
+            snapDelay = 0;
+        else if (wheel != 0 || dragging) {
+            snapDelay = .12f;
+            snapUp = wheel < 0;
+        }
+        else if (snapDelay > 0 && (snapDelay -= dt) <= 0 && Target < maximum) {
+            var row = Target / rowStep;
+            Target = MathF.Min(maximum, (snapUp ? MathF.Ceiling(row - .5f) : MathF.Floor(row + .5f)) * rowStep);
+        }
         if (dragging || instant) {
             Position = Target;
             Velocity = 0;
@@ -157,6 +169,7 @@ public struct InterfaceScroll {
     }
 
     public void Reveal(float itemMin, float itemMax, float viewport) {
+        snapDelay = 0;
         if (itemMin < Target)
             Target = itemMin;
         else if (itemMax > Target + viewport)

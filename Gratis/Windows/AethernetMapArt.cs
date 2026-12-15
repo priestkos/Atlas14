@@ -115,6 +115,7 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
     }
 
 
+    private readonly AethernetQuestSource quests = new();
     private sealed record PlaceSet(UsualMarker[] Markers, string[] Names);
     private readonly Dictionary<uint, PlaceSet> placeSets = [];
 
@@ -123,18 +124,15 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
             return;
         into.AddRange(Places(mapId).Markers);
         var agent = AgentMap.Instance();
-        if (agent == null || agent->CurrentMapId != mapId)
+        if (agent == null)
             return;
-        var events = agent->EventMarkers.AsSpan();
-        for (var i = 0; i < events.Length; i++) {
-            ref readonly var marker = ref events[i];
-            if (marker.IconId is 0 or 60493 || (marker.Flags & 1) == 1
-                || !EventMarkerScope.Shows(marker.ObjectiveId, marker.MapId, mapId))
-                continue;
-            if (AethernetMapLayout.Uv(marker.Position.AsMapVector(), info) is { } uv)
-                into.Add(new(uv, marker.IconId, UsualKind.Quest, Key: i,
-                    Objective: marker.ObjectiveId != 0 && MarkerRelevance.IsActive(marker.ObjectiveId)));
+        if (agent->CurrentMapId != mapId || agent->SelectedMapId != mapId) {
+            quests.Other(mapId, info, into);
+            if (agent->CurrentMapId != mapId)
+                return;
         }
+        else
+            quests.Current(agent, mapId, info, into);
         if (agent->FlagMarkerCount != 0 && agent->FlagMapMarkers[0].TerritoryId == agent->CurrentTerritoryId) {
             ref var flag = ref agent->FlagMapMarkers[0];
             if (AethernetMapLayout.Uv(new Vector2(flag.XFloat, flag.YFloat), info) is { } uv)
@@ -154,6 +152,10 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
                 var agent = AgentMap.Instance();
                 if (agent == null)
                     return "";
+                if (agent->CurrentMapId != mapId || agent->SelectedMapId != mapId) {
+                    var quest = quests.OtherName(marker.Key);
+                    return quest.Length > 0 ? quest : "Quest";
+                }
                 var events = agent->EventMarkers.AsSpan();
                 var text = marker.Key >= 0 && marker.Key < events.Length
                     ? MapMarkerDataExtensions.GetMarkerPrimaryText(events[marker.Key]) : "";

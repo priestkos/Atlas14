@@ -112,9 +112,11 @@ public static partial class UiMotion {
             Value(key, 5, relative.Y, InterfaceMotionTokens.Standard, InterfaceCurve.Spring));
     }
 
-    public static void Scroll() {
+    public static void Scroll() => ScrollList();
+
+    internal static uint ScrollList(bool reset = false, bool interrupt = false, float wheelStep = 0) {
         if (!MapDrawContext.Current.Config.IsGratis)
-            return;
+            return 0;
         Begin();
         var id = ImGui.GetID("##interface-scroll");
         if (!scrolls.TryGetValue(id, out var state)) {
@@ -122,6 +124,10 @@ public static partial class UiMotion {
                 scrolls.Clear();
             state.Sync(ImGui.GetScrollY());
         }
+        if (reset)
+            state.Sync(0);
+        else if (interrupt)
+            state.Sync(ImGui.GetScrollY());
         var io = ImGui.GetIO();
         var pos = ImGui.GetWindowPos();
         var size = ImGui.GetWindowSize();
@@ -130,26 +136,31 @@ public static partial class UiMotion {
         var dragging = io.MouseDown[0]
             && (io.MousePos.X >= pos.X + size.X - ImGui.GetStyle().ScrollbarSize - 2
                 || MathF.Abs(ImGui.GetScrollY() - state.Position) > 2 && ImGui.IsAnyItemActive());
-        var wheel = over && !dragging ? -io.MouseWheel * ImGui.GetFontSize() * 5 : 0;
+        var wheel = over && !dragging && !interrupt ? -io.MouseWheel * (wheelStep > 0 ? wheelStep : ImGui.GetFontSize() * 5) : 0;
         var next = state.Advance(ImGui.GetScrollY(), ImGui.GetScrollMaxY(), wheel, dragging, io.DeltaTime / Duration(1),
-            !Full);
+            !Full, wheelStep);
         if (MathF.Abs(next - ImGui.GetScrollY()) > .01f)
             ImGui.SetScrollY(next);
         scrolls[id] = state;
         if (MathF.Abs(state.Position - state.Target) > .05f || MathF.Abs(state.Velocity) > .1f)
             presentationActive++;
+        return id;
     }
 
-    public static void ScrollToItem() {
-        var id = ImGui.GetID("##interface-scroll");
+    public static void ScrollToItem() => ScrollToItem(ImGui.GetID("##interface-scroll"));
+
+    internal static void ScrollToItem(uint id, float extraHeight = 0) {
         if (!scrolls.TryGetValue(id, out var state)) {
             ImGui.SetScrollHereY();
             return;
         }
         var top = ImGui.GetWindowPos().Y + ImGui.GetStyle().WindowPadding.Y;
-        state.Reveal(ImGui.GetItemRectMin().Y - top + ImGui.GetScrollY(),
-            ImGui.GetItemRectMax().Y - top + ImGui.GetScrollY(),
-            ImGui.GetWindowHeight() - ImGui.GetStyle().WindowPadding.Y * 2);
+        var viewport = MathF.Max(1, ImGui.GetWindowHeight() - ImGui.GetStyle().WindowPadding.Y * 2);
+        var min = ImGui.GetItemRectMin().Y - top + ImGui.GetScrollY();
+        var max = ImGui.GetItemRectMax().Y - top + ImGui.GetScrollY() + extraHeight;
+        state.Reveal(min, MathF.Min(min + viewport, max), viewport);
+        if (!Full && MathF.Abs(state.Target - ImGui.GetScrollY()) > .01f)
+            ImGui.SetScrollY(state.Target);
         scrolls[id] = state;
     }
 

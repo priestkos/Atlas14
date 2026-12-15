@@ -76,10 +76,11 @@ public static partial class ChromeControls {
     }
 
     public static void Tooltip(string label, string? shortcut = null, float? scale = null,
-        Vector4? windowBounds = null, string? meta = null, HintRow[]? rows = null, bool allowDisabled = false) {
+        Vector4? windowBounds = null, string? meta = null, HintRow[]? rows = null, bool allowDisabled = false,
+        bool keyboardFocus = false, Vector4? avoid = null) {
         if (label.Length == 0 && meta == null && rows == null)
             return;
-        var focused = ImGui.IsItemFocused() && ImGui.GetIO().NavVisible;
+        var focused = keyboardFocus || ImGui.IsItemFocused() && ImGui.GetIO().NavVisible;
         if (!ImGui.IsItemHovered(allowDisabled ? ImGuiHoveredFlags.AllowWhenDisabled : ImGuiHoveredFlags.None) && !focused)
             return;
         var min = ImGui.GetItemRectMin();
@@ -112,10 +113,26 @@ public static partial class ChromeControls {
         var text = string.IsNullOrEmpty(shortcut) ? label : label + "  " + shortcut;
         var padding = ImGui.GetStyle().WindowPadding;
         var wrap = MathF.Max(1, MathF.Min(360 * s, regionMax.X - regionMin.X - padding.X * 2));
+        if (avoid != null && windowBounds == null) {
+            var (minWork, maxWork) = ChromeLayout.PopoverBounds();
+            wrap = MathF.Max(1, MathF.Min(wrap, maxWork.X - minWork.X - (padding.X + s) * 2 - 2));
+        }
         var card = meta != null || rows != null;
         var size = (card ? HintCard.Measure(label, meta, rows, wrap, s) : ImGui.CalcTextSize(text, false, wrap))
             + padding * 2 + new Vector2(2, 2) * s;
-        LastTooltipBounds = ChromePopoverMath.Place(bounds, size, regionMin, regionMax, 4 * s);
+        if (avoid is { } drawer) {
+            var (workMin, workMax) = ChromeLayout.PopoverBounds();
+            var placement = ChromePopoverMath.PlaceOutside(bounds, drawer, size, Vector2.Max(regionMin, workMin),
+                Vector2.Min(regionMax, workMax), 4 * s);
+            if (placement == Vector4.Zero) {
+                placement = ChromePopoverMath.PlaceOutside(bounds, drawer, size, workMin, workMax, 4 * s);
+                if (placement == Vector4.Zero)
+                    return;
+            }
+            LastTooltipBounds = placement;
+        }
+        else
+            LastTooltipBounds = ChromePopoverMath.Place(bounds, size, regionMin, regionMax, 4 * s);
         LastTooltipAnchor = bounds;
         LastTooltipTime = now;
         if (card)

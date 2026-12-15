@@ -119,8 +119,6 @@ public sealed class GratisPlugin : IDalamudPlugin {
             aethernetOpening = aethernetGame.Opening;
             aethernetGraceStart = 0;
         }
-        if (aethernetWindow.Panel.IsDismissed)
-            return false;
         if (aethernetWindow.Showing) {
             aethernetGraceStart = 0;
             return true;

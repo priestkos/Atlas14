@@ -70,6 +70,9 @@ public static partial class UiMotion {
     }
 
     private static string tooltip = "";
+#if GRATIS_PREVIEW
+    internal static string CurrentHint => tooltipSeen == ImGui.GetFrameCount() ? tooltip : "";
+#endif
     private static string? tooltipMeta;
     private static HintRow[]? tooltipRows;
     private static Vector4 tooltipBounds;

@@ -12,6 +12,7 @@ public sealed partial class AethernetPanel {
     private static readonly string[] Digits = ["", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
     private string noMatchFor = "", noMatchText = "", countText = "";
     private int countFor = -1;
+    private bool rowWasPointed;
 
     private string CountText() {
         if (countFor != view.Total) {
@@ -22,7 +23,7 @@ public sealed partial class AethernetPanel {
     }
 
     private void DrawGratis(double now) {
-        var s = GratisTheme.ChromeScale;
+        var s = LayoutScale(ImGui.GetMainViewport().Size);
         var list = ImGui.GetWindowDrawList();
         ImGui.PushID(opens);
         var fade = UiMotion.Visibility(ImGui.GetID("aethernet-window"), true);
@@ -36,11 +37,15 @@ public sealed partial class AethernetPanel {
         ImGui.PopClipRect();
         rows.Clear();
         HeadingsDrawn = 0;
+        ListBounds = Vector4.Zero;
+        rowWasPointed = listPointed is not null;
         listPointed = null;
         GuideId = GuideTarget?.Invoke() ?? 0;
         GuideRowBounds = GuideChipBounds = Vector4.Zero;
         filterActive = ImGui.GetIO().WantTextInput;
-        HandleKeys(now);
+        HandleFilterKeys();
+        if (dismissed)
+            return;
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
         try {
             DrawGratisContents(list, s, now);
@@ -56,12 +61,13 @@ public sealed partial class AethernetPanel {
         var top = ImGui.GetCursorScreenPos();
         var height = ImGui.GetContentRegionAvail().Y;
         DrawCurrent(list, width, s);
-        ImGui.Dummy(new(0, 8 * s));
+        ImGui.Dummy(new(0, CardGap * s));
         DrawFilter(width, s);
-        ImGui.Dummy(new(0, 4 * s));
+        HandleChoiceKeys();
+        ImGui.Dummy(new(0, FilterGap * s));
         var strip = StripText(now);
         var remaining = ImGui.GetContentRegionAvail();
-        remaining.Y -= strip.Length > 0 ? 40 * s : 0;
+        remaining.Y -= strip.Length > 0 ? StripSpace * s : 0;
         remaining.X = MathF.Max(1, remaining.X);
         AethernetEntry? hovered = null;
         if (remaining.Y > 8 * s)
@@ -92,7 +98,7 @@ public sealed partial class AethernetPanel {
         if (ChromeControls.IconButton("##aethernet-close", GratisIcons.X, "", new(CloseSize * s), s))
             Dismiss();
         CloseBounds = ItemBounds();
-        ImGui.SetCursorScreenPos(origin + new Vector2(0, (CloseSize + 8) * s));
+        ImGui.SetCursorScreenPos(origin + new Vector2(0, TitleHeight * s));
     }
 
     private void DrawCurrent(ImDrawListPtr list, float width, float s) {
@@ -120,13 +126,15 @@ public sealed partial class AethernetPanel {
         var height = FieldHeight * s;
         var text = query;
         var filled = text.Length > 0;
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(32, 11) * s);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(32 * s,
+            MathF.Max(0, (height - ImGui.GetFontSize()) / 2)));
         ImGui.SetNextItemWidth(filled ? width - height - 4 * s : width);
 #if GRATIS_PREVIEW
         ImGui.InputTextWithHint("##aethernet-filter", FilterHint, ref text, FilterCapacity);
 #else
         ImGui.InputTextWithHint("##aethernet-filter", FilterHint, ref text, (int)FilterCapacity);
 #endif
+        filterActive |= ImGui.IsItemActive();
         ImGui.PopStyleVar();
         GratisIcons.Draw(ImGui.GetWindowDrawList(), start + new Vector2(16, 18) * s, GratisIcons.Search,
             GratisTheme.Secondary, 14 * s);
@@ -135,12 +143,11 @@ public sealed partial class AethernetPanel {
             ImGui.SetCursorScreenPos(start + new Vector2(width - height, 0));
             if (ChromeControls.IconButton("##aethernet-clear", GratisIcons.X, "", new(height), s))
                 text = "";
-            ImGui.SetCursorScreenPos(start + new Vector2(0, height));
         }
-        if (text != query) {
-            query = text;
+        ImGui.SetCursorScreenPos(start + new Vector2(0, height));
+        query = text;
+        if (query != viewQuery)
             Refresh();
-        }
     }
 
     private AethernetEntry? DrawList(Vector2 size, float s, double now) {
@@ -156,7 +163,7 @@ public sealed partial class AethernetPanel {
         try {
             var min = ImGui.GetWindowPos();
             ListBounds = new(min.X, min.Y, min.X + ImGui.GetWindowWidth(), min.Y + ImGui.GetWindowHeight());
-            UiMotion.Scroll();
+            var scrollId = UiMotion.ScrollList(interrupt: scrollToSelected);
             if (view.Rows.Count == 0) {
                 EmptyState.Draw(view.Total == 0 ? EmptyText : NoMatch(), EmptyFaces.Quest);
                 return null;
@@ -166,7 +173,7 @@ public sealed partial class AethernetPanel {
                 var group = view.Groups[g];
                 DrawHeading(group.Title, width, s);
                 for (var r = 0; r < group.Rows.Count; r++)
-                    if (DrawRow(group.Rows[r], width, s, now) is { } entry)
+                    if (DrawRow(group.Rows[r], width, s, now, scrollId) is { } entry)
                         hovered = entry;
             }
             return hovered;
@@ -201,15 +208,20 @@ public sealed partial class AethernetPanel {
             list.AddLine(line, new(start.X + width, line.Y), ImGui.GetColorU32(GratisTheme.Border), s);
     }
 
-    private AethernetEntry? DrawRow(AethernetRow row, float width, float s, double now) {
+    private AethernetEntry? DrawRow(AethernetRow row, float width, float s, double now, uint scrollId) {
         var context = MapDrawContext.Current;
         var start = ImGui.GetCursorScreenPos();
-        var size = new Vector2(width, RowHeight * s);
         var id = row.Entry.AetheryteId;
+        var guided = GuideId != 0 && id == GuideId;
+        var size = new Vector2(width, (guided ? 52 : RowHeight) * s);
         ImGui.PushID((int)id);
         var clicked = ChromeControls.Button("##aethernet-row", size);
+        var list = ImGui.GetWindowDrawList();
+        var visible = ImGui.IsItemVisible()
+            && start.X >= list.GetClipRectMin().X - 1 && start.Y >= list.GetClipRectMin().Y - 1
+            && start.X + size.X <= list.GetClipRectMax().X + 1 && start.Y + size.Y <= list.GetClipRectMax().Y + 1;
         if (ImGui.IsItemActivated())
-            rowPressedId = id;
+            rowPressedId = CanChoose && row.Enabled && visible ? id : 0;
         var released = ImGui.IsItemDeactivated();
         var pointed = ImGui.IsItemHovered();
         if (pointed)
@@ -221,15 +233,13 @@ public sealed partial class AethernetPanel {
         if (bounds.W > bounds.Y)
             rows.Add((row, bounds));
         var selected = row.Enabled && hasSelection && selectedId == row.Entry.AetheryteId;
-        if (clicked && row.Enabled && rowPressedId == id)
-            Choose(row, now);
-        if (released && rowPressedId == id)
-            rowPressedId = 0;
+        if (row.Enabled && visible && row.Number > 0)
+            visibleNumbers |= 1 << row.Number;
         if (selected && scrollToSelected) {
-            UiMotion.ScrollToItem();
+            if (!visible)
+                UiMotion.ScrollToItem(scrollId);
             scrollToSelected = false;
         }
-        var guided = GuideId != 0 && id == GuideId;
         if (guided && guideScrolledFor != id) {
             var top = ImGui.GetWindowPos().Y;
             var itemTop = ImGui.GetItemRectMin().Y;
@@ -237,15 +247,17 @@ public sealed partial class AethernetPanel {
             if (itemBottom - itemTop > 1) {
                 if (itemTop >= top - 1 && itemBottom <= top + ImGui.GetWindowHeight() + 1 || ++guideScrollTries > GuideScrollFrames)
                     guideScrolledFor = id;
-                else {
-                    ImGui.PopID();
-                    UiMotion.ScrollToItem();
-                    ImGui.PushID((int)id);
-                }
+                else
+                    UiMotion.ScrollToItem(scrollId);
             }
         }
+        if (row.Enabled && visible && (clicked && rowPressedId == id || selected && submitSelection))
+            Choose(row, now);
+        if (released && rowPressedId == id)
+            rowPressedId = 0;
         if (ImGui.IsItemVisible()) {
-            var list = ImGui.GetWindowDrawList();
+            if (selected && visible)
+                selectionVisibleFrame = ImGui.GetFrameCount();
             var live = row.Enabled && !Busy;
             PaletteRowDrawing.Background(list, start, size, context.Config.AccentColor, selected || pressed && live,
                 hovered && live, s);
@@ -255,25 +267,28 @@ public sealed partial class AethernetPanel {
                     ImDrawFlags.None, s);
             if (guided)
                 DrawGuideRow(list, start, size, s, now);
-            DrawRowContents(list, row, start, size, s, live && (hovered || selected), guided);
+            var cutOff = DrawRowContents(list, row, start, size, s, live && (hovered || selected), guided);
             if (guided)
                 GuideRowBounds = new(start.X, start.Y, start.X + size.X, start.Y + size.Y);
-            if (pointed && guided && guideChip.X < guideChip.Z && ImGui.IsMouseHoveringRect(new(guideChip.X, guideChip.Y),
-                new(guideChip.Z, guideChip.W)))
-                ChromeControls.Tooltip(GuideTip(row));
-            else if (pointed && cutOff)
-                ChromeControls.Tooltip(row.Shown);
+            if (pointed && guided && ImGui.IsMouseHoveringRect(new(GuideChipBounds.X, GuideChipBounds.Y),
+                new(GuideChipBounds.Z, GuideChipBounds.W)))
+                ChromeControls.Tooltip(GuideTip(row), scale: s);
+            else if (cutOff && (pointed || listPointed is null && !rowWasPointed)) {
+                var keyboardFocus = selected && selectedByArrow && visible
+                    && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+                ChromeControls.Tooltip(row.Shown, scale: s, keyboardFocus: keyboardFocus);
+            }
         }
         ImGui.SetCursorScreenPos(start + new Vector2(0, size.Y));
-        ImGui.Dummy(new(0, 4 * s));
+        ImGui.Dummy(new(0, RowGap * s));
         ImGui.PopID();
         return hovered && row.Enabled ? row.Entry : null;
     }
 
-    private bool cutOff;
+    private static float GuidePulse(double now) => UiMotion.Full ? .5f + .5f * MathF.Sin((float)now * 4) : .5f;
 
     private static void DrawGuideRow(ImDrawListPtr list, Vector2 start, Vector2 size, float s, double now) {
-        var pulse = .5f + .5f * MathF.Sin((float)now * 4);
+        var pulse = GuidePulse(now);
         list.AddRectFilled(start, start + size, ImGui.GetColorU32(GratisTheme.Crystal with { W = .08f + .06f * pulse }),
             GratisTheme.Radius.Control * s);
         list.AddRect(start + new Vector2(s), start + size - new Vector2(s),
@@ -282,22 +297,22 @@ public sealed partial class AethernetPanel {
     }
 
     public string GuideTip(AethernetRow row) {
-        if (guideTipFor != row.Entry.AetheryteId || guideTipStatus != row.Status) {
-            guideTipFor = row.Entry.AetheryteId;
-            guideTipStatus = row.Status;
+        if (!ReferenceEquals(guideTipRow, row)) {
+            guideTipRow = row;
             guideTip = row.Enabled ? $"Next step of your route to {row.Shown}. Click it to continue."
                 : $"Next step of your route to {row.Shown}, but it can't be chosen now ({row.Reason}).";
         }
         return guideTip;
     }
 
-    private void DrawRowContents(ImDrawListPtr list, AethernetRow row, Vector2 start, Vector2 size, float s,
+    private bool DrawRowContents(ImDrawListPtr list, AethernetRow row, Vector2 start, Vector2 size, float s,
         bool lifted, bool guided) {
         var context = MapDrawContext.Current;
-        var muted = Vector4.Lerp(GratisTheme.Secondary, GratisTheme.Primary, .22f);
+        var muted = Vector4.Lerp(GratisTheme.Secondary, GratisTheme.Primary, .68f);
+        var mid = guided ? size.Y - 15 * s : size.Y / 2;
         if (row.Number > 0) {
             var badge = new Vector2(18 * s);
-            var min = start + new Vector2(10 * s, (size.Y - badge.Y) / 2);
+            var min = start + new Vector2(10 * s, mid - badge.Y / 2);
             list.AddRectFilled(min, min + badge, ImGui.GetColorU32(lifted
                 ? context.Config.AccentColor with { W = .28f } : new Vector4(1, 1, 1, .07f)),
                 GratisTheme.Radius.Inner(GratisTheme.Radius.Control * s, 2 * s));
@@ -305,10 +320,10 @@ public sealed partial class AethernetPanel {
                 var digit = Digits[row.Number];
                 var measured = TextDrawing.Measure(digit);
                 TextDrawing.Draw(list, min + (badge - measured) / 2,
-                    ImGui.GetColorU32(lifted ? GratisTheme.Primary : GratisTheme.Secondary), digit);
+                    ImGui.GetColorU32(lifted ? GratisTheme.Primary : muted), digit);
             }
         }
-        var centre = start + new Vector2(40 * s, size.Y / 2);
+        var centre = start + new Vector2(40 * s, mid);
         switch (row.Status) {
             case AethernetStatus.Current:
                 Star(list, centre, 6 * s, GratisTheme.WarmAccent with { W = .75f });
@@ -317,34 +332,43 @@ public sealed partial class AethernetPanel {
                 Crystal(list, centre, 5 * s, GratisTheme.Crystal, true);
                 break;
             default:
-                Crystal(list, centre, 5 * s, GratisTheme.Secondary with { W = .7f }, false);
+                Crystal(list, centre, 5 * s, muted, false);
                 break;
         }
         var chipWidth = 0f;
-        if (row.Reason.Length > 0)
-            using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push()) {
-                var chip = Pill.Measure(row.Reason, PillFaces.PaletteRow, s);
-                var ink = row.Status == AethernetStatus.Unattuned ? GratisTheme.WarmAccent : muted;
-                PaletteRowDrawing.Pill(list, start + new Vector2(size.X - chip.X - 8 * s, (size.Y - chip.Y) / 2),
-                    row.Reason, ink, s);
-                chipWidth = chip.X + 8 * s;
-            }
-        if (guided)
-            using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push()) {
-                var chip = Pill.Measure(NextStopText, PillFaces.PaletteRow, s);
-                var right = chipWidth > 0 ? size.X - chipWidth - 4 * s : size.X - 8 * s;
-                var at = start + new Vector2(right - chip.X, (size.Y - chip.Y) / 2);
-                PaletteRowDrawing.Pill(list, at, NextStopText, GratisTheme.Crystal, s);
-                guideChip = new(at.X, at.Y, at.X + chip.X, at.Y + chip.Y);
-                GuideChipBounds = guideChip;
-                chipWidth = size.X - (right - chip.X);
-            }
         var textX = 58 * s;
+        if (guided || row.Reason.Length > 0) {
+            using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push()) {
+                var reason = row.Reason.Length > 0 ? Pill.Measure(row.Reason, PillFaces.PaletteRow, s) : Vector2.Zero;
+                var next = guided ? Pill.Measure(NextStopText, PillFaces.PaletteRow, s) : Vector2.Zero;
+                var right = size.X - GratisTheme.Gap * s;
+                if (guided) {
+                    var gap = reason.X > 0 ? GratisTheme.Grid * s : 0;
+                    var left = MathF.Min(textX, right - next.X - gap - reason.X);
+                    var at = start + new Vector2(left, size.Y - next.Y - 7 * s);
+                    PaletteRowDrawing.Pill(list, at, NextStopText, GratisTheme.Crystal, s);
+                    GuideChipBounds = new(at.X, at.Y, at.X + next.X, at.Y + next.Y);
+                    right = left + next.X + gap + reason.X;
+                }
+                if (reason.X > 0) {
+                    var ink = row.Status == AethernetStatus.Unattuned
+                        ? Vector4.Lerp(GratisTheme.WarmAccent, GratisTheme.Primary, .45f) : muted;
+                    var y = guided ? size.Y - reason.Y - 7 * s : (size.Y - reason.Y) / 2;
+                    PaletteRowDrawing.Pill(list, start + new Vector2(right - reason.X, y), row.Reason, ink, s);
+                    if (!guided) chipWidth = reason.X + GratisTheme.Gap * s;
+                }
+            }
+        }
+        if (guided)
+            textX = Pad * s;
         using (context.GetChromeFont(GratisTheme.TextSize * s, ChromeFontRole.Body)?.Push()) {
             var name = ChromeControls.FitLabel(row.Shown, MathF.Max(1, size.X - textX - chipWidth - 10 * s));
-            cutOff = name != row.Shown;
-            TextDrawing.Draw(list, start + new Vector2(textX, (size.Y - ImGui.GetFontSize()) / 2),
-                ImGui.GetColorU32(row.Enabled ? GratisTheme.Primary : GratisTheme.Secondary), name);
+            var y = guided ? 7 * s : (size.Y - ImGui.GetFontSize()) / 2;
+            var ink = row.Enabled ? GratisTheme.Primary : guided ? muted
+                : Vector4.Lerp(GratisTheme.Secondary, GratisTheme.Primary, .32f);
+            TextDrawing.Draw(list, start + new Vector2(textX, y),
+                ImGui.GetColorU32(ink), name);
+            return name != row.Shown;
         }
     }
 
@@ -356,18 +380,24 @@ public sealed partial class AethernetPanel {
 
     private static void DrawStrip(ImDrawListPtr list, string text, float width, float s) {
         var context = MapDrawContext.Current;
-        ImGui.Dummy(new(0, 6 * s));
+        ImGui.Dummy(new(0, StripGap * s));
         var start = ImGui.GetCursorScreenPos();
-        var size = new Vector2(width, 32 * s);
+        var size = new Vector2(width, StripHeight * s);
         var travelling = text == SentText;
         var tint = travelling ? GratisTheme.Crystal : GratisTheme.WarmAccent;
         list.AddRectFilled(start, start + size, ImGui.GetColorU32(tint with { W = .12f }),
             GratisTheme.Radius.Control * s);
         Crystal(list, start + new Vector2(16 * s, size.Y / 2), 4 * s, tint, true);
-        using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push())
-            TextDrawing.Draw(list, start + new Vector2(30 * s, (size.Y - ImGui.GetFontSize()) / 2),
-                ImGui.GetColorU32(GratisTheme.Primary),
-                ChromeControls.FitLabel(text, MathF.Max(1, width - 40 * s)));
+        using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push()) {
+            var wrap = MathF.Max(1, width - 40 * s);
+            var height = TextDrawing.Measure(text, wrap).Y;
+            if (height > size.Y) {
+                text = ChromeControls.FitLabel(text, wrap);
+                height = ImGui.GetFontSize();
+            }
+            TextDrawing.Draw(list, start + new Vector2(30 * s, (size.Y - height) / 2),
+                ImGui.GetColorU32(GratisTheme.Primary), text, wrap);
+        }
         ImGui.Dummy(size);
     }
 

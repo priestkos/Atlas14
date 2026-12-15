@@ -29,8 +29,10 @@ public sealed partial class AethernetPanel {
     public UsualMarker? UsualHover { get; private set; }
     public string UsualLabel { get; private set; } = "";
     public Vector4 UsualLabelBounds { get; private set; }
+    public int QuestAreasDrawn { get; private set; }
 
     private void ClearUsual() {
+        QuestAreasDrawn = 0;
         usualDrawn.Clear();
         UsualHover = null;
         UsualLabel = "";
@@ -77,10 +79,17 @@ public sealed partial class AethernetPanel {
         var max = min + size;
         var pixels = UsualSize * s;
         var opacity = context.Config.IsGratis ? MarkerVisual.Opacity : 1;
+        var areaScale = size.X / MathF.Max(1e-4f, crop.Z - crop.X);
+        for (var i = 0; i < usual.Count; i++)
+            if (usual[i] is { Kind: UsualKind.Quest, Radius: > 0 } quest)
+                DrawArea(list, context, quest, AethernetMapLayout.ToScreen(quest.Uv, crop, min, size), quest.Radius * areaScale,
+                    min, max, s);
         for (var i = 0; i < usual.Count; i++) {
             var marker = usual[i];
             var centre = AethernetMapLayout.ToScreen(marker.Uv, crop, min, size);
             if (centre.X < min.X || centre.X > max.X || centre.Y < min.Y || centre.Y > max.Y)
+                continue;
+            if (marker.Kind == UsualKind.Quest && marker.Icon == AethernetQuestMarkers.AreaOnlyIcon)
                 continue;
             if (marker.Kind == UsualKind.Player) {
                 if (!context.Config.ShowPlayerIcon)
@@ -123,6 +132,22 @@ public sealed partial class AethernetPanel {
             }
         }
         usualHoverKey = -1;
+    }
+
+    private void DrawArea(ImDrawListPtr list, MapDrawContext context, in UsualMarker marker, Vector2 centre, float radius,
+        Vector2 min, Vector2 max, float s) {
+        if (!float.IsFinite(radius) || radius < 1 || centre.X + radius < min.X || centre.X - radius > max.X
+            || centre.Y + radius < min.Y || centre.Y - radius > max.Y)
+            return;
+        var probe = Probe(marker);
+        if (MarkerVisual.Alpha(probe) <= .01f)
+            return;
+        var (fill, outline) = AreaCircleColours.Flat(probe, context.Config);
+        QuestAreasDrawn++;
+        list.AddCircleFilled(centre, radius, ImGui.GetColorU32(fill));
+        list.AddCircle(centre, radius, ImGui.GetColorU32(AreaCircleColours.Halo(outline)), 0,
+            (AreaCircleColours.QuestOutlineWidth + 2 * AreaCircleColours.HaloExtra) * s);
+        list.AddCircle(centre, radius, ImGui.GetColorU32(outline), 0, AreaCircleColours.QuestOutlineWidth * s);
     }
 
     private void DrawUsualLabel(ImDrawListPtr list, MapDrawContext context, Vector4 bounds, float s) {

@@ -28,6 +28,7 @@ public sealed class AethernetMirrorState {
     public bool Open { get; private set; }
     public bool Released { get; private set; }
     public bool Pending { get; private set; }
+    public bool SuppressingClose { get; private set; }
     public bool Disposed { get; private set; }
     public string Reason { get; private set; } = "";
     public Exception? LastError { get; private set; }
@@ -38,16 +39,18 @@ public sealed class AethernetMirrorState {
     public static int ClampCount(int count) => Math.Clamp(count, 0, MaximumEntries);
     public static int ClampCurrent(int index, int count) => index >= 0 && index < ClampCount(count) ? index : -1;
 
-    public void Show() {
-        if (Disposed || NativeOpen) return;
+    public bool Show(bool wasVisible = true) {
+        if (Disposed || NativeOpen && (!SuppressingClose || wasVisible)) return false;
         NativeOpen = true;
-        Released = Pending = false;
+        Released = Pending = SuppressingClose = false;
         Reason = "";
         LastError = null;
+        return true;
     }
 
     public AethernetMirrorAction Draw(bool enabled, bool eligible, bool canPresent, bool padMode, bool pvp) {
-        Open = !Disposed && NativeOpen && !Released && enabled && eligible && canPresent && !padMode && !pvp;
+        Open = !Disposed && NativeOpen && !Released && enabled && canPresent && !padMode && !pvp
+            && (eligible || Pending);
         if (!Open) {
             Clear();
             if (Pending) { Released = true; Reason = "Native aethernet controls restored"; }
@@ -69,27 +72,44 @@ public sealed class AethernetMirrorState {
         Snapshot = null;
     }
 
-    public AethernetMirrorAction Restore(string reason = "Native aethernet controls restored") {
+    public AethernetMirrorAction Restore(string reason = "Native aethernet controls restored", bool nativeHidden = false) {
+        if (nativeHidden) NativeOpen = false;
+        SuppressingClose = false;
+        Release(reason);
+        return AethernetMirrorAction.Restore;
+    }
+
+    private void Release(string reason) {
         Released = true;
         Open = Pending = false;
         Reason = reason;
         Clear();
-        return AethernetMirrorAction.Restore;
     }
 
-    public AethernetMirrorAction Hide() {
+    public AethernetMirrorAction Close(string reason, bool wasShifted = false) {
+        SuppressingClose |= Open || wasShifted;
+        Release(reason);
+        return SuppressingClose ? AethernetMirrorAction.PushOffscreen : AethernetMirrorAction.Restore;
+    }
+
+    public AethernetMirrorAction Hide(bool wasShifted = false) {
         NativeOpen = false;
-        return Restore();
+        return Close("Aethernet window is closed", wasShifted);
     }
 
-    public AethernetMirrorAction FinalizeNative() => Hide();
+    public AethernetMirrorAction DrawClosing(bool drawing) => SuppressingClose && drawing
+        ? AethernetMirrorAction.PushOffscreen : AethernetMirrorAction.None;
+
+    public void FinalizeNative() => Restore(nativeHidden: true);
+
     public AethernetMirrorAction Fault(Exception error) {
         LastError = error;
         return Restore("Aethernet unavailable; native controls restored");
     }
     public AethernetMirrorAction Dispose() {
         Disposed = true;
-        return Hide();
+        FinalizeNative();
+        return AethernetMirrorAction.Restore;
     }
 
     public string Refusal(AethernetEntry entry, AethernetChooseContext context) {
@@ -124,7 +144,7 @@ public sealed class AethernetMirrorState {
 
     public AethernetMirrorAction Watch(double now, bool betweenAreas) {
         if (!Pending) return AethernetMirrorAction.None;
-        if (betweenAreas) return Restore("Travel started; native controls restored");
+        if (betweenAreas) return Close("Aethernet travel started");
         return now - requestedAt >= TravelTimeoutSeconds
             ? Restore($"Travel did not start within {TravelTimeoutSeconds:0} seconds; use the native aethernet window")
             : AethernetMirrorAction.None;

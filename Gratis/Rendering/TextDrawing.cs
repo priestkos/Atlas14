@@ -9,6 +9,9 @@ using Dalamud.Bindings.ImGui;
 namespace Gratis.Rendering;
 
 public static class TextDrawing {
+#if GRATIS_PREVIEW
+    internal static Action<ImDrawListPtr, string, int>? PreviewAfterDraw;
+#endif
     public static readonly int[] Sizes = [11, 12, 13, 14, 16, 20, 24];
     public static readonly int[] IconSizes = [10, 11, 12, 13, 14, 16, 18, 20, 24, 32, 48];
     public static int PixelSize(float requested) => Nearest(requested, Sizes);
@@ -44,12 +47,18 @@ public static class TextDrawing {
         lastNative = NativeSize;
         lastEffective = ImGui.GetFontSize();
         lastDrawSize = DrawSize(pixels);
+#if GRATIS_PREVIEW
+        var first = list.VtxBuffer.Size;
+#endif
         DrawBinding.PushFontTexture(list);
         if (tabularDigits && MapDrawContext.Current.Config.IsGratis)
             Tabular(list, Snap(position), colour, text, lastDrawSize, true);
         else
             list.AddText(ImGui.GetFont(), lastDrawSize, Snap(position), colour, text, wrap);
         DrawBinding.PopTexture(list);
+#if GRATIS_PREVIEW
+        PreviewAfterDraw?.Invoke(list, text, first);
+#endif
     }
 
     private static readonly string[] Latin = Characters(0, 256), Punctuation = Characters(0x2000, 112);

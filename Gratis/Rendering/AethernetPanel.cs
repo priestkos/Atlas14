@@ -15,11 +15,15 @@ public sealed partial class AethernetPanel {
     public const string SentText = "Travelling...";
     public const string NextStopText = "Next stop";
     public const string StalledText = "The game did not respond. Choose again to retry.";
-    public const float Width = 340, Height = 560, MinWidth = 280, MinHeight = 260;
+    public const float Width = 340, Height = 560, MinWidth = 280;
     public const string FilterHint = "Filter destinations...";
     public const uint FilterCapacity = 64;
     public const double HoverDwell = .12, MessageSeconds = 4, SendTimeout = 6;
     private const float Pad = 12, CloseSize = 30, RowHeight = 34, HeadingHeight = 28, CardHeight = 48, FieldHeight = 36;
+    private const float TitleHeight = CloseSize + 8, CardGap = 8, FilterGap = 4, RowGap = 4;
+    private const float StripHeight = 32, StripGap = 6, StripSpace = StripHeight + StripGap + 2;
+    public const float MinHeight = 2 * Pad + TitleHeight + CardHeight + CardGap + FieldHeight + FilterGap
+        + HeadingHeight + RowHeight + RowGap + StripSpace;
     public const ImGuiWindowFlags GratisFlags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoCollapse
         | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse | ImGuiWindowFlags.NoBackground;
 
@@ -31,17 +35,20 @@ public sealed partial class AethernetPanel {
     private string viewQuery = "\0";
     private string query = "";
     private uint selectedId;
+    private bool selectedByArrow;
     private bool hasSelection, scrollToSelected, swallowEscape, dismissed, filterActive, lit, visiting;
-    private int opens, actedFrame = -1;
+    private bool suppressChoice, submitSelection;
+    private int visibleNumbers, numbersFrame = -1;
+    private bool CanChoose => !suppressChoice && !Busy && !dismissed;
+    private int opens, actedFrame = -1, selectionVisibleFrame = -1;
     private double sentAt = double.NaN, messageAt = double.NegativeInfinity, pendingSince;
     private uint litId;
     private AethernetEntry? pending;
     private const int GuideScrollFrames = 30;
-    private uint guideScrolledFor, guideTipFor;
+    private uint guideScrolledFor;
     private int guideScrollTries;
-    private AethernetStatus guideTipStatus;
+    private AethernetRow? guideTipRow;
     private string guideTip = "";
-    private Vector4 guideChip;
     private string message = "";
 
     public AethernetPanel(IAethernetSource source, IAethernetTravel travel) {
@@ -78,7 +85,7 @@ public sealed partial class AethernetPanel {
         config.UseAethernetWindow && config.IsGratis && !isPvP && source.Open && source.Snapshot is not null;
 
     public static void PushStyle() {
-        var s = GratisTheme.ChromeScale;
+        var s = LayoutScale(ImGui.GetMainViewport().Size);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(Pad * s));
         ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, GratisTheme.Radius.Popup * s);
@@ -88,16 +95,24 @@ public sealed partial class AethernetPanel {
 
     public static Vector2 Size(float scale) => new Vector2(Width, Height) * scale;
 
+    private static float LayoutScale(Vector2 display) => MathF.Min(GratisTheme.ChromeScale,
+        MathF.Min(MathF.Max(1, display.X) / MinWidth, MathF.Max(1, display.Y) / MinHeight));
+
+    public static Vector2 MinimumSize(Vector2 display) {
+        var size = new Vector2(MinWidth, MinHeight) * LayoutScale(display);
+        return Vector2.Min(new(MathF.Ceiling(size.X), MathF.Ceiling(size.Y)), display);
+    }
+
     public static Vector2 DefaultPosition(Vector2 display, Vector2 mapPosition, Vector2 mapSize, float scale,
         bool withMap = false) {
-        var size = withMap ? SizeWithMap(scale) : Size(scale);
+        var size = Vector2.Min(withMap ? SizeWithMap(scale) : Size(scale), display);
         var gap = GratisTheme.Gap * scale * 2;
         var y = MathF.Max(0, MathF.Min(mapPosition.Y, display.Y - size.Y));
         var right = mapPosition.X + mapSize.X + gap;
-        if (right + size.X <= display.X)
+        if (right >= 0 && right + size.X <= display.X)
             return new(MathF.Round(right), MathF.Round(y));
         var left = mapPosition.X - gap - size.X;
-        if (left >= 0)
+        if (left >= 0 && left + size.X <= display.X)
             return new(MathF.Round(left), MathF.Round(y));
         return new(MathF.Round((display.X - size.X) / 2), MathF.Round(MathF.Max(0, (display.Y - size.Y) / 2)));
     }
@@ -138,15 +153,16 @@ public sealed partial class AethernetPanel {
         viewQuery = "\0";
         viewRevision = -1;
         view = AethernetView.Empty;
-        hasSelection = scrollToSelected = filterActive = false;
+        hasSelection = scrollToSelected = filterActive = selectedByArrow = false;
         sentAt = double.NaN;
         message = "";
         messageAt = double.NegativeInfinity;
         rows.Clear();
         ResetMap();
         GuideId = guideScrolledFor = 0;
+        guideTipRow = null;
         guideScrollTries = 0;
-        GuideRowBounds = GuideChipBounds = guideChip = Vector4.Zero;
+        GuideRowBounds = GuideChipBounds = Vector4.Zero;
         WindowBounds = CloseBounds = CardBounds = FilterBounds = ListBounds = Vector4.Zero;
         opens++;
     }
@@ -166,10 +182,14 @@ public sealed partial class AethernetPanel {
     }
 
     private void Choose(AethernetRow row, double now) {
-        if (Busy || !row.Enabled || actedFrame == ImGui.GetFrameCount())
+        if (!CanChoose || !row.Enabled || actedFrame == ImGui.GetFrameCount())
             return;
         actedFrame = ImGui.GetFrameCount();
         Chosen++;
+        if (row.Entry.AetheryteId == GuideId) {
+            guideScrolledFor = 0;
+            guideScrollTries = 0;
+        }
         var reason = travel.Choose(row.Entry);
         if (reason.Length == 0) {
             sentAt = now;
@@ -184,11 +204,14 @@ public sealed partial class AethernetPanel {
         var revision = snapshot?.Revision ?? -1;
         if (revision == viewRevision && query == viewQuery)
             return;
+        suppressChoice = true;
+        rowPressedId = panePressedId = 0;
         var queryChanged = query != viewQuery;
         view = AethernetModel.Build(snapshot, query);
         viewRevision = revision;
         viewQuery = query;
         if (queryChanged) {
+            selectedByArrow = false;
             var start = AethernetModel.Start(view);
             hasSelection = start >= 0;
             selectedId = hasSelection ? view.Choosable[start].Entry.AetheryteId : 0;
@@ -216,19 +239,19 @@ public sealed partial class AethernetPanel {
         return query.Length > 0 && query[^1] != (char)32 && ImGui.IsKeyPressed(ImGuiKey.Space, false) ? (char)32 : (char)0;
     }
 
-    private void HandleKeys(double now) {
+    private void HandleFilterKeys() {
         var io = ImGui.GetIO();
         if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
             return;
         ImGui.SetNextFrameWantCaptureKeyboard(true);
         if (ImGui.IsKeyPressed(ImGuiKey.Escape, false)) {
             swallowEscape = true;
+            suppressChoice = true;
             if (query.Length > 0 && !filterActive)
                 query = "";
             else if (query.Length == 0)
                 Dismiss();
-            if (dismissed)
-                return;
+            return;
         }
         if (!filterActive && !io.KeyCtrl && !io.KeyAlt) {
             if (TypedChar() is var typed && typed != (char)0 && query.Length < FilterCapacity - 1)
@@ -236,24 +259,44 @@ public sealed partial class AethernetPanel {
             else if (query.Length > 0 && ImGui.IsKeyPressed(ImGuiKey.Backspace))
                 query = query[..^1];
         }
+    }
+
+    private void HandleChoiceKeys() {
+        submitSelection = false;
+        var frame = ImGui.GetFrameCount();
+        var previousNumbers = numbersFrame == frame - 1 ? visibleNumbers : 0;
+        numbersFrame = frame;
+        visibleNumbers = 0;
+        if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
+            return;
         var step = (ImGui.IsKeyPressed(ImGuiKey.DownArrow) ? 1 : 0) - (ImGui.IsKeyPressed(ImGuiKey.UpArrow) ? 1 : 0);
         if (step != 0 && view.Choosable.Count > 0) {
             var next = AethernetModel.Move(view, SelectedIndex, step);
             if (next >= 0) {
                 hasSelection = true;
+                selectedByArrow = true;
                 selectedId = view.Choosable[next].Entry.AetheryteId;
                 scrollToSelected = true;
             }
+            return;
         }
+        if (!CanChoose)
+            return;
         if ((ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false))
-            && SelectedIndex is >= 0 and var chosen)
-            Choose(view.Choosable[chosen], now);
+            && SelectedIndex >= 0) {
+            submitSelection = selectionVisibleFrame == ImGui.GetFrameCount() - 1;
+            scrollToSelected = true;
+            return;
+        }
+        var io = ImGui.GetIO();
         if (filterActive || io.KeyCtrl || io.KeyAlt)
             return;
         for (var number = 1; number <= AethernetModel.NumberKeys; number++)
             if ((ImGui.IsKeyPressed(Digit(number, false), false) || ImGui.IsKeyPressed(Digit(number, true), false))
                 && AethernetModel.ForNumber(view, number) is { } row) {
-                Choose(row, now);
+                selectedId = row.Entry.AetheryteId;
+                hasSelection = selectedByArrow = scrollToSelected = true;
+                submitSelection = (previousNumbers & (1 << number)) != 0;
                 break;
             }
     }
@@ -279,6 +322,7 @@ public sealed partial class AethernetPanel {
         hovered ?? (hasSelection && SelectedIndex is >= 0 and var i ? view.Choosable[i].Entry : null);
 
     public void Draw(MapDrawingConfig config, double now) {
+        suppressChoice = Busy;
         Refresh();
         if (Busy && now - sentAt > SendTimeout) {
             sentAt = double.NaN;
