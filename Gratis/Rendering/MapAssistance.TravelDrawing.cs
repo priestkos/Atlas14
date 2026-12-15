@@ -19,27 +19,31 @@ public sealed partial class MapAssistance {
         CardMin = CardMax = Vector2.Zero;
         var open = hovered != null && CanOffer(hovered);
         if (open && (host.Now > cardUntil
-            || retainedTravelBounds != Vector4.Zero && DismissPopover(retainedTravelBounds, cardCreated))) {
+            || retainedTravelLayout.Bounds != default && DismissPopover(retainedTravelLayout.Bounds, cardCreated))) {
             DismissTravel();
             open = false;
         }
         var place = open ? hovered : retainedTravel;
         if (place == null)
             return;
-        var s = GratisTheme.ChromeScale;
-        var bounds = retainedTravelBounds;
+        var offer = OfferFor(place);
+        if (open && pending == place && pendingOffer != offer)
+            FareChanged();
+        var armed = open && pending == place;
+        var message = Message.StartsWith("Confirm ", StringComparison.Ordinal) ? "" : Message;
+        var card = TravelCard(place, place.IsShard ? "Aethernet" : "", message,
+            offer, place.IsShard, armed,
+                open && host.Now > cardCreated);
+        var layout = retainedTravelLayout;
         if (open) {
             if (anchorWorld is { } world)
                 anchor = host.Renderer.WorldToScreen(world, ImGui.GetWindowPos());
-            var (min, max) = ChromeLayout.SafeBounds();
-            var requested = TeleportCardSize(place.Name, max.X - min.X);
-            if (requested.X < 230 * s)
-                return;
-            bounds = ChromeLayout.PlacePopover("hover-travel", requested, anchor, allowOverlap: true);
+            layout = PlaceTravelCard("hover-travel", card, anchor, allowOverlap: true);
+            var bounds = layout.Bounds;
             if (bounds == Vector4.Zero)
                 return;
             retainedTravel = place;
-            retainedTravelBounds = bounds;
+            retainedTravelLayout = layout;
             var over = ImGui.IsMouseHoveringRect(new(bounds.X, bounds.Y), new(bounds.Z, bounds.W), false);
             if (over || pending != null)
                 cardUntil += Math.Max(0, host.Now - cardDrawn);
@@ -52,22 +56,10 @@ public sealed partial class MapAssistance {
             retainedTravel = null;
             return;
         }
-        var pos = ChromeLayout.Position(bounds);
-        var size = new Vector2(bounds.Z - bounds.X, bounds.W - bounds.Y);
         using (var pointer = new UiMotion.VisualScope(ImGui.GetWindowDrawList(), anchor, alpha, Vector2.Zero))
-            DrawPointer(bounds, anchor);
-        Panel("##travel-card", pos, size, () => {
-            var armed = pending?.Id == place.Id;
-            if (!armed)
-                armedAt = 0;
-            else if (armedAt == 0)
-                armedAt = host.Now;
-            var message = Message.StartsWith("Confirm ", StringComparison.Ordinal) ? "" : Message;
-            var card = new TeleportCardModel(place.Name,
-                TravelMeta(place.Subtitle, place.Name, place.IsShard ? "Aethernet" : ""), message,
-                armed ? pendingCost : places.Access(place).Cost, place.IsShard, armed,
-                open && host.Now > cardCreated && (!armed || host.Now - armedAt >= ConfirmDelay));
-            if (DrawTeleportCard(card, out var close) && open)
+            DrawPointer(layout.Bounds, anchor);
+        TravelPanel("##travel-card", layout, () => {
+            if (DrawTeleportCard(card, layout.Compact, out var close) && open)
                 Request(place, armed);
             if (close)
                 DismissTravel();

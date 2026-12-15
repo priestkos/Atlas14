@@ -10,8 +10,10 @@ namespace Gratis.Rendering;
 
 public static class PaletteRowDrawing {
     internal static bool TextPair(ImDrawListPtr list, Vector2 min, float width, string primary, string trailing,
-        float scale, PaletteRowNames labels, bool secondary = false, bool keepTrailing = false) {
+        float scale, PaletteRowNames labels, bool secondary = false, bool keepTrailing = false,
+        Vector4? secondaryInk = null, string? compact = null) {
         var context = MapDrawContext.Current;
+        var muted = secondaryInk ?? GratisTheme.Secondary;
         width = MathF.Max(0, width);
         float trailingWidth;
         using (context.GetChromeFont(GratisTheme.SmallTextSize * scale, ChromeFontRole.Body)?.Push()) {
@@ -20,13 +22,15 @@ public static class PaletteRowDrawing {
                 + 12 * scale > width) trailingWidth = 0;
             if (trailingWidth > 0)
                 TextDrawing.Draw(list, min + new Vector2(width - trailingWidth, secondary ? 0 : 2 * scale),
-                    ImGui.GetColorU32(GratisTheme.Secondary), trailing);
+                    ImGui.GetColorU32(muted), trailing);
         }
         using (context.GetChromeFont((secondary ? GratisTheme.SmallTextSize : GratisTheme.TextSize) * scale,
             ChromeFontRole.Body)?.Push()) {
-            var shown = labels.Fit(primary, MathF.Max(0, width - (trailingWidth > 0 ? trailingWidth + 12 * scale : 0)),
-                secondary);
-            TextDrawing.Draw(list, min, ImGui.GetColorU32(secondary ? GratisTheme.Secondary : GratisTheme.Primary),
+            var available = MathF.Max(0, width - (trailingWidth > 0 ? trailingWidth + 12 * scale : 0));
+            var shown = labels.Fit(primary, available, secondary);
+            if (shown != primary && compact != null)
+                shown = labels.Fit(compact, available, secondary);
+            TextDrawing.Draw(list, min, ImGui.GetColorU32(secondary ? muted : GratisTheme.Primary),
                 shown);
             return shown != primary;
         }

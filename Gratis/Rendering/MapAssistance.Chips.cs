@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using Gratis.Controllers;
 #if GRATIS_PREVIEW
 using ImGuiNET;
 #else
@@ -15,13 +16,19 @@ public sealed partial class MapAssistance {
     public Vector2 ChipDismissButtonCenter { get; private set; }
     public Vector4 ChipBounds { get; private set; }
     private AetheryteChoice? retainedChoice;
-    private Vector4 retainedChipBounds;
+    private TravelPlacement retainedChipLayout;
     private SpotlightRequest? dismissedTarget;
     private string? chipId;
-    private bool chipConfirm, chipRequiresTravelActions;
+    private bool chipRequiresTravelActions;
+    private (PlaceEntry Target, TravelOffer Offer)? chipQuote;
     private SpotlightRequest? chipTarget;
-    private double chipCreated, chipUntil, chipDrawn, chipArmedAt;
+    private double chipCreated, chipUntil, chipDrawn;
     public float ChipTimeRemaining { get; private set; }
+
+    private void ResetChipQuote() {
+        chipQuote = null;
+        ChipMessage = "";
+    }
 
     private void DrawAetheryteChip(IMapWindowHost host) {
         var previousBounds = ChipBounds;
@@ -40,6 +47,7 @@ public sealed partial class MapAssistance {
             return;
         }
         if (chipTarget != target) {
+            ResetChipQuote();
             chipTarget = target;
             chipCreated = host.Now;
             chipUntil = host.Now + 8;
@@ -48,7 +56,7 @@ public sealed partial class MapAssistance {
         var over = previousBounds != Vector4.Zero
             && ImGui.IsMouseHoveringRect(new(previousBounds.X, previousBounds.Y),
                 new(previousBounds.Z, previousBounds.W), false);
-        if (over || chipConfirm) {
+        if (over || chipQuote != null) {
             chipUntil += Math.Max(0, host.Now - chipDrawn);
             if (IsContextTarget(target))
                 contextTargetUntil = Math.Max(contextTargetUntil, chipUntil);
@@ -71,18 +79,20 @@ public sealed partial class MapAssistance {
         }
         if (chipId != choice.Destination.Id) {
             chipId = choice.Destination.Id;
-            ChipMessage = "";
-            chipConfirm = false;
+            ResetChipQuote();
         }
-        var s = GratisTheme.ChromeScale;
-        var (min, max) = ChromeLayout.SafeBounds();
-        var size = TeleportCardSize(choice.Destination.Name, max.X - min.X);
-        if (size.X < 230 * s) {
-            DrawChipExit();
-            return;
+        var offer = OfferFor(choice.Destination);
+        if (chipQuote is { } quote && (quote.Target != choice.Destination || quote.Offer != offer)) {
+            ResetChipQuote();
+            ChipMessage = TeleportFare.Changed;
         }
-        ChipBounds = ChromeLayout.PlacePopover("nearest-travel", size,
+        var chipConfirm = chipQuote != null;
+        var card = TravelCard(choice.Destination, choice.Aethernet ? "Aethernet" : "Nearest aetheryte",
+            chipConfirm ? "" : ChipMessage, offer, choice.Aethernet, chipConfirm,
+            host.Now > chipCreated);
+        var layout = PlaceTravelCard("nearest-travel", card,
             host.Renderer.WorldToScreen(target.Target, ImGui.GetWindowPos()));
+        ChipBounds = layout.Bounds;
         if (ChipBounds == Vector4.Zero) {
             DrawChipExit();
             return;
@@ -97,25 +107,15 @@ public sealed partial class MapAssistance {
             return;
         }
         retainedChoice = choice;
-        retainedChipBounds = ChipBounds;
-        var position = ChromeLayout.Position(ChipBounds);
+        retainedChipLayout = layout;
         DrawPointer(ChipBounds, host.Renderer.WorldToScreen(target.Target, ImGui.GetWindowPos()));
-        Panel("##nearest-aetheryte", position, size, () => {
-            if (!chipConfirm)
-                chipArmedAt = 0;
-            else if (chipArmedAt == 0)
-                chipArmedAt = host.Now;
-            var cost = places.Access(choice.Destination).Cost;
-            var card = new TeleportCardModel(choice.Destination.Name,
-                TravelMeta(choice.Destination.Subtitle, choice.Destination.Name,
-                    choice.Aethernet ? "Aethernet" : "Nearest aetheryte"),
-                chipConfirm ? "" : ChipMessage, cost, choice.Aethernet, chipConfirm,
-                host.Now > chipCreated && (!chipConfirm || host.Now - chipArmedAt >= ConfirmDelay));
-            if (DrawTeleportCard(card, out var close))
+        TravelPanel("##nearest-aetheryte", layout, () => {
+            if (DrawTeleportCard(card, layout.Compact, out var close))
                 RequestChip(choice, chipConfirm);
             ChipButtonCenter = TravelButtonCenter;
             ChipDismissButtonCenter = TravelCloseCenter;
             if (close) {
+                ResetChipQuote();
                 dismissedTarget = target;
                 Chip = null;
                 panelBounds.Clear();
@@ -125,27 +125,34 @@ public sealed partial class MapAssistance {
     }
 
     private void DrawChipExit() {
+        ResetChipQuote();
         var alpha = UiMotion.Visibility(ImGui.GetID("##nearest-aetheryte"), false);
-        if (retainedChoice is not { } choice || alpha <= .001f || retainedChipBounds == Vector4.Zero)
+        if (retainedChoice is not { } choice || alpha <= .001f || retainedChipLayout.Bounds == default)
             return;
-        var b = retainedChipBounds;
-        var size = new Vector2(b.Z - b.X, b.W - b.Y);
-        Panel("##nearest-aetheryte", new(b.X, b.Y), size, () => {
-            DrawTeleportCard(new(choice.Destination.Name,
-                TravelMeta(choice.Destination.Subtitle, choice.Destination.Name,
-                    choice.Aethernet ? "Aethernet" : "Nearest aetheryte"),
-                "", places.Access(choice.Destination).Cost, choice.Aethernet, false, false), out _);
+        TravelPanel("##nearest-aetheryte", retainedChipLayout, () => {
+            DrawTeleportCard(TravelCard(choice.Destination, choice.Aethernet ? "Aethernet" : "Nearest aetheryte",
+                "", OfferFor(choice.Destination), choice.Aethernet, false, false), retainedChipLayout.Compact, out _);
         }, interactive: false);
     }
 
     public string RequestChip(AetheryteChoice choice, bool confirmed = false) {
-        places.Refresh();
+        var quote = chipQuote;
+        ResetChipQuote();
+        if (confirmed && (quote is not { } active || active.Target != choice.Destination
+            || choice.Aethernet && (pending != active.Target || pendingOffer != active.Offer)))
+            return ChipMessage = TeleportFare.Changed;
+        var offered = confirmed ? quote?.Offer : OfferFor(choice.Destination);
+        if (!choice.Aethernet)
+            places.Refresh();
         if (chipRequiresTravelActions && !MapDrawContext.Current.Config.TravelActions || !TravelReady
             || !places.Access(choice.Destination).Attuned || provider.IsBusy)
             return ChipMessage = "Unable to teleport now.";
+        if (offered != OfferFor(choice.Destination))
+            return ChipMessage = TeleportFare.Changed;
         ChipMessage = choice.Aethernet ? Request(choice.Destination, confirmed)
             : places.Teleport(choice.Destination, confirmed);
-        chipConfirm = ChipMessage.StartsWith("Confirm ", StringComparison.Ordinal);
+        if (ChipMessage.StartsWith("Confirm ", StringComparison.Ordinal) && offered is { } trip)
+            chipQuote = (choice.Destination, trip);
         return ChipMessage;
     }
 }

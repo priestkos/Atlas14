@@ -34,6 +34,7 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
         PlaceKind.Quest,
         PlaceKind.Marker];
     private static readonly string[] labels = ["All", "Aetherytes", "Zones", "Quests", "Markers"];
+    private static readonly string[] cycleHints = labels.Select(label => label + " · Click or Tab to change category").ToArray();
     private static readonly string[] scopeIds = ["##scope-0", "##scope-1", "##scope-2", "##scope-3", "##scope-4"];
     private static readonly QuestBucket?[] questFilters = [null, QuestBucket.Scenario, QuestBucket.SideQuests,
         QuestBucket.JobClass, QuestBucket.Chronicles, QuestBucket.AlliedSocieties, QuestBucket.Other];
@@ -58,7 +59,14 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
     private long sequence;
     private PlaceSearchContext context;
     private bool showUnattuned;
-    private PlaceEntry? confirming;
+    private sealed record TravelQuote(PlaceResult Selection, PlaceEntry Destination, PlaceAccess Access,
+        uint MapId, uint TerritoryId, string Detail, double ReadyAt) {
+        public PlaceEntry Target => Selection.Place;
+    }
+    private TravelQuote? confirming;
+    private bool resetQuoteScroll, submitResult;
+    private int? pressedResult;
+    private (PlaceEntry? Place, PlaceAccess Access, MapAssistance.TravelOffer? Guide, bool OfferVisible, int Frame) visibleChoice;
     public bool IsOpen { get; private set; }
     public bool CapturesInput { get; private set; }
     public IReadOnlyList<PlaceResult> Results => results;
@@ -69,6 +77,17 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
     public Vector4 FieldBounds { get; private set; }
     public Vector4 ClearBounds { get; private set; }
     private float inlineWidth;
+    internal bool PanelSearch { get; private set; }
+
+    internal void SetPanelSearch(bool panel) {
+        if (PanelSearch == panel)
+            return;
+        PanelSearch = panel;
+        FieldBounds = ClearBounds = Vector4.Zero;
+        if (IsOpen)
+            focusSearch = true;
+    }
+
     public float InlineWidth(float scale) {
         inlineWidth = UiMotion.Value(ImGui.GetID("##inline-search-width"), 12, IsOpen ? 240 : 0,
             InterfaceMotionTokens.Standard, InterfaceCurve.Spring, initial: 0);
@@ -92,7 +111,10 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
             focusSearch = false;
         }
         queryEmptyBeforeInput = query.Length == 0;
-        var field = TextField.Draw(queryInputId, ref query, new(FieldFaces.Palette, size, s));
+        var face = PanelSearch && size.X < 72 * s
+            ? FieldFaces.Palette with { Hint = "Search", Padding = new(GratisTheme.Grid, 0), ClearWidthDivisor = 2 }
+            : FieldFaces.Palette;
+        var field = TextField.Draw(queryInputId, ref query, new(face, size, s));
         ClearBounds = field.ClearBounds;
         if (field.Cleared)
             SetQuery("");
@@ -135,10 +157,11 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
     private bool Home => string.IsNullOrWhiteSpace(query);
     public void BrowseExpansion(uint? id) {
         RememberView();
+        confirming = null;
+        message = "";
         expansion = id;
         browserSelection = 0;
-        openZones.Clear();
-        zoneLimits.Clear();
+        ResetZones();
         resetBrowserScroll = true;
         revision = -1;
         scrollSelection = false;
@@ -151,6 +174,8 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
             return;
         }
         IsOpen = CapturesInput = true;
+        visibleChoice = default;
+        pressedResult = null;
         focusSearch = true;
         query = text;
         scope = 0;
@@ -163,8 +188,7 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
         message = "";
         expansion = null;
         browserSelection = 0;
-        openZones.Clear();
-        zoneLimits.Clear();
+        ResetZones();
         resetBrowserScroll = true;
         using (BenchmarkProbe.Measure(BenchmarkSection.PaletteOpen))
             source.Opening();
@@ -207,7 +231,7 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
         if ((ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Right))
             && !Contains(FieldBounds, ImGui.GetMousePos())
             && !Contains(new(PanelMin.X, PanelMin.Y, PanelMax.X, PanelMax.Y), ImGui.GetMousePos())
-            && !Contains(MapToolbarDrawing.ButtonBounds[0], ImGui.GetMousePos())) {
+            && !ToolbarPress(ImGui.GetMousePos())) {
             Close();
             CapturesInput = false;
             ImGui.SetNextFrameWantCaptureKeyboard(false);
@@ -226,6 +250,16 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
             return;
         }
         source.Refresh();
+    }
+
+    private static bool ToolbarPress(Vector2 pointer) {
+        var buttons = MapToolbarDrawing.ButtonBounds;
+        if (!ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            return Contains(buttons[0], pointer);
+        foreach (var button in buttons)
+            if (Contains(button, pointer))
+                return true;
+        return false;
     }
 
     private static bool Contains(Vector4 rect, Vector2 p) => rect.Z > rect.X && rect.W > rect.Y && p.X >= rect.X
@@ -250,8 +284,7 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
             browserSelection = 0;
         if (searchedScope != scope) {
             expansion = null;
-            openZones.Clear();
-            zoneLimits.Clear();
+            ResetZones();
             resetBrowserScroll = true;
         }
         if (changed) {
@@ -295,13 +328,18 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
             expansions = PaletteBrowser.Expansions(snapshot, Home ? results.Select(r => r.Place) : null);
             if (Home && expansion is { } ex)
                 results = results.Where(r => r.Place.Expansion == ex).ToArray();
-            browserZones = Home && expansion != null ? PaletteBrowser.Zones(results, snapshot) : [];
+            RefreshZones(Home && expansion != null ? PaletteBrowser.Zones(results, snapshot) : []);
         }
         if (Home && expansion == null && scope == 0)
             using (BenchmarkProbe.Measure(BenchmarkSection.PaletteNearby))
                 nearby = FindNearby();
-        if (NearestPlaces.Parse(query, out _) && context.Player == null)
+        if (confirming is { } quote && (!results.Any(row => row.Place == quote.Target && row.Access.Attuned)
+            || quote.Target.IsShard && !snapshot.Contains(quote.Destination)))
+            ExpireQuote();
+        if (NearestPlaces.Parse(query, out _) && context.Player == null) {
+            confirming = null;
             message = "Player position is unavailable on the selected map.";
+        }
         selected = Math.Clamp(selected, 0, Math.Max(0, results.Length - 1));
     }
 
@@ -357,12 +395,79 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
         Close();
     }
 
-    private void Teleport(PlaceEntry place, bool confirmed) {
+    private bool UseSelectedResult(PlaceResult result, MapDrawingConfig config, bool offerVisible,
+        MapAssistance.TravelOffer? guide) {
+        var previous = ImGui.GetFrameCount() - 1;
+        if (visibleChoice.Frame != previous || visibleChoice.Place != result.Place) {
+            scrollSelection = true;
+            return false;
+        }
+        if (!ImGui.GetIO().KeyAlt || !config.PaletteTeleportButton) {
+            Activate(result.Place);
+            return true;
+        }
+        if (!offerVisible || !visibleChoice.OfferVisible || visibleChoice.Access != result.Access || visibleChoice.Guide != guide) {
+            scrollSelection = true;
+            return false;
+        }
+        Teleport(result, false, fromButton: false);
+        return true;
+    }
+
+    private const string ChangedDetails = "Travel details changed. Choose a destination again.";
+    private void ExpireQuote() {
+        confirming = null;
+        revision = -1;
+        visibleChoice = default;
+        message = ChangedDetails;
+    }
+
+    private bool QuoteCurrent(TravelQuote quote) => quote.MapId == context.MapId && quote.TerritoryId == context.TerritoryId
+        && source.Access(quote.Target) == quote.Selection.Access && source.Access(quote.Destination) == quote.Access;
+
+    private static string TravelReason(PlaceEntry place, PlaceAccess access, out MapAssistance.TravelOffer? guide) {
+        guide = null;
+        if (place.Kind != PlaceKind.Aetheryte)
+            return "This place is display-only.";
+        var assistance = MapDrawContext.Current.Assistance;
+        var reason = assistance?.UnavailableReason ?? "";
+        if (reason.Length > 0) return reason;
+        if (place.IsShard && assistance != null)
+            return assistance.GuideReason(place, out guide);
+        return UnavailableReason.Travel(access.Attuned, place.IsShard, access.Cost);
+    }
+
+    private void Teleport(PlaceResult result, bool confirmed, bool fromButton = true) {
+        if (!IsOpen || !MapDrawContext.Current.Config.PaletteTeleportButton)
+            return;
+        var place = result.Place;
+        var access = source.Access(place);
+        if (access != result.Access) {
+            ExpireQuote();
+            return;
+        }
+        confirming = null;
+        message = TravelReason(place, access, out _);
+        if (message.Length > 0)
+            return;
         message = MapDrawContext.Current.Assistance?.CanOffer(place) == true
             ? MapDrawContext.Current.Assistance.Request(place, confirmed) : source.Teleport(place, confirmed);
-        confirming = message.StartsWith("Confirm ", StringComparison.Ordinal) ? place : null;
+        const string prefix = "Confirm ";
+        if (message.StartsWith(prefix, StringComparison.Ordinal)) {
+            var destination = place.IsShard ? source.Entries.FirstOrDefault(p => p.Kind == PlaceKind.Aetheryte
+                && !p.IsShard && p.AetheryteId == place.HubId) : place;
+            if (destination == null) {
+                ExpireQuote();
+                return;
+            }
+            confirming = new(result, destination, source.Access(destination), context.MapId, context.TerritoryId,
+                message[prefix.Length..], fromButton ? ImGui.GetTime() + MapAssistance.ConfirmDelay : 0);
+            resetQuoteScroll = true;
+            message = "";
+            return;
+        }
         if (message.Length == 0 || message == "Teleport requested."
-            || confirming == null && MapDrawContext.Current.Assistance?.GuideTarget?.Id == place.Id)
+            || MapDrawContext.Current.Assistance?.GuideTarget?.Id == place.Id)
             Close();
     }
 }

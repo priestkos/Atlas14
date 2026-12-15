@@ -25,6 +25,8 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
     }
 
     public bool OverlayOpen => hovered is not null || PinLayer?.CapturesInput == true || PinLayer?.CardVisible == true;
+    internal bool BlocksMapInput(bool dragging) => dragging
+        ? PinLayer?.CapturesInput == true || LocationMenuDrawing.CapturesKeyboard : InputActive;
 
     public string Message { get; private set; } = "";
 
@@ -36,11 +38,12 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
 
     private PlaceEntry? retainedTravel;
 
-    private Vector4 retainedTravelBounds;
+    private TravelPlacement retainedTravelLayout;
 
-    private double cardCreated, cardUntil, cardDrawn, armedAt;
+    private double cardCreated, cardUntil, cardDrawn;
 
     private bool playerMoving;
+    private (ulong Key, long Session)? travelView;
 
     private Vector2? anchorWorld;
 
@@ -58,7 +61,18 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
         }
     }
 
-    private uint pendingCost;
+    internal readonly record struct TravelOffer(PlaceEntry Destination, PlaceAccess Access);
+    private TravelOffer pendingOffer;
+
+    private static string OfferReason(TravelOffer? offer) => offer is { } trip
+        ? global::Gratis.Rendering.UnavailableReason.Travel(trip.Access.Attuned, trip.Destination.IsShard, trip.Access.Cost)
+        : "Teleport is unavailable for this destination.";
+
+    internal string GuideReason(PlaceEntry shard, out TravelOffer? offer) {
+        var canOffer = CanOffer(shard);
+        offer = canOffer ? OfferFor(shard) : null;
+        return canOffer ? OfferReason(offer) : "Guidance is unavailable now.";
+    }
 
     private bool available;
 
@@ -72,13 +86,35 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
 
     public Vector2 CancelButtonCenter { get; private set; }
 
-    public void Prepare(MapDrawingConfig config, bool moving = false) {
+    private void ResetMapTravel() {
+        if (hovered != null && pending == hovered)
+            pending = null;
+        pressedMarker = null;
+        hovered = retainedTravel = null;
+        retainedTravelLayout = retainedChipLayout = default;
+        ChipBounds = default;
+        CardMin = CardMax = TravelButtonCenter = CancelButtonCenter = default;
+        Chip = retainedChoice = null;
+        ChipButtonCenter = ChipDismissButtonCenter = default;
+        chipTarget = null;
+        paymentFrame = -1;
+        ResetChipQuote();
+        panelBounds.Clear();
+    }
+
+    public void Prepare(IMapWindowHost host) {
+        var config = host.Config;
+        var view = host.Renderer.ViewIdentity;
+        if (travelView.HasValue && (travelView != view || !config.IsGratis || MapDrawContext.Current.IsPvP))
+            ResetMapTravel();
+        travelView = view;
         if (MapDrawContext.Current.IsPvP) {
             InputActive = available = false;
+            PinLayer?.SuspendInput();
             return;
         }
         LocationMenuDrawing.PrepareInput();
-        playerMoving = moving;
+        playerMoving = host.PlayerMoving;
         InputActive = config.IsGratis && TravelReady
             && panelBounds.Exists(p => ImGui.IsMouseHoveringRect(p.Min, p.Max, false));
         panelBounds.Clear();
@@ -137,31 +173,75 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
             pending = null;
             return Message = "Travel unavailable in PvP";
         }
+        if (confirmed && pending != place)
+            return FareChanged();
+        var offered = confirmed ? pendingOffer : OfferFor(place);
         places.Refresh();
         if (!CanOffer(place))
             return Message = "Travel is unavailable now.";
-        var unavailable = global::Gratis.Rendering.UnavailableReason.Travel(places.Access(place).Attuned,
-            place.IsShard, places.Access(place).Cost);
-        if (unavailable.Length > 0) return Message = unavailable;
-        if (place.IsShard)
-            return RequestGuide(place, confirmed);
-        Message = places.Teleport(place, confirmed && pending?.Id == place.Id);
+        var current = OfferFor(place);
+        if (offered != current)
+            return FareChanged();
+        var unavailable = OfferReason(current);
+        if (current is not { } offer || unavailable.Length > 0)
+            return Message = unavailable;
+        if (offer.Destination.IsShard) {
+            pending = null;
+            return StartGuide(place, "Use the nearest aetheryte and choose this destination.", false);
+        }
+        Message = places.Teleport(offer.Destination, confirmed, requireQuote: place.IsShard);
         pending = Message.StartsWith("Confirm ", StringComparison.Ordinal) ? place : null;
-        pendingCost = places.Access(place).Cost ?? 0;
+        pendingOffer = offer;
+        if (place.IsShard && Message.StartsWith("Teleport requested", StringComparison.Ordinal))
+            return StartGuide(place, "Teleporting. Then use the aetheryte and choose this destination.", true);
         return Message;
+    }
+
+    private string FareChanged() {
+        pending = null;
+        return Message = TeleportFare.Changed;
     }
 
     public static string Route(PlaceEntry place) => place.Subtitle + " > " + place.Name;
 
-    public void Draw(IMapWindowHost host) {
-        if (!host.Config.IsGratis || MapDrawContext.Current.IsPvP)
-            return;
+    internal bool DrawCompactTravel(IMapWindowHost host) {
+        if (!host.Config.IsGratis || MapDrawContext.Current.IsPvP || !host.Renderer.ViewportReady)
+            return false;
+        var (min, max) = ChromeLayout.SafeBounds();
+        var s = GratisTheme.ChromeScale;
+        var width = max.X - min.X;
+        var stack = TravelStackHeight;
+        if (width < TeleportCardWidth * s) {
+            if (host.Config.ShowTitleOnMap)
+                stack += BottomCardsDrawing.Height + GratisTheme.Gap;
+            if (host.Config.ShowCoordinateBar)
+                stack += BottomCardsDrawing.CoordinateHeight + GratisTheme.Gap;
+        }
+        if (!CompactTravel(width) && max.Y - min.Y >= stack * s)
+            return false;
         OfferClickedObjective(host);
         DrawAetheryteChip(host);
-        if (host.Config.TravelActions) {
-            DrawGuide(host);
-            DrawGuidePanel(host);
+        if (host.Config.TravelActions)
             DrawTravelCard(host);
+        return true;
+    }
+
+    public void Draw(IMapWindowHost host, bool earlyTravel = false) {
+        if (!host.Config.IsGratis || MapDrawContext.Current.IsPvP)
+            return;
+        var ready = host.Renderer.ViewportReady;
+        if (ready && !earlyTravel) {
+            OfferClickedObjective(host);
+            DrawAetheryteChip(host);
+        }
+        else if (!ready)
+            ResetMapTravel();
+        if (host.Config.TravelActions) {
+            if (ready)
+                DrawGuide(host);
+            DrawGuidePanel(host);
+            if (ready && !earlyTravel)
+                DrawTravelCard(host);
         }
         PinLayer?.Draw(host, this);
         InputActive = panelBounds.Exists(p => ImGui.IsMouseHoveringRect(p.Min, p.Max, false))

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -7,7 +8,7 @@ using Gratis.Controllers;
 namespace Gratis.Rendering;
 
 internal readonly record struct PaletteRowText(string Name, string Detail, string Expansion, string Distance,
-    string Coordinates, string Identifier);
+    string Coordinates, string Identifier, string? CompactName);
 
 internal sealed class PaletteRowNames {
     private readonly Dictionary<(int, PlaceKind), string> counts = [];
@@ -35,7 +36,7 @@ internal sealed class PaletteRowNames {
         public CultureInfo? Culture;
         public bool? Shared;
         public readonly Dictionary<PlaceResult, PaletteRowText> Rows = [];
-        public readonly Dictionary<uint, string> Costs = [];
+        public readonly Dictionary<uint, (string Action, string Fee)> Costs = [];
     }
 
     private readonly ConditionalWeakTable<PlaceResult[], Names> snapshots = new();
@@ -60,14 +61,15 @@ internal sealed class PaletteRowNames {
         return shared;
     }
 
-    public string ActionLabel(PlaceResult result, PlaceResult[] results) {
+    public string ActionLabel(PlaceResult result, PlaceResult[] results, bool feeOnly = false) {
         if (result.Access.Cost is not { } cost) return "Teleport";
         var names = For(results);
-        if (!names.Costs.TryGetValue(cost, out var label)) {
-            label = $"Teleport · {cost:N0} gil";
-            names.Costs.Add(cost, label);
+        if (!names.Costs.TryGetValue(cost, out var text)) {
+            var fee = $"{cost:N0} gil";
+            text = ("Teleport · " + fee, fee);
+            names.Costs.Add(cost, text);
         }
-        return label;
+        return feeOnly ? text.Fee : text.Action;
     }
 
     public string Get(PlaceResult result, PlaceResult[] results) => Text(result, results).Name;
@@ -76,9 +78,14 @@ internal sealed class PaletteRowNames {
         var names = For(results);
         if (!names.Rows.TryGetValue(result, out var name)) {
             var coordinates = PaletteBrowser.Coordinates(result, results);
-            name = new(PaletteBrowser.Name(result, results), PaletteBrowser.Detail(result.Place),
+            var title = PaletteBrowser.Name(result, results);
+            var detail = PaletteBrowser.Detail(result.Place);
+            var compact = result.Place.Kind == PlaceKind.Zone && detail.Length > 0 && title.Length > detail.Length + 1
+                && title[detail.Length] == ' ' && title.StartsWith(detail, StringComparison.Ordinal)
+                ? title[(detail.Length + 1)..] : null;
+            name = new(title, detail,
                 PaletteBrowser.Expansion(result.Place), result.Distance is { } distance ? $"{distance:0}y" : "",
-                coordinates, result.Place.World == null && coordinates.Length > 0 ? result.Place.Id : "");
+                coordinates, result.Place.World == null && coordinates.Length > 0 ? result.Place.Id : "", compact);
             names.Rows.Add(result, name);
         }
         return name;

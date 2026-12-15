@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Gratis.Controllers;
@@ -16,6 +17,8 @@ public sealed partial class MapAssistance {
     private const float GuideUseDistance = 8, GuideArriveDistance = 6;
     private const double GuideLifetime = 600, GuideTeleportWait = 25;
     private PlaceEntry? guide;
+    private readonly Dictionary<uint, PlaceEntry?> guideHubs = [];
+    private int? hubRevision;
     private PlaceEntry[] guideNetwork = [];
     private string guideHubName = "";
     private double guideStarted;
@@ -34,25 +37,30 @@ public sealed partial class MapAssistance {
     private bool OnGuideNetwork(PlaceEntry shard) => places.Context.Player != null
         && (places.Context.MapId == shard.MapId || guideNetwork.Any(p => p.MapId == places.Context.MapId));
 
-    private string RequestGuide(PlaceEntry shard, bool confirmed) {
-        if (PlayerOnMap && places.Context.MapId == shard.MapId) {
-            pending = null;
-            return StartGuide(shard, "Use the nearest aetheryte and choose this destination.", false);
+    private TravelOffer? OfferFor(PlaceEntry place) {
+        if (!place.IsShard || PlayerOnMap && places.Context.MapId == place.MapId)
+            return new(place, places.Access(place));
+        var hub = GuideHub(place.HubId);
+        return hub == null ? null : new(hub, places.Access(hub));
+    }
+
+    private PlaceEntry? GuideHub(uint id) {
+        var revision = places.Revision;
+        if (revision != hubRevision) {
+            guideHubs.Clear();
+            hubRevision = revision;
         }
-        var hub = places.Entries.FirstOrDefault(p => p.Kind == PlaceKind.Aetheryte && !p.IsShard
-            && p.AetheryteId == shard.HubId);
-        if (hub == null)
-            return Message = "Teleport is unavailable for this destination.";
-        var result = places.Teleport(hub, confirmed && pending?.Id == shard.Id);
-        if (result.StartsWith("Confirm ", StringComparison.Ordinal)) {
-            pending = shard;
-            pendingCost = places.Access(hub).Cost ?? 0;
-            return Message = result;
+        if (guideHubs.TryGetValue(id, out var hub))
+            return hub;
+        foreach (var entry in places.Entries) {
+            if (entry.Kind != PlaceKind.Aetheryte || entry.IsShard || entry.AetheryteId != id)
+                continue;
+            hub = entry;
+            break;
         }
-        pending = null;
-        return result.StartsWith("Teleport requested", StringComparison.Ordinal)
-            ? StartGuide(shard, "Teleporting. Then use the aetheryte and choose this destination.", true)
-            : Message = result;
+        if (revision.HasValue)
+            guideHubs[id] = hub;
+        return hub;
     }
 
     private string StartGuide(PlaceEntry shard, string message, bool teleporting) {
@@ -61,8 +69,7 @@ public sealed partial class MapAssistance {
         awaitingTeleport = teleporting;
         guideNetwork = places.Entries.Where(p => p.Kind == PlaceKind.Aetheryte && p.Id != shard.Id && p.World != null
             && (p.AetheryteId == shard.HubId || p.HubId == shard.HubId)).ToArray();
-        guideHubName = places.Entries.FirstOrDefault(p => p.Kind == PlaceKind.Aetheryte && !p.IsShard
-            && p.AetheryteId == shard.HubId)?.Name ?? "the main aetheryte";
+        guideHubName = GuideHub(shard.HubId)?.Name ?? "the main aetheryte";
         guideStage = teleporting ? GuideStage.Teleporting : GuideStage.Use;
         guideLineKey = (guideStage, -1);
         GuideCrystal = null;

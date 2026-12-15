@@ -7,8 +7,7 @@ public sealed partial class MapAssistance {
         contextTarget = target;
         contextTargetUntil = now + 12;
         dismissedTarget = chipTarget = null;
-        chipConfirm = false;
-        ChipMessage = "";
+        ResetChipQuote();
     }
 
     private SpotlightRequest? ContextTarget(IMapWindowHost host) {

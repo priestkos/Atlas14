@@ -18,30 +18,57 @@ public sealed partial class PaletteOverlay {
     private readonly HashSet<uint> openZones = [];
     private readonly Dictionary<uint, int> zoneLimits = [];
     private bool resetBrowserScroll;
-    private sealed record BrowserItem(PaletteZone Zone, PlaceResult? Result = null, bool More = false);
+    private PaletteZone[]? itemZones;
+    private BrowserItem[] browserItems = [];
+    private readonly record struct BrowserItem(PaletteZone Zone, PlaceResult? Result = null, int Remaining = 0) {
+        public bool More => Remaining > 0;
+        public string Id { get; } = Result?.Place.Id ?? "zone-" + Zone.MapId + (Remaining > 0 ? "-more" : "");
+        public string Label { get; } = Remaining > 0 ? $"Show {Math.Min(ZonePageSize, Remaining)} more" : Zone.Name;
+    }
+
+    private void ResetZones() {
+        openZones.Clear();
+        zoneLimits.Clear();
+        itemZones = null;
+        browserItems = [];
+    }
 
     private BrowserItem[] BrowserItems() {
-        var items = new List<BrowserItem>();
+        if (ReferenceEquals(itemZones, browserZones))
+            return browserItems;
+        var items = new List<BrowserItem>(browserZones.Length);
         foreach (var zone in browserZones) {
             items.Add(new(zone));
             if (!openZones.Contains(zone.MapId))
                 continue;
             var limit = zoneLimits.GetValueOrDefault(zone.MapId, ZonePageSize);
-            items.AddRange(zone.Places.Take(limit).Select(r => new BrowserItem(zone, r)));
+            for (var i = 0; i < Math.Min(limit, zone.Places.Length); i++)
+                items.Add(new(zone, zone.Places[i]));
             if (zone.Places.Length > limit)
-                items.Add(new(zone, More: true));
+                items.Add(new(zone, Remaining: zone.Places.Length - limit));
         }
-        return items.ToArray();
+        itemZones = browserZones;
+        return browserItems = items.ToArray();
     }
 
-    private void UseBrowserItem(BrowserItem item, MapDrawingConfig config) {
-        if (item.Result is { } result) {
-            if (ImGui.GetIO().KeyAlt && config.PaletteTeleportButton)
-                Teleport(result.Place, false);
-            else
-                Activate(result.Place);
-        }
-        else if (item.More)
+    private void RefreshZones(PaletteZone[] zones) {
+        var previous = ReferenceEquals(itemZones, browserZones) && browserSelection < browserItems.Length
+            ? browserItems[browserSelection].Id : null;
+        browserZones = zones;
+        if (previous == null || zones.Length == 0)
+            return;
+        var items = BrowserItems();
+        var next = Array.FindIndex(items, item => item.Id == previous);
+        if (next == browserSelection)
+            return;
+        if (next >= 0)
+            browserSelection = next;
+        scrollSelection = true;
+    }
+
+    private void ToggleZone(BrowserItem item) {
+        itemZones = null;
+        if (item.More)
             zoneLimits[item.Zone.MapId] = zoneLimits.GetValueOrDefault(item.Zone.MapId, ZonePageSize) + ZonePageSize;
         else if (!openZones.Remove(item.Zone.MapId))
             openZones.Add(item.Zone.MapId);
@@ -54,10 +81,6 @@ public sealed partial class PaletteOverlay {
     }
 
     private void DrawBrowser(MapDrawingConfig config, float scale) {
-        if (resetBrowserScroll && IsOpen) {
-            ImGui.SetScrollY(0);
-            resetBrowserScroll = false;
-        }
         var width = ImGui.GetContentRegionAvail().X;
         var columns = expansion == null ? PaletteBrowser.Columns(width, scale) : 1;
         var items = expansion == null ? [] : BrowserItems();
@@ -77,7 +100,7 @@ public sealed partial class PaletteOverlay {
             browserSelection = Math.Max(0, Math.Min(count - 1, browserSelection + columns * 2));
         if (IsOpen && ImGui.IsKeyPressed(ImGuiKey.PageUp))
             browserSelection = Math.Max(0, browserSelection - columns * 2);
-        var keyboardMoved = previous != browserSelection;
+        var keyboardMoved = previous != browserSelection || expansion != null && scrollSelection;
         if (keyboardMoved)
             scrollSelection = true;
         if (expansion != null && IsOpen && queryEmptyBeforeInput && ImGui.IsKeyPressed(ImGuiKey.Backspace, false)) {
@@ -86,6 +109,7 @@ public sealed partial class PaletteOverlay {
         }
         if (expansion != null && count > 0 && horizontal != 0) {
             var zone = items[browserSelection].Zone;
+            itemZones = null;
             if (horizontal > 0)
                 openZones.Add(zone.MapId);
             else {
@@ -97,24 +121,34 @@ public sealed partial class PaletteOverlay {
             keyboardMoved |= previous != browserSelection;
         }
         if (count > 0 && IsOpen && ImGui.IsKeyPressed(ImGuiKey.Enter, false)) {
-            if (expansion == null)
+            if (expansion == null) {
                 BrowseExpansion(expansions[browserSelection].Id);
-            else
-                UseBrowserItem(items[browserSelection], config);
-            return;
+                return;
+            }
+            var item = items[browserSelection];
+            if (item.Result != null)
+                submitResult = previous == browserSelection;
+            else {
+                ToggleZone(item);
+                items = BrowserItems();
+                count = items.Length;
+            }
+            keyboardMoved = true;
         }
 
         if (expansion == null) {
             if (scope == 0) {
                 if (nearby.Any(found => found.HasValue)) {
-                    Section("Nearby", scale, GratisIcons.LocateFixed);
+                    if (!PanelSearch || ImGui.GetWindowHeight() >= 80 * scale)
+                        Section("Nearby", scale, GratisIcons.LocateFixed);
                     if (DrawNearby(config, scale, columns, width))
                         return;
                 }
                 if (recent.Count > 0 || recentQueries.Count > 0)
                     DrawRecent(config, scale);
             }
-            Section("Explore the realms", scale, GratisIcons.Compass);
+            SectionHeader.Draw("Explore the realms", SectionFaces.Palette, scale, GratisIcons.Compass,
+                shortLabel: "Realms");
         }
         else {
             if (DrawBackHeader(expansions.FirstOrDefault(e => e.Id == expansion)?.Name ?? "Places", scale)) {
@@ -134,17 +168,17 @@ public sealed partial class PaletteOverlay {
         }
         var start = ImGui.GetCursorScreenPos();
         var gap = GratisTheme.Gap * scale;
-        var cardSize = new Vector2((width - (columns - 1) * gap) / columns, ExpansionCardHeight * scale);
+        var cardSize = new Vector2((width - (columns - 1) * gap) / columns, (PanelSearch ? 44 : ExpansionCardHeight) * scale);
         for (var i = 0; i < count; i++) {
             var position = start + new Vector2(i % columns * (cardSize.X + gap), i / columns * (cardSize.Y + gap));
             ImGui.SetCursorScreenPos(position);
-            ImGui.PushID("browser-" + i);
+            ImGui.PushID("browser-" + expansions[i].Id);
             var clicked = ImGui.InvisibleButton("##card", cardSize);
             var hovered = ImGui.IsItemHovered();
             if (hovered && !keyboardMoved && ImGui.GetIO().MouseDelta.LengthSquared() > 0)
                 browserSelection = i;
             if (keyboardMoved && i == browserSelection)
-                UiMotion.ScrollToItem();
+                UiMotion.ScrollToItem(resultsScrollId);
             if (i == 0)
                 FirstCardCenter = position + cardSize / 2;
             var cover = expansions[i].Cover;
@@ -200,39 +234,39 @@ public sealed partial class PaletteOverlay {
                 DrawRow(result, i, config, scale, width, browse: true);
                 continue;
             }
-            ImGui.PushID("zone-" + item.Zone.MapId + (item.More ? "-more" : ""));
-            var expanded = openZones.Contains(item.Zone.MapId);
+            ImGui.PushID(item.Id);
             var position = ImGui.GetCursorScreenPos();
             var clicked = ChromeControls.Button("##zone", new Vector2(width, 42 * scale));
+            if (keyboardMoved && i == browserSelection)
+                UiMotion.ScrollToItem(resultsScrollId);
+            if (!ImGui.IsItemVisible()) {
+                ImGui.PopID();
+                continue;
+            }
             var list = ImGui.GetWindowDrawList();
             PaletteRowDrawing.Background(list, position, new(width, 42 * scale), config.AccentColor,
                 i == browserSelection, ImGui.IsItemHovered(), scale);
             ChromeControls.Feedback(list, position, position + new Vector2(width, 42 * scale),
                 fill: false, scale: scale);
-            var label = item.More ? "Show " + Math.Min(ZonePageSize, item.Zone.Places.Length
-                - zoneLimits.GetValueOrDefault(item.Zone.MapId, ZonePageSize)) + " more" : item.Zone.Name;
             GratisIcons.Draw(list, position + new Vector2(16, 21) * scale,
-                !item.More && expanded ? GratisIcons.Minus : GratisIcons.Plus,
+                !item.More && openZones.Contains(item.Zone.MapId) ? GratisIcons.Minus : GratisIcons.Plus,
                 GratisTheme.Secondary, 12 * scale);
             PaletteRowDrawing.TextPair(list, position + new Vector2(32, 13) * scale, width - 44 * scale,
-                label, item.More ? "" : rowNames.Count(item.Zone.Places.Length, scopes[scope]), scale, rowNames);
+                item.Label, item.More ? "" : rowNames.Count(item.Zone.Places.Length, scopes[scope]), scale, rowNames);
             if (ImGui.IsItemHovered() && !keyboardMoved && ImGui.GetIO().MouseDelta.LengthSquared() > 0)
                 browserSelection = i;
-            if (keyboardMoved && i == browserSelection)
-                UiMotion.ScrollToItem();
             ImGui.PopID();
             if (clicked) {
                 browserSelection = i;
-                UseBrowserItem(item, config);
-                return;
+                ToggleZone(item);
             }
         }
     }
 
-    private static readonly (string Title, string Query, uint Icon)[] NearbyCards = [
-        ("Nearest aetheryte", "aetheryte", 60453),
-        ("Nearest market board", "market board", 60460),
-        ("Nearest inn", "inn", 60436),
+    private static readonly (string Title, string Compact, string Query, uint Icon)[] NearbyCards = [
+        ("Nearest aetheryte", "Aetheryte", "aetheryte", 60453),
+        ("Nearest market board", "Market board", "market board", 60460),
+        ("Nearest inn", "Inn", "inn", 60436),
     ];
 
     private PlaceResult?[] FindNearby() {
@@ -272,22 +306,23 @@ public sealed partial class PaletteOverlay {
         var gap = GratisTheme.Gap * scale;
         var shown = Enumerable.Range(0, NearbyCards.Length).Where(i => nearby[i].HasValue).ToArray();
         columns = Math.Max(1, Math.Min(columns, shown.Length));
-        var cardSize = new Vector2((width - (columns - 1) * gap) / columns, NearbyCardHeight * scale);
+        var cardSize = new Vector2((width - (columns - 1) * gap) / columns, (PanelSearch ? 44 : NearbyCardHeight) * scale);
         for (var slot = 0; slot < shown.Length; slot++) {
             var i = shown[slot];
             var position = start + new Vector2(slot % columns * (cardSize.X + gap),
                 slot / columns * (cardSize.Y + gap));
             ImGui.SetCursorScreenPos(position);
-            ImGui.PushID("nearby-" + i);
+            var found = nearby[i];
+            ImGui.PushID(HashCode.Combine(i, found?.Place.InteractionId));
             var clicked = ImGui.InvisibleButton("##card", cardSize);
             var hovered = ImGui.IsItemHovered();
-            var found = nearby[i];
             if (ImGui.IsItemVisible()) {
                 UiMotion.ItemId("##card");
                 using var control = UiMotion.Control(ImGui.GetWindowDrawList(), position, position + cardSize);
                 var text = found is { } result ? rowNames.Text(result, results) : default;
                 DrawCard(found?.Place, nearbyTitles[i] ?? found?.Place.Name ?? NearbyCards[i].Title,
-                    NearbyCards[i].Title, GratisTheme.Transport, text.Detail, position, cardSize, hovered, config, scale,
+                    PanelSearch ? NearbyCards[i].Compact : NearbyCards[i].Title, GratisTheme.Transport,
+                    text.Detail, position, cardSize, hovered, config, scale,
                     trailing: text.Distance, iconId: NearbyCards[i].Icon, slide: false);
             }
             ImGui.PopID();
@@ -325,21 +360,28 @@ public sealed partial class PaletteOverlay {
     private void DrawQuickPlace(PlaceResult result, string title, MapDrawingConfig config, float scale) {
         var position = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
-        ImGui.PushID("quick-" + result.Place.Id);
+        ImGui.PushID(result.Place.InteractionId);
         if (ImGui.InvisibleButton("##quick", new Vector2(width, 60 * scale)))
             Activate(result.Place);
         var list = ImGui.GetWindowDrawList();
         if (ImGui.IsItemHovered())
             list.AddRectFilled(position, position + new Vector2(width, 60 * scale),
                 ImGui.GetColorU32(config.AccentColor with { W = .1f }), GratisTheme.Radius.Control * scale);
-        list.AddCircleFilled(position + new Vector2(22, 29) * scale, 19 * scale,
-            ImGui.GetColorU32(GratisTheme.Transport with { W = .09f }));
-        DrawKindIcon(result.Place, list, position + new Vector2(22, 29) * scale, 18 * scale);
+        var icon = width >= 145 * scale;
+        if (icon) {
+            list.AddCircleFilled(position + new Vector2(22, 29) * scale, 19 * scale,
+                ImGui.GetColorU32(GratisTheme.Transport with { W = .09f }));
+            DrawKindIcon(result.Place, list, position + new Vector2(22, 29) * scale, 18 * scale);
+        }
         var text = rowNames.Text(result, results);
-        PaletteRowDrawing.TextPair(list, position + new Vector2(52, 8) * scale, width - 64 * scale,
-            title, text.Distance, scale, rowNames);
-        PaletteRowDrawing.TextPair(list, position + new Vector2(52, 33) * scale, width - 64 * scale,
+        var left = icon ? 52 : 8;
+        var available = width - (icon ? 64 : 16) * scale;
+        var cut = PaletteRowDrawing.TextPair(list, position + new Vector2(left, 8) * scale, available,
+            title, text.Distance, scale, rowNames, compact: text.CompactName);
+        cut |= PaletteRowDrawing.TextPair(list, position + new Vector2(left, 33) * scale, available,
             text.Detail, text.Expansion, scale, rowNames, secondary: true);
+        if (cut && ImGui.IsItemHovered())
+            placeTooltip.Show(title, text.Detail, text.Expansion);
         ImGui.PopID();
     }
 
@@ -348,6 +390,24 @@ public sealed partial class PaletteOverlay {
         uint iconId = 0, bool slide = true) {
         var list = ImGui.GetWindowDrawList();
         var max = min + size;
+        if (PanelSearch) {
+            var width = size.X - 16 * scale;
+            var primary = expansionCard ? title : tag;
+            var detail = expansionCard ? subtitle : title;
+            var selected = active && expansionCard;
+            PaletteRowDrawing.Background(list, min, size, config.AccentColor, selected, ImGui.IsItemHovered(), scale);
+            ChromeControls.Feedback(list, min, max, fill: false, scale: scale);
+            if (selected)
+                list.AddRect(min + new Vector2(scale), max - new Vector2(scale), ImGui.GetColorU32(GratisTheme.Crystal),
+                    GratisTheme.Radius.Control * scale, ImDrawFlags.None, scale);
+            var cut = PaletteRowDrawing.TextPair(list, min + new Vector2(8, 5) * scale, width, primary, trailing,
+                scale, rowNames);
+            cut |= PaletteRowDrawing.TextPair(list, min + new Vector2(8, 24) * scale, width, detail, "",
+                scale, rowNames, secondary: true);
+            if (cut && ImGui.IsItemHovered())
+                placeTooltip.Show(primary, detail, trailing);
+            return;
+        }
         if (place != null && (iconId == 0 || config.PaletteImagery && source.Image(place).Ready))
             DrawArt(place, min, size, config, scale, GratisTheme.Radius.Card * scale, !expansionCard);
         else {

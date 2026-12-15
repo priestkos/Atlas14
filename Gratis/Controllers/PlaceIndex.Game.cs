@@ -336,7 +336,7 @@ public sealed partial class PlaceIndexGame : IPaletteSource, IDisposable {
     }
 
     public string Teleport(PlaceEntry place, bool confirmed) =>
-        teleportService.Request(place, confirmed, System.SystemConfig.PaletteTeleportButton);
+        teleportService.Request(place, confirmed, this, System.SystemConfig.PaletteTeleportButton);
 
     public void Used() {
         if (System.SystemConfig.PaletteHintSeen)

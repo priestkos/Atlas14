@@ -10,8 +10,10 @@ using Gratis.Classes;
 namespace Gratis.Rendering;
 
 public static partial class MapToolbarDrawing {
-    private static void DrawSegmented(Action<ToolbarAction> activate, Action drawLayersContextMenu,
-        PaletteOverlay? palette) {
+    private readonly record struct ToolbarSize(string Surface, ChromeAnchor Anchor, float Width, float Height,
+        int Count, bool Compact, bool SmallSearch, bool FullBand, float SearchWidth);
+
+    private static ToolbarSize? MeasureSegmented(PaletteOverlay? palette) {
         var context = MapDrawContext.Current;
         var scale = GratisTheme.ChromeScale;
         var (safeMin, safeMax) = ChromeLayout.ToolbarSafeBounds();
@@ -20,6 +22,15 @@ public static partial class MapToolbarDrawing {
         var fullWidth = CollapsedWidth(fullCount) * scale;
         var searchWidth = palette?.InlineWidth(scale) ?? 0;
         var searching = palette?.IsOpen == true;
+        var searchOnly = available < CollapsedWidth(2) * scale;
+        if (palette != null) {
+            palette.SetPanelSearch(available < (CollapsedWidth(2) + 72) * scale);
+            if (palette.PanelSearch) {
+                if (searching)
+                    return null;
+                searchWidth = 0;
+            }
+        }
         var targetSearchWidth = searching ? 240 * scale : searchWidth;
         var centerAllowance = 2 * (GratisTheme.ToolbarCenterMargin - GratisTheme.Inset) * scale;
         var collapsedCompact = available < fullWidth;
@@ -38,23 +49,53 @@ public static partial class MapToolbarDrawing {
         var count = compact ? (context.Config.UseCustomWindowChrome ? 3 : 2) : fullCount;
         if (available < CollapsedWidth(count) * scale + targetSearchWidth)
             count = 2;
+        if (searchOnly)
+            collapsedCount = count = 1;
         searchWidth = MathF.Min(searchWidth, MathF.Max(0, available - CollapsedWidth(count) * scale));
         var contentWidth = MathF.Max(CollapsedWidth(collapsedCount) * scale,
             CollapsedWidth(count) * scale + searchWidth);
         var anchor = context.Config.ToolbarAnchor;
-        EffectiveAnchor = anchor == ChromeAnchor.TopCenter
+        var effectiveAnchor = anchor == ChromeAnchor.TopCenter
             && available < MathF.Max(fullWidth, contentWidth) + centerAllowance
             ? ChromeAnchor.TopLeft : anchor;
-        var fullBand = !context.Config.SegmentedToolbar || LocationInToolbar(context.Config);
+        var fullBand = !searchOnly && (!context.Config.SegmentedToolbar || LocationInToolbar(context.Config));
         var width = fullBand ? available : contentWidth;
         if (fullBand && LocationInToolbar(context.Config))
             width = MathF.Min(width, MaxLocationBandWidth * scale);
-        if (fullBand && EffectiveAnchor == ChromeAnchor.TopCenter)
+        if (fullBand && effectiveAnchor == ChromeAnchor.TopCenter)
             width -= centerAllowance;
-        var height = GratisTheme.ToolbarHeight * scale;
-        var bounds = ChromeLayout.Place("toolbar", new Vector2(width, height), EffectiveAnchor);
-        if (bounds == Vector4.Zero)
+        var smallSearch = searchOnly && (available < GratisTheme.ToolbarHeight * scale
+            || safeMax.Y - safeMin.Y < (GratisTheme.ToolbarHeight + GratisTheme.Gap + BottomCardsDrawing.Height) * scale);
+        var height = (smallSearch ? 24 : GratisTheme.ToolbarHeight) * scale;
+        if (smallSearch)
+            width = height;
+        var surface = smallSearch ? "compact-search" : searchOnly ? "search" : "toolbar";
+        return new(surface, effectiveAnchor, width, height, count, compact, smallSearch, fullBand, searchWidth);
+    }
+
+    internal static Vector4 ReturningToolbarBounds() {
+        if (MeasureSegmented(null) is not { } bar)
+            return default;
+        var bounds = ChromeLayout.Place(bar.Surface, new(bar.Width, bar.Height), bar.Anchor);
+        ChromeLayout.Release(bar.Surface);
+        return bounds;
+    }
+
+    private static void DrawSegmented(Action<ToolbarAction> activate, Action drawLayersContextMenu,
+        PaletteOverlay? palette) {
+        if (MeasureSegmented(palette) is not { } bar)
             return;
+        var (surface, anchor, width, height, count, compact, smallSearch, fullBand, searchWidth) = bar;
+        var context = MapDrawContext.Current;
+        var scale = GratisTheme.ChromeScale;
+        var searching = palette?.IsOpen == true;
+        EffectiveAnchor = anchor;
+        var bounds = ChromeLayout.Place(surface, new Vector2(width, height), EffectiveAnchor);
+        if (bounds == Vector4.Zero) {
+            if (searching)
+                palette!.SetPanelSearch(true);
+            return;
+        }
         var surfaceList = ImGui.GetWindowDrawList();
         var surfaceOrigin = ChromeLayout.Position(bounds);
         ImGui.SetCursorScreenPos(surfaceOrigin);
@@ -70,7 +111,8 @@ public static partial class MapToolbarDrawing {
             var list = ImGui.GetWindowDrawList();
             MapWindowDrawing.DrawSurface(surfaceList, surfaceOrigin, surfaceOrigin + new Vector2(width, height),
                 GratisTheme.Radius.Card * scale, surface: GlassSurface.Toolbar);
-            var x = 4 * scale;
+            var inset = smallSearch ? 0 : 4 * scale;
+            var x = inset;
             var divider = 0;
             float locationLeft = -1, locationRight = -1;
             for (var index = 0; index < count; index++) {
@@ -94,8 +136,8 @@ public static partial class MapToolbarDrawing {
                     x += spacing;
                 }
                 var radius = GratisTheme.Radius.Inner(GratisTheme.Radius.Card * scale, 4 * scale);
-                var min = origin + new Vector2(x, 4 * scale);
-                var buttonSize = new Vector2(GratisTheme.ControlHeight * scale);
+                var min = origin + new Vector2(x, inset);
+                var buttonSize = new Vector2(height - 2 * inset);
                 ButtonBounds[buttonIndex] = new(min.X, min.Y, min.X + buttonSize.X, min.Y + buttonSize.Y);
                 var active = action == ToolbarAction.Follow && context.Config.FollowPlayer
                     || id == "Lens" && (ImGui.IsPopupOpen(MapMenu) || ImGui.IsPopupOpen("Gratis_Show_Layers"))
@@ -103,17 +145,17 @@ public static partial class MapToolbarDrawing {
                 ImGui.SetCursorScreenPos(min);
                 var buttonId = ButtonIds[buttonIndex];
                 context.Trace?.Widget(ImGui.GetID(buttonId));
-                var clicked = ChromeControls.Button(buttonId, new Vector2(GratisTheme.ControlHeight * scale));
+                var clicked = ChromeControls.Button(buttonId, buttonSize);
                 var hovered = ImGui.IsItemHovered();
                 using var press = UiMotion.Control(list, min, min + buttonSize);
                 var lift = UiMotion.Value(UiMotion.Item, 1, hovered ? 1 : 0, initial: 0);
                 var chosen = UiMotion.Value(UiMotion.Item, 6, active ? 1 : 0);
                 if (chosen > 0 || lift > 0)
-                    list.AddRectFilled(min, min + new Vector2(GratisTheme.ControlHeight * scale),
+                    list.AddRectFilled(min, min + buttonSize,
                         ImGui.GetColorU32(Vector4.Lerp(new Vector4(1, 1, 1, .06f * lift),
                             context.Config.AccentColor with { W = .12f }, chosen)),
                         radius);
-                ChromeControls.Feedback(list, min, min + new Vector2(GratisTheme.ControlHeight * scale), active,
+                ChromeControls.Feedback(list, min, min + buttonSize, active,
                     fill: false, radius: radius);
                 DrawToolbarGlyph(list, min + buttonSize / 2, buttonIndex, action,
                     active ? context.Config.AccentColor : GratisTheme.Primary, scale);
@@ -129,6 +171,8 @@ public static partial class MapToolbarDrawing {
                         ? FilterBarDrawing.TriggerLabel
                         : id == "Settings" && news > .5f ? "New changes to read" : null);
                 if (clicked) {
+                    if (id != "Search" && palette?.IsOpen == true)
+                        palette.Close(false);
                     if (id == "Lens")
                         ImGui.OpenPopup(MapMenu);
                     else if (id == "Filters") {

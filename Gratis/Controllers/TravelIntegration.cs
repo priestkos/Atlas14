@@ -10,10 +10,12 @@ internal sealed class TravelPlacesAdapter : ITravelPlaces {
     private readonly GameTeleportService teleportService = new();
     private PlaceIndexGame Source => System.MapWindow.PlacePalette;
     public IEnumerable<PlaceEntry> Entries => Source.Entries;
+    public int? Revision => Source.Revision;
     public PlaceSearchContext Context => Source.Context;
     public PlaceAccess Access(PlaceEntry place) => Source.Access(place);
     public void Refresh() => Source.Refresh();
-    public string Teleport(PlaceEntry place, bool confirmed) => teleportService.Request(place, confirmed);
+    public string Teleport(PlaceEntry place, bool confirmed, bool requireQuote = false) =>
+        teleportService.Request(place, confirmed, Source, requireQuote: requireQuote);
     public void Show(PlaceEntry place) => Source.Show(place);
 }
 
