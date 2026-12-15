@@ -226,7 +226,8 @@ public sealed partial class SettingsLayout {
         Group("Markers", "Pins and notes", Gratis);
         Add("Pins", "User pins");
         Add("PinLabels", "Pin labels", choices: "On hover|Always|Never");
-        Add("PinMaxPerMap", "Maximum pins per map", 1, 200, "%.0f");
+        Add("PinMaxPerMap", "Maximum pins per map", 1, PinStore.MaximumPerMap, "%.0f",
+            tip: "Limits new pins. Lowering this keeps your saved pins and lets you edit them.");
         Group("Markers", "Visibility and interaction");
         Add("ShowPlayers", "Other players");
         Add("ShowEnemies", "Enemy markers", tip: "Nearby living hostile enemies. Ones you need for a quest, FATE or hunting log glow gold. Hidden in PvP.");

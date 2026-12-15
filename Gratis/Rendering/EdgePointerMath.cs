@@ -28,21 +28,25 @@ public static class EdgePointerMath {
         if (delta.LengthSquared() < .0001f)
             delta = -Vector2.UnitY;
         var start = MathF.Atan2(delta.Y, delta.X);
-        for (var i = 0; i < 721; i++) {
+        var radius = circle ? MathF.Min(max.X - min.X, max.Y - min.Y) / 2 - halfChip.Length() - inset : 0;
+        var obstacleCount = obstacles.Count;
+        for (var i = 0; i <= 360; i++) {
             var angle = start + (i == 0 ? 0 : (i % 2 == 0 ? -1 : 1) * ((i + 1) / 2) * MathF.PI / 360);
             var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-            var reach = circle ? MathF.Min((max.X - min.X) / 2, (max.Y - min.Y) / 2) - halfChip.Length() - inset
+            var reach = circle ? radius
                 : MathF.Min(half.X / MathF.Max(.000001f, MathF.Abs(direction.X)),
                     half.Y / MathF.Max(.000001f, MathF.Abs(direction.Y)));
             if (reach <= 0)
                 return false;
             var candidate = center + direction * reach;
             var blocked = false;
-            foreach (var obstacle in obstacles)
+            for (var j = 0; j < obstacleCount; j++) {
+                var obstacle = obstacles[j];
                 if (new EdgePointerBounds(obstacle.Min - halfChip, obstacle.Max + halfChip).Contains(candidate)) {
                     blocked = true;
                     break;
                 }
+            }
             if (!blocked) {
                 point = candidate;
                 return true;

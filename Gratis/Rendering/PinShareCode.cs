@@ -45,8 +45,6 @@ public static class PinShareCode {
                     return false;
             var base64 = payload.Replace('-', '+').Replace('_', '/');
             var bytes = Convert.FromBase64String(base64.PadRight((base64.Length + 3) / 4 * 4, '='));
-            if (bytes.Length > 2048)
-                return false;
             if (Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_') != payload)
                 return false;
             var checksum = Convert.FromHexString(code[(dot + 1)..]);

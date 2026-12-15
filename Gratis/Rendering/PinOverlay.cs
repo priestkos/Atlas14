@@ -11,10 +11,15 @@ using Dalamud.Bindings.ImGui;
 namespace Gratis.Rendering;
 
 public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
+    private const float PinHitRadius = 15;
+
     public PinStore Store => store;
     public UserPin? Draft { get; private set; }
     public bool CapturesInput { get; private set; }
     public bool TitleFocused { get; private set; }
+#if GRATIS_PREVIEW
+    internal bool TitleVisible { get; private set; }
+#endif
     public bool InputActive { get; private set; }
     public int Drawn { get; private set; }
     public bool CardVisible { get; private set; }
@@ -23,16 +28,23 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
     public string LastShareCode { get; private set; } = "";
     public Dictionary<Guid, Vector2> Positions { get; } = [];
     public Dictionary<string, Vector2> Buttons { get; } = [];
-    private UserPin? hover, retainedHover, retainedDraft;
+    private readonly Dictionary<Guid, string> buttonIds = [];
+    private int buttonRevision;
+    private (ulong Key, long Session) markerView;
+    private UserPin? pressedPin;
+    private Vector2 pressStart, actionPress;
+    private int pressFrame;
+    private UserPin? hover, retainedHover, retainedDraft, editedFrom;
     private Vector2 anchor;
     private double lastHover = double.NegativeInfinity, toastUntil;
-    private bool focusTitle, importing;
+    private bool focusTitle, importing, actionDragged;
     private string title = "", note = "", editorMessage = "";
     private int colour;
-    private string headerMap = "", headerCoords = "", counterText = "";
-    private (uint Map, float X, float Y) headerKey = (uint.MaxValue, 0, 0);
+    private string headerMap = "", headerTag = "", counterText = "";
+    private readonly ActionLabelCache headerLabel = new();
+    private (uint Map, Vector2 World, uint ViewedMap, int Revision) headerKey;
     private int counterLength = -1;
-    private int editorSerial;
+    private int editorSerial, editorFrame = -1, cardFrame = -1;
     private uint viewedMap;
     public static readonly Vector4[] Colours = [new(.35f,.79f,.84f,1),new(.37f,.63f,.96f,1),new(.53f,.54f,.94f,1),
         new(.74f,.52f,.91f,1),new(.94f,.56f,.73f,1),new(.94f,.48f,.42f,1),new(.94f,.74f,.35f,1),new(.48f,.79f,.55f,1)];
@@ -46,6 +58,8 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         "Green"];
 
     public void Edit(uint mapId, Vector2 world, UserPin? existing = null) {
+        deleteConfirm.Clear();
+        editedFrom = existing is null ? null : existing with { };
         Draft = existing is null ? new() { MapId = mapId, X = world.X, Y = world.Y } : existing with { };
         title = Draft.Title;
         note = Draft.Note;
@@ -55,13 +69,23 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         editorMessage = "";
         CapturesInput = true;
         editorSerial++;
+        editorFrame = -1;
     }
 
     public void CancelEditor() {
         Draft = null;
+        editedFrom = null;
         importing = false;
         editorMessage = "";
         CapturesInput = false;
+    }
+
+    internal void SuspendInput() {
+        InputActive = CapturesInput = CardVisible = TitleFocused = false;
+        EditorBounds = default;
+        hover = pressedPin = null;
+        Buttons.Clear();
+        deleteConfirm.Clear();
     }
 
     public void EditText(string newTitle, string newNote, int newColour) {
@@ -73,6 +97,10 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
     public PinChange SaveEditor() {
         if (Draft == null)
             return PinChange.Invalid;
+        if (!importing && editedFrom != null && !store.IsCurrent(editedFrom)) {
+            editorMessage = "This pin changed or was removed. Reopen it before saving.";
+            return PinChange.Invalid;
+        }
         var updated = Draft with { Title = title, Note = note, Colour = colour };
         var result = store.Put(updated);
         if (result == PinChange.Saved) {
@@ -123,25 +151,43 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
     public void DrawMarkers(IMapWindowHost host) {
         Positions.Clear();
         Drawn = 0;
+        var frame = ImGui.GetFrameCount();
+        var press = pressFrame == frame - 1 ? pressedPin : null;
+        pressedPin = null;
         if (!host.Config.IsGratis || !host.Config.Pins)
             return;
+        if (!host.Renderer.ViewportReady) {
+            hover = null;
+            deleteConfirm.Clear();
+            return;
+        }
         var context = MapDrawContext.Current;
         var s = context.GlobalScale;
         var mapId = host.Renderer.ViewedMapId;
-        if (viewedMap != mapId) {
-            viewedMap = mapId;
-            hover = null;
-        }
         var pins = store.ForMap(mapId);
+        if (markerView != host.Renderer.ViewIdentity || buttonRevision != store.Revision) {
+            hover = null;
+            press = null;
+            deleteConfirm.Clear();
+            markerView = host.Renderer.ViewIdentity;
+            viewedMap = mapId;
+            buttonRevision = store.Revision;
+            buttonIds.Clear();
+        }
         context.Visibility.Counts[(int)MarkerGroup.Pins] += pins.Count;
         if (context.Visibility.State(MarkerGroup.Pins, true) == MarkerVisibilityState.Hidden) {
             hover = null;
             return;
         }
         var presentation = MarkerVisibility.Presentation(context.Visibility.State(MarkerGroup.Pins, true));
+        var dragging = ImGui.IsMouseDragging(ImGuiMouseButton.Left);
+        var canClick = host.MapFocused && !dragging && !ImGui.IsKeyDown(ImGuiKey.Escape);
+        if (press != null && !canClick)
+            hover = null;
         var cursor = ImGui.GetCursorPos();
         var list = ImGui.GetWindowDrawList();
-        foreach (var pin in pins) {
+        for (var i = 0; i < pins.Count; i++) {
+            var pin = pins[i];
             var point = host.Renderer.WorldToScreen(pin.World, ImGui.GetWindowPos());
             var center = point - new Vector2(0, 10 * s);
             if (!Classes.MapShape.ContainsSymbol(center, new Vector2(17 * s, 22 * s)))
@@ -150,10 +196,23 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             Drawn++;
             var isHovered = false;
             if (!context.WindowMoveInputBlocked) {
-                ImGui.SetCursorScreenPos(center - new Vector2(15 * s));
-                if (ImGui.InvisibleButton("##pin-" + pin.Id.ToString("N"), new Vector2(30 * s)))
-                    Spotlight(pin);
-                isHovered = ImGui.IsItemHovered();
+                ImGui.SetCursorScreenPos(center - new Vector2(PinHitRadius * s));
+                if (!buttonIds.TryGetValue(pin.Id, out var buttonId))
+                    buttonIds[pin.Id] = buttonId = $"##pin-{pin.Id:N}";
+                var clicked = ImGui.InvisibleButton(buttonId, new Vector2(2 * PinHitRadius * s));
+                if (canClick && ImGui.IsItemActive() && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
+                    pressStart = ImGui.GetMousePos();
+                    press = pin;
+                }
+                if (canClick && press == pin) {
+                    if (clicked && Stationary(pressStart))
+                        Spotlight(pin);
+                    if (ImGui.IsItemActive()) {
+                        pressedPin = pin;
+                        pressFrame = frame;
+                    }
+                }
+                isHovered = !dragging && ImGui.IsItemHovered();
                 if (isHovered) {
                     hover = pin;
                     anchor = center;
@@ -209,43 +268,93 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             return;
         }
         var editorWasOpen = Draft != null;
-        if (Draft == null && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)
-            && !ImGui.GetIO().WantTextInput && ImGui.GetIO().KeyCtrl && ImGui.IsKeyPressed(ImGuiKey.V, false)) {
+        var keyboard = host.MapFocused && host.Palette?.IsOpen != true && !MapDrawContext.Current.ContextMenu.IsOpen
+            && !MapDrawContext.Current.QuestLog.CapturesKeyboard && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)
+            && !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
+        if (Draft == null && keyboard && !ImGui.GetIO().WantTextInput && ImGui.GetIO().KeyCtrl
+            && ImGui.IsKeyPressed(ImGuiKey.V, false)) {
             var clipboard = ImGui.GetClipboardText()?.Trim() ?? "";
             if (clipboard.StartsWith(PinShareCode.Prefix, StringComparison.Ordinal))
                 Import(clipboard);
         }
         if (Draft != null) {
             retainedDraft = Draft;
-            DrawEditor(assistance);
+            DrawEditor(assistance, true, keyboard);
         }
         else {
             if (retainedDraft != null && UiMotion.Visibility(ImGui.GetID("##pin-editor"), false) > .001f)
-                DrawEditor(assistance, false);
+                DrawEditor(assistance, false, false);
             else
                 retainedDraft = null;
             DrawCard(host, assistance);
         }
         CapturesInput = editorWasOpen || Draft != null;
+        var notice = !CardVisible && !CapturesInput;
         var toastAlpha = UiMotion.Visibility(ImGui.GetID("##pin-notice"),
-            Toast.Length > 0 && ImGui.GetTime() < toastUntil);
-        if (toastAlpha > .001f) {
+            notice && Toast.Length > 0 && ImGui.GetTime() < toastUntil);
+        if (notice && toastAlpha > .001f) {
             var s = GratisTheme.ChromeScale;
-            var size = new Vector2(MathF.Min(310 * s, ImGui.GetWindowWidth() * .65f), 36 * s);
-            var pos = MapAssistance.ConstrainPanel(ImGui.GetWindowPos()
-                + new Vector2((ImGui.GetWindowWidth() - size.X) / 2, ImGui.GetWindowHeight() - 130 * s),
-                size);
-            using var font = MapDrawContext.Current.GetChromeFont(12 * s, ChromeFontRole.Body)?.Push();
+            using var font = MapDrawContext.Current.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push();
+            var (min, max) = ChromeLayout.SafeBounds();
+            var padding = GratisTheme.Gap * s;
+            var width = MathF.Min(max.X - min.X, TextDrawing.Measure(Toast).X + 2 * padding);
+            if (width <= 2 * padding)
+                return;
+            var textSize = TextDrawing.Measure(Toast, width - 2 * padding);
+            var size = new Vector2(width, MathF.Max(GratisTheme.ControlHeight * s, textSize.Y + 2 * padding));
+            var x = (min.X + max.X - width) / 2;
+            var (top, bottom) = VerticalRoom(x, width, min.Y, max.Y, padding);
+            var pos = new Vector2(x, Math.Clamp(ImGui.GetWindowPos().Y + ImGui.GetWindowHeight() - 130 * s,
+                top, MathF.Max(top, bottom - size.Y)));
             using var motion = new UiMotion.VisualScope(ImGui.GetWindowDrawList(), pos, toastAlpha,
                 UiMotion.Full ? new Vector2(0, (1 - toastAlpha) * 6 * s) : Vector2.Zero);
             MapWindowDrawing.DrawSurface(ImGui.GetWindowDrawList(), pos, pos + size, GratisTheme.Radius.Card * s, surfaceOpacity: 1);
-            ImGui.GetWindowDrawList().AddText(pos + new Vector2(12, 10) * s, ImGui.GetColorU32(GratisTheme.Primary),
-                Toast);
+            TextDrawing.Draw(ImGui.GetWindowDrawList(), pos + (size - textSize) / 2,
+                ImGui.GetColorU32(GratisTheme.Primary), Toast, width - 2 * padding);
         }
     }
 
+    private static (float Top, float Bottom) VerticalRoom(float x, float width, float top, float bottom, float gap) {
+        var toolbar = MapToolbarDrawing.LastBounds;
+        var context = MapDrawContext.Current;
+        if (context.Chrome.ControlsAlpha(context.Config) >= .05f && toolbar.W > toolbar.Y
+            && toolbar.X < x + width && toolbar.Z > x) {
+            if (toolbar.Y + toolbar.W < top + bottom)
+                top = MathF.Max(top, MathF.Ceiling(toolbar.W + gap));
+            else
+                bottom = MathF.Min(bottom, MathF.Floor(toolbar.Y - gap));
+        }
+        return (top, bottom);
+    }
+
+    private static (Vector2 Min, Vector2 Max, float Gap) PinRoom(out bool tight) {
+        var (min, max) = ChromeLayout.SafeBounds();
+        var s = GratisTheme.ChromeScale;
+        tight = max.Y - min.Y < 120 * s;
+        if (!tight)
+            return (min, max, GratisTheme.Gap * s);
+        (min, max) = ChromeLayout.CompactBounds();
+        return (min, max, GratisTheme.Grid * s);
+    }
+
+    internal void ReserveCompactRoom(IMapWindowHost host) {
+        if (!host.Config.IsGratis || !host.Config.Pins || MapDrawContext.Current.IsPvP
+            || MapDrawContext.Current.ReportCapture || Draft == null && (hover == null || host.Palette?.IsOpen == true
+                || ImGui.GetTime() - lastHover > .6 || ImGui.IsKeyDown(ImGuiKey.Escape)))
+            return;
+        var (min, max, gap) = PinRoom(out var tight);
+        if (!tight)
+            return;
+        var (top, bottom) = VerticalRoom(min.X, max.X - min.X, min.Y, max.Y, gap);
+        ChromeLayout.ReserveOverlay("pin-panel", new(min.X, top), new(max.X, bottom));
+    }
+
     private void DrawCard(IMapWindowHost host, MapAssistance assistance) {
-        var open = hover != null && ImGui.GetTime() - lastHover <= .6;
+        var open = hover != null && ImGui.GetTime() - lastHover <= .6 && !ImGui.IsKeyDown(ImGuiKey.Escape)
+            && host.Palette?.IsOpen != true;
+        var reset = !ReferenceEquals(hover, retainedHover) || cardFrame != ImGui.GetFrameCount() - 1;
+        if (!open || reset || !host.MapFocused)
+            deleteConfirm.Clear();
         if (!open)
             hover = null;
         var pin = open ? hover : retainedHover;
@@ -257,64 +366,143 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         if (open)
             retainedHover = pin;
         var s = GratisTheme.ChromeScale;
-        var width = MathF.Min(348 * s, ImGui.GetWindowWidth() * (host.Config.MapCircle ? .67f : .85f));
-        if (width < 210 * s)
+        var (min, max, gap) = PinRoom(out _);
+        var available = max - min;
+        var preferred = ImGui.GetWindowWidth() * (host.Config.MapCircle ? .67f : .85f);
+        var width = MathF.Min(available.X, Math.Clamp(preferred, 210 * s, 348 * s));
+        var x = Math.Clamp(anchor.X + 24 * s, min.X, MathF.Max(min.X, max.X - width));
+        var (top, bottom) = VerticalRoom(x, width, min.Y, max.Y, gap);
+        if (bottom - top < 32 * s || width < 48 * s)
             return;
-        float noteHeight;
-        using (MapDrawContext.Current.GetChromeFont(GratisTheme.TextSize * s, ChromeFontRole.Body)?.Push())
-            noteHeight = pin.Note.Length == 0 ? 0 : ImGui.CalcTextSize(pin.Note, false, width - 24 * s).Y;
-        var size = new Vector2(width, MathF.Min(300 * s, (136 * s) + noteHeight));
-        var pos = MapAssistance.ConstrainPanel(anchor + new Vector2(24, 12) * s, size);
+        var context = MapDrawContext.Current;
+        var fontSize = GratisTheme.TextSize * s;
+        var bodyFont = context.GetChromeFont(fontSize, ChromeFontRole.Body);
+        var titleFont = context.GetChromeFont(fontSize, ChromeFontRole.Title);
+        var spacing = new Vector2(GratisTheme.Gap, GratisTheme.Grid) * s;
+        const float padding = 12;
+        (float Height, float TextWidth, float TitleHeight, float NoteHeight, bool InlineDelete, bool InlineFlag,
+            bool Compact) Measure(float scrollbar) {
+            using var body = bodyFont?.Push();
+            float ButtonWidth(string label) => TextDrawing.Measure(label).X + ActionFaces.Quiet.WidthPadding * s;
+            var room = MathF.Floor(width) - 2 * padding * s - scrollbar;
+            var editRow = ButtonWidth("Edit") + spacing.X + ButtonWidth("Spotlight");
+            var confirm = ButtonWidth("Confirm delete");
+            var copy = ButtonWidth("Copy share code");
+            var flag = ButtonWidth(PinFlag.Label);
+            var compact = room < MathF.Max(MathF.Max(editRow, confirm), MathF.Max(copy, flag))
+                || bottom - top < 100 * s;
+            var inlineDelete = !compact && editRow + spacing.X + confirm <= room;
+            var inlineFlag = !compact && copy + spacing.X + flag <= room;
+            var rows = compact ? 5 : 2 + (inlineDelete ? 0 : 1) + (inlineFlag ? 0 : 1);
+            var inset = (compact ? GratisTheme.Grid : padding) * s;
+            var textWidth = MathF.Max(1, MathF.Floor(width) - 2 * inset - scrollbar);
+            var noteHeight = pin.Note.Length > 0 ? TextDrawing.Measure(pin.Note, textWidth).Y : 0;
+            float titleHeight;
+            using (titleFont?.Push())
+                titleHeight = TextDrawing.Measure(pin.Title, textWidth).Y;
+            var gaps = rows + (noteHeight > 0 ? 2 : 1);
+            var height = 2 * inset + titleHeight + noteHeight + rows * ButtonHeight(compact) * s + gaps * spacing.Y;
+            return (MathF.Ceiling(height), textWidth, titleHeight, noteHeight, inlineDelete, inlineFlag, compact);
+        }
+        var layout = Measure(0);
+        var size = new Vector2(width, MathF.Min(bottom - top, layout.Height));
+        var pos = new Vector2(x, Math.Clamp(anchor.Y + 12 * s, top, MathF.Max(top, bottom - size.Y)));
+        var hitHalf = new Vector2(PinHitRadius * MapDrawContext.Current.GlobalScale);
+        var pinMin = anchor - hitHalf;
+        var pinMax = anchor + hitHalf;
+        var mousePassthrough = false;
+        if (ChromeLayout.Overlap(new(pos.X, pos.Y, pos.X + width, pos.Y + size.Y),
+                new(pinMin.X, pinMin.Y, pinMax.X, pinMax.Y))) {
+            var above = MathF.Min(bottom, MathF.Floor(pinMin.Y));
+            var below = MathF.Max(top, MathF.Ceiling(pinMax.Y));
+            var aboveRoom = above - top;
+            var belowRoom = bottom - below;
+            var room = MathF.Max(aboveRoom, belowRoom);
+            if (room >= MathF.Min(size.Y, (layout.Compact ? 60 : 100) * s)) {
+                size.Y = MathF.Min(size.Y, room);
+                pos.Y = belowRoom >= aboveRoom ? below : above - size.Y;
+            }
+            else
+                mousePassthrough = pressedPin == pin;
+        }
+        if (layout.Height > MathF.Floor(size.Y))
+            layout = Measure(ImGui.GetStyle().ScrollbarSize);
         if (ImGui.IsMouseHoveringRect(pos - new Vector2(12 * s), pos + size + new Vector2(12 * s), false))
             lastHover = ImGui.GetTime();
         CardVisible = open;
+        ChromeLayout.ReserveOverlay("pin-card", pos, pos + size);
         assistance.Panel("##pin-card", pos, size, () => {
-            using (MapDrawContext.Current.GetChromeFont(GratisTheme.TextSize * s, ChromeFontRole.Title)?.Push())
-                ImGui.TextUnformatted(ChromeControls.FitLabel(pin.Title, ImGui.GetContentRegionAvail().X));
-            ImGui.PushTextWrapPos(ImGui.GetWindowWidth() - 12 * s);
-            if (pin.Note.Length > 0) {
-                ImGui.PushStyleColor(ImGuiCol.Text, GratisTheme.Secondary);
-                ImGui.TextUnformatted(pin.Note);
-                ImGui.PopStyleColor();
+            if (open)
+                cardFrame = ImGui.GetFrameCount();
+            ImGui.PushID(HashCode.Combine(pin.Id, store.Revision));
+            void DrawText(string text, float height, uint ink) {
+                TextDrawing.Draw(ImGui.GetWindowDrawList(), ImGui.GetCursorScreenPos(), ink, text, layout.TextWidth);
+                ImGui.Dummy(new Vector2(layout.TextWidth, height));
             }
-            ImGui.PopTextWrapPos();
+            using (titleFont?.Push())
+                DrawText(pin.Title, layout.TitleHeight, ImGui.GetColorU32(ImGuiCol.Text));
+            if (layout.NoteHeight > 0)
+                DrawText(pin.Note, layout.NoteHeight, ImGui.GetColorU32(ActionFaces.QuestAbandon.Ink));
             ImGui.Spacing();
-            if (Button("Edit"))
+            var compact = layout.Compact;
+            if (Button("Edit", compact))
                 Edit(pin.MapId, pin.World, pin);
-            ImGui.SameLine();
-            if (Button("Spotlight"))
-                Spotlight(pin);
-            ImGui.SameLine();
-            var deleteKey = "pin-delete:" + pin.Id;
-            if (Button(deleteConfirm.IsArmed(deleteKey) ? "Confirm delete" : "Delete") && deleteConfirm.Click(deleteKey)) {
-                store.Delete(pin);
-                hover = null;
-                Notify("Pin deleted");
-            }
-            if (Button("Copy share code"))
-                Copy(pin);
-            var block = PinFlag.Shared.Check(pin);
-            if (ImGui.GetContentRegionAvail().X > ImGui.CalcTextSize(PinFlag.Label).X + 24 * s)
+            if (!compact)
                 ImGui.SameLine();
-            if (Button(PinFlag.Label, block == PinFlagBlock.None) && PinFlag.Shared.Place(pin))
-                Notify(PinFlag.Done);
+            if (Button("Spotlight", compact))
+                Spotlight(pin);
+            if (layout.InlineDelete)
+                ImGui.SameLine();
+            var deleteKey = "pin-delete:" + pin.Id;
+            if (Button(deleteConfirm.IsArmed(deleteKey) ? "Confirm delete" : "Delete", compact)
+                && deleteConfirm.Click(deleteKey)) {
+                Notify(store.Delete(pin) ? "Pin deleted" : "Pin changed. Try again.");
+                hover = null;
+            }
+            if (Button("Copy share code", compact)) {
+                Copy(pin);
+                hover = null;
+            }
+            var block = PinFlag.Shared.Check(pin);
+            if (layout.InlineFlag)
+                ImGui.SameLine();
+            ImGui.PushID(HashCode.Combine(PinFlag.Shared, block, MapDrawContext.Current.ContextMenu.Actions?.CurrentFlag));
+            if (Button(PinFlag.Label, compact, block == PinFlagBlock.None)) {
+                Notify(PinFlag.Shared.Place(pin) ? PinFlag.Done : "Flag not placed");
+                hover = null;
+            }
             if (block != PinFlagBlock.None)
                 UnavailableDrawing.Control(PinFlag.Reason(block), s);
-            InputActive = open && (ImGui.IsWindowHovered() || ImGui.IsWindowFocused() && ImGui.IsAnyItemActive());
-        }, scroll: true, interactive: open);
+            ImGui.PopID();
+            ImGui.PopID();
+            InputActive = open && !mousePassthrough
+                && (ImGui.IsWindowHovered() || ImGui.IsWindowFocused() && ImGui.IsAnyItemActive());
+        }, scroll: true, interactive: open, mousePassthrough: mousePassthrough,
+            padding: layout.Compact ? GratisTheme.Grid : padding, resetScroll: open && reset);
     }
 
-    private void DrawEditor(MapAssistance assistance, bool interactive = true) {
+    private void DrawEditor(MapAssistance assistance, bool interactive, bool keyboard) {
         var draft = Draft ?? retainedDraft;
         if (draft == null)
             return;
         var s = GratisTheme.ChromeScale;
-        var (safeMin, safeMax) = ChromeLayout.SafeBounds();
+        var (safeMin, safeMax, gap) = PinRoom(out _);
         var size = Vector2.Min(new Vector2(360, 312) * s, safeMax - safeMin);
-        var pos = MapAssistance.ConstrainPanel(ImGui.GetWindowPos() + (ImGui.GetWindowSize() - size) / 2, size);
+        var pos = (safeMin + safeMax - size) / 2;
+        var (top, bottom) = VerticalRoom(pos.X, size.X, safeMin.Y, safeMax.Y, gap);
+        if (bottom - top >= 32 * s) {
+            size.Y = MathF.Min(size.Y, bottom - top);
+            pos.Y = Math.Clamp(pos.Y, top, MathF.Max(top, bottom - size.Y));
+        }
+        var compact = size.X < 160 * s || size.Y < 100 * s;
+        var reset = interactive && editorFrame != ImGui.GetFrameCount() - 1;
         EditorBounds = interactive ? new(pos.X, pos.Y, pos.X + size.X, pos.Y + size.Y) : Vector4.Zero;
+        ChromeLayout.ReserveOverlay("pin-editor", pos, pos + size);
         assistance.Panel("##pin-editor", pos, size, () => {
             InputActive = interactive;
+            var ready = interactive && editorFrame == ImGui.GetFrameCount() - 1;
+            if (interactive)
+                editorFrame = ImGui.GetFrameCount();
             ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(1, 1, 1, .055f));
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(7, 5) * s);
             if (interactive)
@@ -329,14 +517,22 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
                 ImGui.SetKeyboardFocusHere();
                 focusTitle = false;
             }
-            ImGui.InputText("##pin-title-" + editorSerial, ref title, 80, ImGuiInputTextFlags.AutoSelectAll);
+            var changed = ImGui.InputText("##pin-title-" + editorSerial, ref title, 80,
+                ImGuiInputTextFlags.AutoSelectAll);
             TitleFocused = interactive && ImGui.IsItemActive();
+#if GRATIS_PREVIEW
+            TitleVisible = Visible(ImGui.GetItemRectMin(), ImGui.GetItemRectSize());
+#endif
+            if (TitleFocused && (changed || !importing && ImGui.IsItemActivated()))
+                UiMotion.ScrollToItem();
+            var titleInput = TitleFocused || ImGui.IsItemDeactivated();
+            ImGui.PushID(editorSerial);
             ImGui.TextUnformatted("Note");
             ImGui.SetNextItemWidth(-1);
             var noteId = "##pin-note-" + editorSerial;
             var noteBar = UiMotion.ScrollbarBegin(noteId);
             var typed = ImGui.InputTextMultiline(noteId, ref note, 280, new Vector2(-1, 78 * s));
-            var noteActive = interactive && ImGui.IsItemActive();
+            var noteActive = interactive && (ImGui.IsItemActive() || ImGui.IsItemDeactivated());
             UiMotion.ScrollbarEndItem(noteBar, typed);
             ImGui.PopStyleVar();
             ImGui.PopStyleColor();
@@ -347,66 +543,102 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(1, 1, 1, .45f));
             ImGui.PushStyleColor(ImGuiCol.CheckMark, GratisTheme.WarmAccent);
             ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, MathF.Max(1, s));
-            if (ImGui.Checkbox("Edge pointer", ref pointer))
+            var shortLabel = ImGui.CalcTextSize("Edge pointer").X + ImGui.GetFrameHeight()
+                + ImGui.GetStyle().ItemInnerSpacing.X > ImGui.GetContentRegionAvail().X;
+            if (ImGui.Checkbox(shortLabel ? "Pointer" : "Edge pointer", ref pointer))
                 draft.Pointer = pointer;
+            if (shortLabel)
+                ChromeControls.Tooltip("Edge pointer");
             ImGui.PopStyleVar();
             ImGui.PopStyleColor(5);
-            DrawEditorCounter(s, ImGui.GetItemRectMin(), ImGui.GetItemRectSize().Y);
-            var columns = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + 4 * s) / (40 * s)));
+            DrawEditorCounter(s, ImGui.GetItemRectMin(), ImGui.GetItemRectSize());
+            var swatch = (compact ? 24 : GratisTheme.ControlHeight) * s;
+            var columns = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + 4 * s) / (swatch + 4 * s)));
             for (var i = 0; i < 8; i++) {
                 if (i % columns != 0)
                     ImGui.SameLine(0, 4 * s);
                 var min = ImGui.GetCursorScreenPos();
-                if (ChromeControls.Button("##pin-colour-" + i, new Vector2(36 * s)))
+                if (ChromeControls.Button("##pin-colour-" + i, new Vector2(swatch)))
                     colour = i;
-                ChromeControls.Feedback(ImGui.GetWindowDrawList(), min, min + new Vector2(36 * s));
-                var center = min + new Vector2(18 * s);
-                ImGui.GetWindowDrawList().AddCircleFilled(center, 8 * s, ImGui.GetColorU32(Colours[i]), 20);
+                ChromeControls.Feedback(ImGui.GetWindowDrawList(), min, min + new Vector2(swatch));
+                var center = min + new Vector2(swatch / 2);
+                ImGui.GetWindowDrawList().AddCircleFilled(center, (compact ? 7 : 8) * s, ImGui.GetColorU32(Colours[i]), 20);
                 if (colour == i)
-                    ImGui.GetWindowDrawList().AddCircle(center, 12 * s, ImGui.GetColorU32(GratisTheme.Primary), 24, s);
+                    ImGui.GetWindowDrawList().AddCircle(center, (compact ? 10 : 12) * s,
+                        ImGui.GetColorU32(GratisTheme.Primary), 24, s);
                 if (ImGui.IsItemHovered())
                     UiMotion.TooltipText(ColourNames[i]);
             }
             ImGui.Spacing();
             var primary = importing ? "Import pin" : "Save pin";
-            if (ActionButton.Draw(primary, primary, new(ActionFaces.PrimaryTravel, Icon: GratisIcons.Check)))
-                SaveEditor();
-            Buttons[primary] = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
-            if (ImGui.GetItemRectSize().X + ImGui.CalcTextSize("Cancel").X + 24 * s < ImGui.GetContentRegionAvail().X)
+            var save = Button(primary, compact);
+            if (!compact && ImGui.GetItemRectSize().X + ImGui.CalcTextSize("Cancel").X + 24 * s < ImGui.GetContentRegionAvail().X)
                 ImGui.SameLine();
-            if (Button("Cancel"))
-                CancelEditor();
+            var cancel = Button("Cancel", compact);
+            ImGui.PopID();
             if (editorMessage.Length > 0)
-                ImGui.TextColored(GratisTheme.Objective, editorMessage);
-            if (interactive && ImGui.IsKeyPressed(ImGuiKey.Escape, false))
+                ImGui.TextWrapped(editorMessage);
+            if (interactive && (cancel || keyboard && ImGui.IsKeyPressed(ImGuiKey.Escape, false)))
                 CancelEditor();
-            else if (interactive && ImGui.IsKeyPressed(ImGuiKey.Enter, false) && (!noteActive || ImGui.GetIO().KeyCtrl))
+            else if (ready && !ImGui.IsKeyDown(ImGuiKey.Escape) && (save || keyboard
+                && (titleInput || noteActive || !ImGui.GetIO().WantTextInput) && ImGui.IsKeyPressed(ImGuiKey.Enter, false)
+                && (!noteActive || ImGui.GetIO().KeyCtrl)))
                 SaveEditor();
-        }, scroll: true, interactive: interactive);
+        }, scroll: true, interactive: interactive, padding: compact ? GratisTheme.Grid : 12, resetScroll: reset);
+    }
+
+    private static string PinMapName(IPaletteSource? places, uint mapId) {
+        if (places != null)
+            foreach (var place in places.Entries)
+                if (place.Kind == PlaceKind.Zone && place.MapId == mapId)
+                    return place.Layer.Length == 0 ? place.Name : $"{place.Name} · {place.Layer}";
+        return $"Map {mapId}";
     }
 
     private void DrawEditorHeader(UserPin draft, float s) {
-        if (headerKey != (draft.MapId, draft.X, draft.Y)) {
-            headerKey = (draft.MapId, draft.X, draft.Y);
-            var actions = MapDrawContext.Current.ContextMenu.Actions;
-            headerMap = actions?.MapName ?? "";
-            headerCoords = actions == null ? "" : CoordinateShare.Text(actions.Coordinates(draft.World));
+        var context = MapDrawContext.Current;
+        var otherMap = draft.MapId != viewedMap;
+        var places = otherMap ? context.LocationMenu?.Places : null;
+        var key = (draft.MapId, draft.World, viewedMap, places?.Revision ?? -1);
+        if (headerKey != key) {
+            headerKey = key;
+            if (otherMap) {
+                headerMap = PinMapName(places, draft.MapId);
+                headerTag = "Other map";
+            }
+            else {
+                var actions = context.ContextMenu.Actions;
+                headerMap = actions?.MapName ?? "";
+                headerTag = actions == null ? "" : CoordinateShare.Text(actions.Coordinates(draft.World));
+            }
         }
-        if (headerCoords.Length == 0)
+        if (headerTag.Length == 0)
             return;
         var list = ImGui.GetWindowDrawList();
         var at = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
         using (MapDrawContext.Current.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push()) {
-            var tag = Pill.Measure(headerCoords, PillFaces.Tag, s);
-            TextDrawing.Draw(list, at + new Vector2(0, (tag.Y - TextDrawing.Measure(headerMap).Y) / 2),
-                ImGui.GetColorU32(GratisTheme.Secondary), headerMap);
-            Pill.Draw(list, at + new Vector2(width - tag.X, 0), headerCoords, PillFaces.Tag, s);
+            var tag = Pill.Measure(headerTag, PillFaces.Tag, s);
+            var stack = tag.X + 56 * s > width;
+            var label = headerLabel.Fit(headerMap, stack ? width : width - tag.X - GratisTheme.Gap * s);
+            TextDrawing.Draw(list, at + new Vector2(0, (tag.Y - TextDrawing.Measure(label).Y) / 2),
+                ImGui.GetColorU32(GratisTheme.Secondary), label);
+            if (stack) {
+                ImGui.Dummy(new Vector2(width, tag.Y));
+                at = ImGui.GetCursorScreenPos();
+            }
+            if (tag.X > width) {
+                var text = TextDrawing.Measure(headerTag, width);
+                TextDrawing.Draw(list, at, ImGui.GetColorU32(GratisTheme.Primary), headerTag, width);
+                ImGui.Dummy(new Vector2(width, text.Y));
+                return;
+            }
+            Pill.Draw(list, at + new Vector2(stack ? 0 : width - tag.X, 0), headerTag, PillFaces.Tag, s);
             ImGui.Dummy(new Vector2(width, tag.Y));
         }
     }
 
-    private void DrawEditorCounter(float s, Vector2 rowMin, float rowHeight) {
+    private void DrawEditorCounter(float s, Vector2 rowMin, Vector2 rowSize) {
         if (note.Length < 240)
             return;
         if (counterLength != note.Length) {
@@ -417,17 +649,82 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         var width = ImGui.GetContentRegionAvail().X;
         using (MapDrawContext.Current.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push()) {
             var counter = TextDrawing.Measure(counterText);
-            TextDrawing.Draw(ImGui.GetWindowDrawList(), new(left + width - counter.X,
-                rowMin.Y + (rowHeight - counter.Y) / 2),
+            var y = rowMin.Y + (rowSize.Y - counter.Y) / 2;
+            if (rowSize.X + counter.X + GratisTheme.Gap * s > width) {
+                y = ImGui.GetCursorScreenPos().Y;
+                ImGui.Dummy(new Vector2(width, counter.Y));
+            }
+            TextDrawing.Draw(ImGui.GetWindowDrawList(), new(left + width - counter.X, y),
                 ImGui.GetColorU32(note.Length >= 280 ? GratisTheme.Objective : GratisTheme.Secondary), counterText);
         }
     }
 
     private readonly ArmedConfirm deleteConfirm = new();
 
-    private bool Button(string text, bool enabled = true) {
-        var result = ActionButton.Draw(text, text, new(ActionFaces.Quiet, Enabled: enabled));
+    private static float ButtonHeight(bool compact) => compact ? 24 : GratisTheme.ControlHeight;
+
+    private bool Button(string text, bool compact, bool enabled = true) {
+        var s = GratisTheme.ChromeScale;
+        var primary = text is "Save pin" or "Import pin";
+        var face = text switch {
+            "Delete" => ActionFaces.QuestAbandon,
+            "Confirm delete" => ActionFaces.QuestAbandonConfirm,
+            _ when primary => ActionFaces.PrimaryTravel,
+            _ => ActionFaces.Quiet with { Ink = enabled ? ActionFaces.QuestAbandon.Ink : GratisTheme.Secondary,
+                HoverInk = GratisTheme.Primary },
+        };
+        var labelWidth = TextDrawing.Measure(text).X;
+        var width = compact ? ImGui.GetContentRegionAvail().X
+            : labelWidth + (primary ? face.WidthPadding : ActionFaces.Quiet.WidthPadding) * s;
+        var size = new Vector2(width, ButtonHeight(compact) * s);
+        var label = text;
+        if (compact) {
+            face = face with { Label = ActionLabel.Center, IconSize = 0 };
+            if (labelWidth + GratisTheme.Gap * s > width)
+                label = text switch {
+                    "Copy share code" => "Copy code",
+                    PinFlag.Label => "Set flag",
+                    "Confirm delete" => "Delete?",
+                    "Import pin" => "Import",
+                    "Save pin" => "Save",
+                    _ => text
+                };
+        }
+        var visible = Visible(ImGui.GetCursorScreenPos(), size);
+        if (!visible && text == "Confirm delete")
+            deleteConfirm.Clear();
+        ImGui.PushID(visible ? 1 : 0);
+        if (!enabled)
+            ImGui.PushStyleVar(ImGuiStyleVar.DisabledAlpha, 1);
+        var result = ActionButton.Draw(text, label, new(face, Icon: primary ? GratisIcons.Check : '\0',
+            Enabled: enabled && visible, Size: size));
+        if (ImGui.IsItemActive()) {
+            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
+                actionPress = ImGui.GetMousePos();
+                actionDragged = false;
+            }
+            actionDragged |= ImGui.IsMouseDragging(ImGuiMouseButton.Left);
+        }
+        if (!enabled)
+            ImGui.PopStyleVar();
+        ImGui.PopID();
+        if (label != text && enabled)
+            ChromeControls.Tooltip(text);
         Buttons[text] = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax()) / 2;
-        return result;
+        return result && visible && enabled && !ImGui.IsKeyDown(ImGuiKey.Escape)
+            && (!ImGui.IsMouseReleased(ImGuiMouseButton.Left) || !actionDragged && Stationary(actionPress));
+    }
+
+    private static bool Stationary(Vector2 start) {
+        var threshold = ImGui.GetIO().MouseDragThreshold;
+        return Vector2.DistanceSquared(ImGui.GetMousePos(), start) < threshold * threshold;
+    }
+
+    private static bool Visible(Vector2 pos, Vector2 size) {
+        var list = ImGui.GetWindowDrawList();
+        var clip = list.GetClipRectMin();
+        var end = list.GetClipRectMax();
+        return pos.X >= clip.X - 1 && pos.X + size.X <= end.X + 1
+            && pos.Y >= clip.Y - 1 && pos.Y + size.Y <= end.Y + 1;
     }
 }

@@ -21,6 +21,7 @@ public sealed partial class MeasureTool : IContextMenuMeasure {
     public bool StartSnapped { get; private set; }
     public bool EndSnapped { get; private set; }
     public string LastCopy { get; private set; } = "";
+    private double copiedUntil;
     public Vector2 ChipMin { get; private set; }
     public Vector2 ChipMax { get; private set; }
     private readonly List<EdgePointerBounds> chrome = [];
@@ -31,6 +32,8 @@ public sealed partial class MeasureTool : IContextMenuMeasure {
     public void Begin(uint mapId, Vector2 world) {
         MapId = mapId;
         Start = End = world;
+        copiedUntil = 0;
+        labelRoom = null;
         Active = true;
         Dragging = false;
         awaitingEnd = true;
@@ -39,6 +42,8 @@ public sealed partial class MeasureTool : IContextMenuMeasure {
 
     public void Clear() {
         Active = Dragging = awaitingEnd = false;
+        labelRoom = null;
+        ChipMin = ChipMax = default;
     }
 
     public void BeginFrame() {
@@ -52,6 +57,24 @@ public sealed partial class MeasureTool : IContextMenuMeasure {
     }
 
     private void Reserve(Vector4 bounds) => Reserve(new(bounds.X, bounds.Y), new(bounds.Z, bounds.W));
+
+    private bool OverControl(Vector2 point, float radius = 0) {
+        foreach (var box in chrome)
+            if (point.X >= box.Min.X - radius && point.Y >= box.Min.Y - radius
+                && point.X <= box.Max.X + radius && point.Y <= box.Max.Y + radius)
+                return true;
+        return false;
+    }
+
+    internal bool HitTest(IMapWindowHost host, Vector2 mouse) {
+        if (!Active || !host.Config.MeasureTool || MapId != host.Renderer.ViewedMapId)
+            return false;
+        var origin = ImGui.GetWindowPos();
+        var a = host.Renderer.WorldToScreen(Start, origin);
+        var b = host.Renderer.WorldToScreen(End, origin);
+        return MeasureToolMath.SegmentDistance(mouse, a, b) <= 7 * MapDrawContext.Current.GlobalScale
+            || ChipMax != ChipMin && new EdgePointerBounds(ChipMin, ChipMax).Contains(mouse);
+    }
 
     private Vector2 Snap(IMapWindowHost host, Vector2 screen, out bool snapped) {
         var origin = ImGui.GetWindowPos();
@@ -87,13 +110,15 @@ public sealed partial class MeasureTool : IContextMenuMeasure {
     }
 
     public void Draw(IMapWindowHost host, MoveHandleGeometry handle) {
-        if (!host.Config.IsGratis || !host.Config.MeasureTool || Active && MapId != host.Renderer.ViewedMapId) {
+        if (labelRoom.HasValue)
+            ChromeLayout.Release("measure-space");
+        if (!host.Config.IsGratis || !host.Config.MeasureTool || !host.Renderer.ViewportReady
+            || Active && MapId != host.Renderer.ViewedMapId) {
             Clear();
             return;
         }
         var context = MapDrawContext.Current;
         var mouse = ImGui.GetMousePos();
-        var s = context.GlobalScale;
         Reserve(MapWindowDrawing.TitleBounds);
         Reserve(MapWindowDrawing.CoordinateBounds);
         if (context.Chrome.ControlsAlpha(host.Config) >= .05f)
@@ -103,6 +128,8 @@ public sealed partial class MeasureTool : IContextMenuMeasure {
             Reserve(FilterBarDrawing.LastBounds);
         if (host.Config.MoveHandle)
             Reserve(handle.HitMin, handle.HitMax);
+        if (Active || WantsGesture(host.Config))
+            ChromeLayout.CollectEdgeObstacles(chrome, 0, default, default, default);
         var blocked = context.WindowMoveInputBlocked || context.Assistance?.InputActive == true
             || context.ContextMenu.CapturesInput || host.Palette?.CapturesInput == true;
         var focused = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
@@ -111,13 +138,9 @@ public sealed partial class MeasureTool : IContextMenuMeasure {
             InputActive = true;
             return;
         }
-        var origin = ImGui.GetWindowPos();
-        var a = host.Renderer.WorldToScreen(Start, origin);
-        var b = host.Renderer.WorldToScreen(End, origin);
-        var onRuler = Active && (MeasureToolMath.SegmentDistance(mouse, a, b) <= 7 * s
-            || new EdgePointerBounds(ChipMin, ChipMax).Contains(mouse));
+        var onRuler = HitTest(host, mouse);
         var overMap = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && MapShape.Contains(mouse)
-            && !chrome.Exists(r => r.Contains(mouse));
+            && !OverControl(mouse);
         var click = ImGui.IsMouseClicked(ImGuiMouseButton.Left);
         var began = false;
         if (!blocked && overMap && click && ImGui.GetIO().KeyCtrl && !ImGui.GetIO().KeyAlt) {
@@ -127,10 +150,14 @@ public sealed partial class MeasureTool : IContextMenuMeasure {
             awaitingEnd = false;
             began = true;
         }
-        else if (!blocked && Active && overMap && ImGui.IsMouseClicked(ImGuiMouseButton.Right) && onRuler) {
+        else if (!blocked && Active && !Dragging && !awaitingEnd && overMap
+            && ImGui.IsMouseClicked(ImGuiMouseButton.Right) && onRuler) {
             LastCopy = FormattableString.Invariant($"{Distance:0.0}y");
-            ImGui.SetClipboardText(LastCopy);
-            context.ContextMenu.Notify("Copied " + LastCopy);
+            context.ContextMenu.WriteClipboard(LastCopy);
+            if (ChipMin != ChipMax)
+                copiedUntil = ImGui.GetTime() + 1.2;
+            else
+                context.ContextMenu.Notify("Copied " + LastCopy);
             InputActive = true;
         }
         else if (!blocked && Active && click && overMap && !awaitingEnd) {

@@ -15,8 +15,10 @@ public sealed partial class ContextMenu {
     private Vector2 anchor;
     private MarkerInfo? candidate;
     private int candidateFrame = -1, selected = -1;
-    private uint map;
-    private bool swallowEscape;
+    private uint map, territory;
+    private bool swallowEscape, resetScroll;
+    private ContextMenuItem? presented, pressed;
+    private int presentedFrame, revealIndex = -1;
     private readonly List<MenuRowCache> rowCache = [];
     public bool IsOpen { get; private set; }
     public bool CapturesInput { get; private set; }
@@ -44,10 +46,12 @@ public sealed partial class ContextMenu {
         anchor = screen;
         Marker = marker;
         map = host.Renderer.ViewedMapId;
+        territory = host.Renderer.ViewedTerritoryId;
         World = host.Renderer.ScreenToWorld(marker == null ? screen
             : marker.Position + marker.Offset + ImGui.GetWindowPos(),
             origin);
         Build(host);
+        ResetPage();
         IsOpen = CapturesInput = true;
         ImGui.OpenPopup(Popup);
         Capture();
@@ -60,13 +64,14 @@ public sealed partial class ContextMenu {
     }
 
     private static bool ImGuiShift() => ImGui.GetIO().KeyShift;
+    internal Action<string> WriteClipboard { get; set; } = text => ImGui.SetClipboardText(text);
     public void Copy(string text) {
         text = text.Replace('\t', ' ');
-        ImGui.SetClipboardText(text);
+        WriteClipboard(text);
         Notify("Copied " + text);
     }
-    public void CopyFlagLink() {
-        ImGui.SetClipboardText("<flag>");
+    private void CopyFlagLink() {
+        WriteClipboard("<flag>");
         Notify("Copied <flag>: paste in chat and press Enter");
     }
     private string toast = "";
@@ -81,16 +86,14 @@ public sealed partial class ContextMenu {
         Rows.Clear();
         if (!host.Config.IsGratis)
             return;
-        if (host.Config.GratisContextMenu && !IsOpen && !LensDrawing.InputActive
+        if (host.Config.GratisContextMenu && host.Renderer.ViewportReady && !IsOpen && !LensDrawing.InputActive
             && !(host.Config.QuickFilterBar && FilterBarDrawing.InputActive)
             && !MapDrawContext.Current.WindowMoveInputBlocked
             && ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)
             && MapShape.Contains(ImGui.GetMousePos()) && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
             Open(host, ImGui.GetMousePos(), origin, candidateFrame == ImGui.GetFrameCount() ? candidate : null);
-        if (IsOpen && map != host.Renderer.ViewedMapId) {
+        if (IsOpen && (!host.Renderer.ViewportReady || map != host.Renderer.ViewedMapId || territory != host.Renderer.ViewedTerritoryId))
             IsOpen = false;
-            current = [];
-        }
         if (current.Count > 0)
             DrawPopup(host);
         DrawToast();
@@ -99,23 +102,19 @@ public sealed partial class ContextMenu {
     private void DrawPopup(IMapWindowHost host) {
         var context = MapDrawContext.Current;
         var s = GratisTheme.ChromeScale;
-        var (min, max) = MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-        if (host.Config.MapCircle) {
-            var inset = (max - min) * .14644661f;
-            min += inset;
-            max -= inset;
-        }
-        min += new Vector2(GratisTheme.Inset * s);
-        max -= new Vector2(GratisTheme.Inset * s);
+        var (min, max) = ChromeLayout.SafeBounds();
+        var compact = max.X - min.X < 150 * s;
+        var padding = (compact ? GratisTheme.Grid : 6) * s;
         var rowHeight = GratisTheme.ControlHeight * s;
-                var size = Vector2.Min(new Vector2(306 * s, current.Count * rowHeight + 12 * s),
+        var size = Vector2.Min(new Vector2(306 * s, current.Count * rowHeight + 2 * padding),
             Vector2.Max(new Vector2(1), max - min));
         Min = Vector2.Clamp(anchor, min, Vector2.Max(min, max - size));
         Max = Min + size;
         ImGui.SetNextWindowPos(Min);
         ImGui.SetNextWindowSize(size);
-        using var font = context.GetChromeFont(GratisTheme.TextSize * s, ChromeFontRole.Body)?.Push();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(6 * s));
+        using var font = context.GetChromeFont((compact ? GratisTheme.SmallTextSize : GratisTheme.TextSize) * s,
+            ChromeFontRole.Body)?.Push();
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(padding));
         ImGui.PushStyleVar(ImGuiStyleVar.PopupBorderSize, 0);
         ImGui.PushStyleVar(ImGuiStyleVar.PopupRounding, GratisTheme.Radius.Popup * s);
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarRounding, GratisTheme.Radius.Pill(new(ImGui.GetStyle().ScrollbarSize)));
@@ -145,41 +144,105 @@ public sealed partial class ContextMenu {
             var enter = popup.Interactive && ImGui.IsKeyPressed(ImGuiKey.Enter, false);
             var navigating = popup.Interactive
                 && (ImGui.IsKeyPressed(ImGuiKey.UpArrow) || ImGui.IsKeyPressed(ImGuiKey.DownArrow));
-            UiMotion.Child("##context-actions", new Vector2(0, MathF.Max(1, size.Y - 12 * s)),
+            ContextMenuItem? activate = null;
+            var height = MathF.Max(1, size.Y - 2 * padding);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+            var child = UiMotion.Child("##context-actions", new Vector2(0, height),
                 ImGuiWindowFlags.NoScrollWithMouse
                     | (popup.Interactive ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoInputs));
-            UiMotion.Scroll();
-            using var rowsMotion = UiMotion.Surface("##context-rows-motion", Min, popup.Interactive);
-            for (var i = 0; i < current.Count; i++) {
-                var item = current[i];
-                var enabled = item.Invoke != null || item.Children != null;
-                if (i == rowCache.Count) rowCache.Add(new("##context-row-" + i));
-                var row = new MenuRow(rowCache[i], new(RowFaces.Context, s,
-                    Icon: item.Icon, Enabled: enabled, Children: item.Children != null));
-                Rows[item.Label] = row.Min + row.Size / 2;
-                if (row.Hovered && ImGui.GetIO().MouseDelta != Vector2.Zero)
-                    selected = i;
-                if (navigating && i == selected)
-                    UiMotion.ScrollToItem();
-                row.Draw(item.Label, i == selected);
-                if (!enabled) UnavailableDrawing.Control(UnavailableReason.Action(item.Unavailable), s);
-                if (enter && selected == i || row.Clicked) {
-                    Activate(item);
-                    break;
-                }
+            try {
+                if (child)
+                    activate = DrawItems(s, compact, height, popup.Interactive, navigating, enter);
             }
-            ImGui.EndChild();
+            finally { ImGui.EndChild(); ImGui.PopStyleVar(); }
+            if (activate != null)
+                Activate(activate);
         }
         finally { ImGui.PopStyleColor(); ImGui.PopStyleVar(6); }
+    }
+
+    private ContextMenuItem? DrawItems(float s, bool compact, float height, bool interactive, bool navigating, bool enter) {
+        var scroll = UiMotion.ScrollList(resetScroll, interrupt: navigating);
+        if (resetScroll && ImGui.GetScrollY() > 0)
+            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + ImGui.GetScrollY());
+        resetScroll = false;
+        using var motion = UiMotion.Surface("##context-rows-motion", Min, interactive);
+        var profile = compact ? RowFaces.Context with {
+            TextInset = GratisTheme.Grid, TrailingInset = GratisTheme.Grid, IconSize = 0,
+            ChildReserve = 16, ChildInset = 8, Height = Math.Clamp(height / (2 * s), 24, GratisTheme.ControlHeight)
+        } : RowFaces.Context;
+        var width = MathF.Max(1, ImGui.GetContentRegionAvail().X);
+        var list = ImGui.GetWindowDrawList();
+        var clip = list.GetClipRectMin();
+        var end = list.GetClipRectMax();
+        var frame = ImGui.GetFrameCount();
+        var previous = presentedFrame == frame - 1 ? presented : null;
+        if (navigating)
+            revealIndex = selected;
+        else if (ImGui.GetIO().MouseWheel != 0 || ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            revealIndex = -1;
+        presented = null;
+        presentedFrame = frame;
+        ContextMenuItem? activate = null;
+        for (var i = 0; i < current.Count; i++) {
+            var item = current[i];
+            var enabled = item.Invoke != null || item.Children != null;
+            var children = item.Children != null;
+            var labelWidth = width - (profile.TextInset + (children ? profile.ChildReserve : profile.TrailingInset)) * s;
+            var wrap = labelWidth > 0 && TextDrawing.Measure(item.Label).X > labelWidth
+                ? TextDrawing.Measure(item.Label, labelWidth).Y : 0;
+            if (wrap + GratisTheme.Gap * s > height)
+                wrap = 0;
+            var face = profile with { Height = MathF.Max(profile.Height, wrap / s + GratisTheme.Gap) };
+            if (i == rowCache.Count) rowCache.Add(new("##context-row-" + i));
+            var row = new MenuRow(rowCache[i], new(face, s, Width: width, Icon: item.Icon,
+                Enabled: enabled, Children: children, WrappedHeight: wrap));
+            var bottom = row.Min + row.Size;
+            Rows[item.Label] = row.Min + row.Size / 2;
+            var visible = interactive && motion.Alpha >= .05f && row.Min.X >= clip.X - 1 && row.Min.Y >= clip.Y - 1
+                && bottom.X <= end.X + 1 && bottom.Y <= end.Y + 1;
+            if (ImGui.IsItemActivated())
+                pressed = visible ? item : null;
+            if (!visible && ReferenceEquals(pressed, item))
+                pressed = null;
+            if (visible && row.Hovered && !navigating && ImGui.GetIO().MouseDelta != Vector2.Zero) {
+                selected = i;
+                revealIndex = -1;
+            }
+            if (i == selected) {
+                if (visible)
+                    revealIndex = -1;
+                else if (enter || revealIndex == i) {
+                    revealIndex = i;
+                    UiMotion.ScrollToItem(scroll, 1);
+                }
+            }
+            var highlighted = row.Draw(item.Label, i == selected);
+            if (visible && highlighted)
+                presented = item;
+            if (!enabled) UnavailableDrawing.Control(UnavailableReason.Action(item.Unavailable), s);
+            if (visible && enabled && (row.Clicked && ReferenceEquals(pressed, item)
+                || enter && !navigating && highlighted && ReferenceEquals(previous, item)))
+                activate = item;
+        }
+        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            pressed = null;
+        return activate;
+    }
+
+    private void ResetPage() {
+        selected = revealIndex = -1;
+        pressed = presented = null;
+        resetScroll = true;
     }
 
     private void Activate(ContextMenuItem item) {
         if (item.Children is { } children) {
             var sub = new List<ContextMenuItem> { new("Back", GratisIcons.ArrowLeft,
-                () => { current = items; selected = -1; }, KeepOpen: true) };
+                () => { current = items; ResetPage(); }, KeepOpen: true) };
             sub.AddRange(children);
             current = sub;
-            selected = -1;
+            ResetPage();
             return;
         }
         if (item.Invoke == null)
@@ -199,18 +262,34 @@ public sealed partial class ContextMenu {
     private void DrawToast() {
         var alpha = UiMotion.Visibility(ImGui.GetID("##toast-motion"),
             toast.Length > 0 && ImGui.GetTime() < toastUntil);
-        if (alpha <= .001f)
+        if (alpha <= .001f || IsOpen)
             return;
         var context = MapDrawContext.Current;
         var s = GratisTheme.ChromeScale;
-        using var font = context.GetChromeFont(GratisTheme.TextSize * s, ChromeFontRole.Chip)?.Push();
-        var size = ImGui.CalcTextSize(toast) + new Vector2(24, 16) * s;
-        var pos = MapAssistance.ConstrainPanel(ImGui.GetWindowPos()
-            + new Vector2((ImGui.GetWindowWidth() - size.X) / 2, ImGui.GetWindowHeight() - 112 * s),
-            size);
-        using var motion = new UiMotion.VisualScope(ImGui.GetWindowDrawList(), pos, alpha,
+        var (min, max) = ChromeLayout.SafeBounds();
+        var available = max - min;
+        var compact = available.X < 210 * s;
+        using var font = context.GetChromeFont((compact ? GratisTheme.SmallTextSize : GratisTheme.TextSize) * s,
+            ChromeFontRole.Chip)?.Push();
+        var padding = (compact ? new Vector2(GratisTheme.Grid) : new Vector2(12, 8)) * s;
+        var inner = available - padding * 2;
+        if (inner.X <= 0 || inner.Y <= 0)
+            return;
+        var text = toast;
+        var measured = TextDrawing.Measure(text, inner.X);
+        if (measured.Y > inner.Y) {
+            var split = toast.LastIndexOf('(');
+            text = split > 0 && toast.StartsWith("Copied ", StringComparison.Ordinal)
+                ? "Copied " + toast[split..] : ChromeControls.FitLabel(toast, inner.X);
+            measured = TextDrawing.Measure(text, inner.X);
+        }
+        var size = Vector2.Min(available, measured + 2 * padding);
+        var pos = new Vector2((min.X + max.X - size.X) / 2, Math.Clamp(
+            ImGui.GetWindowPos().Y + ImGui.GetWindowHeight() - 112 * s, min.Y, MathF.Max(min.Y, max.Y - size.Y)));
+        var list = ImGui.GetWindowDrawList();
+        using var motion = new UiMotion.VisualScope(list, pos, alpha,
             UiMotion.Full ? new Vector2(0, (1 - alpha) * 6 * s) : Vector2.Zero);
-        MapWindowDrawing.DrawSurface(ImGui.GetWindowDrawList(), pos, pos + size, GratisTheme.Radius.Card * s, surfaceOpacity: 1);
-        ImGui.GetWindowDrawList().AddText(pos + new Vector2(12, 8) * s, ImGui.GetColorU32(GratisTheme.Primary), toast);
+        MapWindowDrawing.DrawSurface(list, pos, pos + size, GratisTheme.Radius.Card * s, surfaceOpacity: 1);
+        TextDrawing.Draw(list, pos + padding, ImGui.GetColorU32(GratisTheme.Primary), text, inner.X);
     }
 }

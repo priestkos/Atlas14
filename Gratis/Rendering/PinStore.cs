@@ -26,6 +26,7 @@ public enum PinChange {
 }
 
 public sealed class PinStore {
+    internal const int MaximumPerMap = 200;
     private readonly Func<MapDrawingConfig> source;
     private readonly Action save;
     private readonly Func<uint, bool> validMap;
@@ -39,7 +40,7 @@ public sealed class PinStore {
         }
     }
     public int Revision { get; private set; }
-    public int Limit => Math.Clamp(config.PinMaxPerMap, 1, 200);
+    public int Limit => Math.Clamp(config.PinMaxPerMap, 1, MaximumPerMap);
     public PinStore(MapDrawingConfig config, Action save, Func<uint, bool>? validMap = null)
         : this(() => config, save, validMap) { }
     public PinStore(Func<MapDrawingConfig> source, Action save, Func<uint, bool>? validMap = null) {
@@ -65,7 +66,7 @@ public sealed class PinStore {
                     var pin = Sanitize(raw);
                     if (pin.MapId != pair.Key || !Valid(pin) || !ids.Add(pin.Id))
                         continue;
-                    if (pins.Count == Limit)
+                    if (pins.Count == MaximumPerMap)
                         break;
                     pins.Add(pin);
                 }
@@ -87,6 +88,7 @@ public sealed class PinStore {
         new("pin:" + pin.Id.ToString("N"), PlaceKind.Pin, pin.Title,
             "Saved pin" + (pin.Note.Length == 0 ? "" : " > " + pin.Note.Replace('\n', ' ')), pin.MapId, 0, pin.World);
     public bool Contains(UserPin pin) => ForMap(pin.MapId).Any(p => Equivalent(p, Sanitize(pin)));
+    internal bool IsCurrent(UserPin pin) => ForMap(pin.MapId).Contains(pin);
     public PinChange Put(UserPin raw) {
         var pin = Sanitize(raw);
         if (!Valid(pin) || !validMap(pin.MapId))
@@ -108,7 +110,7 @@ public sealed class PinStore {
     }
 
     public bool Delete(UserPin pin) {
-        if (!config.PinData.TryGetValue(pin.MapId, out var list) || list.RemoveAll(p => p.Id == pin.Id) == 0)
+        if (!config.PinData.TryGetValue(pin.MapId, out var list) || !list.Remove(pin))
             return false;
         if (list.Count == 0)
             config.PinData.Remove(pin.MapId);
