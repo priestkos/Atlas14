@@ -9,8 +9,6 @@ namespace Gratis.MapRenderer;
 public partial class MapRenderer {
     private readonly AetherMarkerCache aetherMarkers = new();
 
-    // Off by default. Draws the uncollected field currents of the viewed map from the level data, so ones outside
-    // object-table range show too. Collected ones are not drawn.
     private unsafe void DrawAetherCurrentMarkers() {
         var config = Rendering.MapDrawContext.Current.Config;
         if (!config.IsGratis || !config.Markers.ShowAetherCurrents || Service.ClientState.IsPvP)

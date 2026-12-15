@@ -32,10 +32,7 @@ public static class FeedbackButtonDrawing {
     internal static string TestContact { get => contact; set => contact = value; }
     internal static Vector4 LastPopupBounds { get; private set; }
     internal static float LastContentBottom { get; private set; }
-    // Kept for the session only so a second report needs no retyping: never saved, never cleared on send.
     private static string contact = "";
-    // On by default: a report without the technical details is rarely enough to find a bug. The note under the box
-    // says what it holds, and the player can untick it.
     private static bool includeReport = true, sentHandled;
     private static double closeAt;
     public static Vector4 LastBounds { get; private set; }
@@ -76,7 +73,6 @@ public static class FeedbackButtonDrawing {
         using var style = PopupSurface.Push(PopupFaces.Chrome);
         using var font = context.GetChromeFont(GratisTheme.TextSize * s, ChromeFontRole.Body)?.Push();
         var (min, max) = ChromeLayout.PopoverBounds();
-        // Roomier than the shared popup: the panel padding and the gaps between its parts are widened here.
         var padding = new Vector2(18, 16) * s;
         var spacing = 12 * s;
         var width = 380 * s;
@@ -110,7 +106,6 @@ public static class FeedbackButtonDrawing {
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(7, 5) * s);
             using (context.GetChromeFont(GratisTheme.TextSize * s, ChromeFontRole.Title)?.Push())
                 ImGui.TextUnformatted("Feedback");
-            // The note stays visible while typing: it says when a reply is possible.
             ImGui.PushStyleColor(ImGuiCol.Text, GratisTheme.Secondary);
             ImGui.PushTextWrapPos(ImGui.GetWindowWidth() - padding.X);
             ImGui.TextUnformatted(Prompt);

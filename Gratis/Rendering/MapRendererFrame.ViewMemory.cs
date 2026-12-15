@@ -11,10 +11,6 @@ public sealed partial class MapRendererFrame {
     private float restoreZoomVelocity;
     private double lastViewSave;
     private bool viewDirty;
-    // Set by CenterOnOpen. For a few seconds after opening, a remembered-view restore keeps the remembered zoom but
-    // aims the pan at this centre instead of the saved offset (otherwise the saved pan overwrites the centre we just
-    // wrote: the "only centres the first time" bug). It is recomputed per map, so a map switch right after opening
-    // (Follow on open) still centres on the map that ends up shown. A drag or zoom by the user ends it.
     private const double OpenCenterSeconds = 3;
     private (Data.CenterTarget Target, Vector2? Player, double Until)? openCenter;
     public void RestoreMapViewOnOpen() {
@@ -23,7 +19,6 @@ public sealed partial class MapRendererFrame {
         AutoFit.Invalidate();
     }
 
-    /// <summary>The "Centre on open" setting, applied on every open (call after <see cref="RestoreMapViewOnOpen"/>).</summary>
     public void CenterOnOpen(Data.CenterTarget target, Vector2? player) {
         switch (target) {
             case Data.CenterTarget.Player when player is { } position:

@@ -6,15 +6,10 @@ using Lumina.Excel.Sheets;
 
 namespace Gratis.Controllers;
 
-// Which monsters the player's current hunting log rank (own class and Grand Company) still asks for.
-// Layout and rank base verified against other plugins' measurements: MonsterNoteManager slots are indexed by the
-// log's class index (ClassJob/GrandCompany .MonsterNote), Rank is 0-based, counts sit in sheet order, and a
-// class block is five ranks of ten rows (a company block three), found by its row names.
 public sealed class HuntingLogNeeds {
     private const int EntriesPerRank = 10;
     private Dictionary<uint, uint>? blockStarts;
 
-    // BNpcName ids of the monsters still needed; empty when anything about the layout looks wrong.
     public unsafe void Refresh(HashSet<uint> needed, uint classJobId) {
         needed.Clear();
         var manager = MonsterNoteManager.Instance();
@@ -35,7 +30,6 @@ public sealed class HuntingLogNeeds {
         Lumina.Excel.ExcelSheet<MonsterNote> notes, Lumina.Excel.ExcelSheet<MonsterNoteTarget> targets,
         HashSet<uint> needed, uint classIndex, int ranks) {
         if (!starts.TryGetValue(classIndex, out var start)) return;
-        // Trust a slot only when it claims this class index, so a shifted layout reads nothing instead of the wrong log.
         for (var slot = 0; slot < manager->RankData.Length; slot++) {
             var info = manager->RankData[slot];
             if (info.Index != classIndex) continue;
@@ -55,7 +49,6 @@ public sealed class HuntingLogNeeds {
         }
     }
 
-    // Entries are named "<class> 21", the only link the sheet carries between a block and its class index.
     private static Dictionary<uint, uint> BuildBlockStarts() {
         var data = Service.DataManager;
         var indexByName = new Dictionary<string, uint>(global::System.StringComparer.OrdinalIgnoreCase);

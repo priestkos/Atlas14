@@ -7,7 +7,6 @@ public enum MarkerIconFamily {
     FateEscort, FateSpecial, Duty, Exit, Shop, Mender, Inn, Housing, Stable, Mail,
     Bell, Market, Gathering, Botany, Fishing, Hunt, Treasure, Flag, Party, Alliance,
     Player, Pet, Anchor, Chocobo, AetherCurrent, Leve, Lore, Guildhest, Cards, Gate, Novice, Neutral,
-    // Appended last so saved per-icon family choices keep their numbers. The game's map-pin icons, not the player's flag.
     Pin,
 }
 
@@ -66,7 +65,6 @@ public static class MarkerIcon {
             60432 or 60433 => MarkerIconFamily.Botany,
             60445 or >= 70200 and <= 70299 => MarkerIconFamily.Fishing,
             60653 => MarkerIconFamily.AetherCurrent,
-            // Pinned nodes, not the player's flag: only a marker with IsFlag set is the real flag (see above).
             60442 => MarkerIconFamily.Pin,
             >= 61240 and <= 61249 => MarkerIconFamily.Pin,
             60412 or 61731 => MarkerIconFamily.Shop,
@@ -151,7 +149,6 @@ public static class MarkerIcon {
         _ => GratisIcons.Landmark,
     };
 
-    // The word shown for an unnamed marker in hovers and search. Flag is only ever the player's own flag.
     public static string Name(MarkerIconFamily family) => family switch {
         MarkerIconFamily.Flag => "Flag",
         MarkerIconFamily.Pin => "Pin",

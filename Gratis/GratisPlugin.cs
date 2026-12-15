@@ -70,8 +70,6 @@ public sealed class GratisPlugin : IDalamudPlugin {
             ActivationPath = "/journal", Delegate = _ => journalController.Toggle(),
         });
 
-        // The game's own aethernet list is hidden only while the Gratis window is really on screen: the window must
-        // draw within a second of the list opening and keep drawing, and closing it brings the game's list back.
         aethernetGame = new AethernetGame(() => System.SystemConfig.UseAethernetWindow, CanPresentAethernet,
             () => System.MapWindow.PlacePalette.Entries);
         aethernetWindow = new AethernetWindow(aethernetGame, aethernetGame);

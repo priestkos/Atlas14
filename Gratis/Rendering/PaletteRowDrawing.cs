@@ -9,7 +9,6 @@ using Dalamud.Bindings.ImGui;
 namespace Gratis.Rendering;
 
 public static class PaletteRowDrawing {
-    // Returns true when the primary text had to be cut short to fit.
     internal static bool TextPair(ImDrawListPtr list, Vector2 min, float width, string primary, string trailing,
         float scale, PaletteRowNames labels, bool secondary = false, bool keepTrailing = false) {
         var context = MapDrawContext.Current;

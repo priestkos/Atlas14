@@ -10,7 +10,6 @@ public readonly record struct SightseeingRow(uint Id, string Name, uint MapId, u
     Vector2 World, int MinTime, int MaxTime, uint Icon);
 
 public static class Sightseeing {
-    // Skip corrupt/missing references individually; preserve good rows if sheet enumeration itself fails.
     public static SightseeingRow[] Load<T>(Func<IEnumerable<T>> source, Func<T, SightseeingRow?> read,
         Action<Exception> failed) {
         var rows = new List<SightseeingRow>();
@@ -25,7 +24,6 @@ public static class Sightseeing {
     }
 
     public static int MinuteFromHhmm(int time) => time / 100 * 60 + time % 100;
-    // Equal endpoints mean unrestricted. Start inclusive, end exclusive, including midnight wrap.
     public static bool InWindow(int minute, int min, int max) => min == max
         || (min < max ? minute >= min && minute < max : minute >= min || minute < max);
     public static string WindowText(int min, int max) => min == max ? "Available at any ET"

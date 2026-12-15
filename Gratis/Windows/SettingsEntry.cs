@@ -18,7 +18,6 @@ public sealed class SettingsEntry {
     public string Path { get; }
     public string Label { get; }
     public string? Tooltip { get; }
-    /// <summary>Hidden in the Gratis settings window unless "Show advanced" is on or the user is searching.</summary>
     public bool Advanced { get; }
     public Func<SystemConfig, bool> Visible { get; }
     public Func<SystemConfig, bool> Enabled { get; }

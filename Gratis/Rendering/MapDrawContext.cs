@@ -55,7 +55,6 @@ public abstract class MapDrawContext {
     public virtual ISharedFateSource? SharedFateSource => null;
     public SharedFatePanel SharedFates { get; } = new();
     public QuickSetup QuickSetup { get; } = new();
-    // True while loading or inside a duty, when Quick setup must not appear.
     public virtual bool QuickSetupBlocked => false;
     public EdgePointers EdgePointers { get; } = new();
     public MapMarkerTargets MarkerTargets { get; } = new();
@@ -75,7 +74,6 @@ public abstract class MapDrawContext {
     public virtual void SaveConfig() {
     }
 
-    /// <summary>Records on its own, outside the settings file, that Quick setup has been finished or skipped.</summary>
     public virtual void MarkQuickSetupDone() {
     }
 
@@ -96,7 +94,6 @@ public abstract class MapDrawContext {
     public abstract float GlobalScale { get; }
     public abstract float MapSizeFactor { get; }
     public abstract DrawTexture GetIcon(uint id);
-    /// <summary>Whether a game icon has a soft plate in its own art (see <see cref="IconBackdrop"/>). False until known.</summary>
     public virtual bool IconPlated(uint id) => false;
     public virtual DrawTexture GetExpansionCrest(uint id) => GetIcon(id);
     public abstract bool PrepareMarker(MarkerInfo marker);

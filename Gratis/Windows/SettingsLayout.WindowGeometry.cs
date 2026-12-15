@@ -10,10 +10,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Gratis.Windows;
 
-/// <summary>
-/// The map window's position and size have no rows: drag and resize, window presets and this reset cover them. The
-/// reset is the way back for a window lost off-screen, so it is always shown, never behind Show advanced.
-/// </summary>
 public sealed partial class SettingsLayout {
     private const string GeometryLabel = "Window size and position", ResetGeometryLabel = "Reset window position and size";
 #if GRATIS_PREVIEW
@@ -23,7 +19,6 @@ public sealed partial class SettingsLayout {
     internal static bool GeometryMatches(string search) =>
         NamesMatch(search, "window size position geometry reset recover lost off-screen offscreen");
 
-    /// <summary>The Gratis card, laid out like a catalog group: header, then one full-width button.</summary>
     private bool DrawWindowGeometry(SystemConfig config, bool searching, float scale) {
         if (searching)
             ImGui.SetNextItemOpen(true, ImGuiCond.Always);

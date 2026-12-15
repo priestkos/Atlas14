@@ -7,16 +7,13 @@ namespace Gratis.Rendering;
 
 public enum AethernetStatus { Available, Current, Unattuned, Unusable }
 
-/// <summary>One visible row: the game's entry plus what the window may do with it. Number is the 1 to 9 key (0 for none).</summary>
 public sealed record AethernetRow(AethernetEntry Entry, AethernetStatus Status, string Reason, int Number, string Display = "") {
     public bool Enabled => Status == AethernetStatus.Available;
-    /// <summary>The name as shown: the entry's, with a zone the game's own name already carries not said twice.</summary>
     public string Shown => Display.Length > 0 ? Display : Entry.Name;
 }
 
 public sealed record AethernetGroup(string Title, IReadOnlyList<AethernetRow> Rows);
 
-/// <summary>The list as the window shows it for one snapshot and one filter. Immutable and free of native types.</summary>
 public sealed class AethernetView {
     public static readonly AethernetView Empty = new([], "", null, 0);
 
@@ -31,23 +28,19 @@ public sealed class AethernetView {
 
     public IReadOnlyList<AethernetGroup> Groups { get; }
     public IReadOnlyList<AethernetRow> Rows { get; }
-    // The rows a click, Enter or number key may act on, in the order they are drawn.
     public IReadOnlyList<AethernetRow> Choosable { get; }
     public string Query { get; }
     public AethernetEntry? Current { get; }
-    // Entries in the game's list before the filter.
     public int Total { get; }
     public bool Filtered => Query.Length > 0;
 }
 
-/// <summary>Grouping, filtering and keyboard mapping for the aethernet window. Pure: no drawing code and no game types.</summary>
 public static class AethernetModel {
     public const string OtherGroup = "Other";
     public const string CurrentReason = "You are here";
     public const string UnattunedReason = "Not attuned";
     public const string UnusableReason = "Unavailable";
     public const int NumberKeys = 9;
-    // A match in the group heading ranks below the same match in the destination's own name.
     private const double GroupPenalty = 30;
 
     public static AethernetStatus StatusOf(AethernetEntry entry) =>
@@ -63,10 +56,6 @@ public static class AethernetModel {
         _ => "",
     };
 
-    /// <summary>
-    /// A name with a repeated trailing bracket collapsed: "Gate (Zone) (Zone)" reads "Gate (Zone)". The game names some
-    /// open-world shards with their zone already, and the list adds the zone for those reached from a city.
-    /// </summary>
     public static string DisplayName(string name) {
         var text = name.Trim();
         while (text.Length > 2 && text[^1] == ')') {
@@ -102,7 +91,6 @@ public static class AethernetModel {
             if (!double.IsNegativeInfinity(score))
                 scored.Add((entry, score, group));
         }
-        // Groups keep the order the game lists them in; without a filter the "Other" group closes the list.
         var order = new List<string>();
         foreach (var item in scored)
             if (!order.Contains(item.Group))
@@ -110,7 +98,6 @@ public static class AethernetModel {
         var buckets = order.Select(title => (Title: title,
             Items: scored.Where(i => i.Group == title).ToList())).ToList();
         if (tokens.Length > 0) {
-            // A filter ranks: best match first inside a group, and the group with the best match first.
             foreach (var bucket in buckets)
                 bucket.Items.Sort((a, b) => b.Score != a.Score ? b.Score.CompareTo(a.Score)
                     : a.Entry.Index.CompareTo(b.Entry.Index));
@@ -155,11 +142,9 @@ public static class AethernetModel {
         return total;
     }
 
-    /// <summary>The row the number key chose (1 to 9), or null when no choosable row carries that number.</summary>
     public static AethernetRow? ForNumber(AethernetView view, int number) =>
         number is >= 1 and <= NumberKeys ? view.Choosable.FirstOrDefault(r => r.Number == number) : null;
 
-    /// <summary>Moves the keyboard selection through the choosable rows. -1 means nothing is selected yet.</summary>
     public static int Move(AethernetView view, int selected, int delta) {
         var count = view.Choosable.Count;
         if (count == 0)
@@ -169,10 +154,8 @@ public static class AethernetModel {
         return Math.Clamp(selected + delta, 0, count - 1);
     }
 
-    /// <summary>Where the keyboard selection starts after the filter changes: the best match, or nothing for an empty filter.</summary>
     public static int Start(AethernetView view) => view.Filtered && view.Choosable.Count > 0 ? 0 : -1;
 
-    /// <summary>The selected row's index in the choosable list, or -1 when the row is no longer there.</summary>
     public static int Find(AethernetView view, uint aetheryteId) {
         for (var i = 0; i < view.Choosable.Count; i++)
             if (view.Choosable[i].Entry.AetheryteId == aetheryteId)

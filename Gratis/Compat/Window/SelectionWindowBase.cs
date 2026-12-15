@@ -199,7 +199,6 @@ public abstract class SelectionWindowBase<T> : Window where T : notnull {
     }
 
     private void RefreshSearchResults() {
-        // Runs on the draw thread: `selected` is mutated there, so a pool task would race it.
         filteredResults = SelectionOptions.Where(option =>
             GetFilterStrings(option).Any(stringOption =>
                 stringOption.Contains(searchString, StringComparison.InvariantCultureIgnoreCase))

@@ -341,7 +341,6 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             ImGui.PopStyleVar();
             ImGui.PopStyleColor();
             var pointer = draft.Pointer;
-            // The default box is a dark square on a dark panel: give it an outline and a filled, accent-coloured tick.
             ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(1, 1, 1, .12f));
             ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(1, 1, 1, .20f));
             ImGui.PushStyleColor(ImGuiCol.FrameBgActive, new Vector4(1, 1, 1, .28f));
@@ -407,7 +406,6 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         }
     }
 
-    // The count only appears once the note is nearly full, on the edge-pointer row, so the form never shifts.
     private void DrawEditorCounter(float s, Vector2 rowMin, float rowHeight) {
         if (note.Length < 240)
             return;

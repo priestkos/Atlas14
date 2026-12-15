@@ -18,8 +18,6 @@ public sealed class NullTravelProvider : ITravelProvider {
     }
 }
 
-// Guidance only: the player does the walking and uses the game's own aethernet menu. Gratis never moves the
-// character, interacts with a crystal or picks a menu entry.
 public sealed class GuidedTravelProvider(Func<bool> allowed, Action cancel) : ITravelProvider {
     public bool Available => allowed();
     public bool IsBusy => false;

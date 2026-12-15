@@ -27,19 +27,12 @@ public static class PaletteBrowser {
         "Dawntrail"];
     internal static IReadOnlyList<string> ExpansionNames => names;
 
-    /// <summary>
-    /// Runs the palette's searching and grouping once on throwaway results. The first call of this LINQ-heavy code
-    /// costs about 15 ms of JIT compilation, which otherwise lands in the frame where the palette is first opened.
-    /// Everything it calls is a pure function of immutable entries, so it is safe on a background thread. Any failure
-    /// is ignored: this only saves time, and the real search still runs when the palette opens.
-    /// </summary>
     public static void Warm(PlaceEntry[] entries) {
         PrepareCode(typeof(PaletteOverlay), typeof(PaletteRowDrawing), typeof(PaletteBrowser),
             typeof(PlaceSearch), typeof(NearestPlaces), typeof(QuestLogPanel));
         try {
             if (entries.Length == 0)
                 return;
-            // The nearby cards search with a player position; without one the search returns at once and warms nothing.
             var nearby = new PlaceSearchContext(0, 0, Vector2.Zero);
             foreach (var query in new[] { "aetheryte", "market board", "inn" })
                 NearestPlaces.Find(entries, query, nearby, _ => new PlaceAccess(true), true);
@@ -60,11 +53,6 @@ public static class PaletteBrowser {
     public static string Expansion(PlaceEntry place) => place.ExpansionName.Length > 0 ? place.ExpansionName
         : place.Expansion < names.Length ? names[place.Expansion] : $"Expansion {place.Expansion}";
 
-    /// <summary>
-    /// Compiles every method of these types, and of the closures and iterators nested in them, without running any.
-    /// The palette's first draw otherwise compiles its drawing code in that one frame (tens of milliseconds); this
-    /// does the same work on a background thread. A method that cannot be prepared is skipped.
-    /// </summary>
     private static void PrepareCode(params Type[] types) {
         const global::System.Reflection.BindingFlags all = global::System.Reflection.BindingFlags.Instance
             | global::System.Reflection.BindingFlags.Static | global::System.Reflection.BindingFlags.Public
@@ -102,8 +90,6 @@ public static class PaletteBrowser {
     public static PaletteZone[] Zones(IEnumerable<PlaceResult> results, IEnumerable<PlaceEntry> entries) {
         var zones = entries.Where(p => p.Kind == PlaceKind.Zone).GroupBy(p => p.MapId)
             .ToDictionary(g => g.Key, g => g.First());
-        // Several maps can share a name (floors, story phases); list each distinct name and layer once, under its
-        // lowest map, with every one of those maps' places merged in.
         var grouped = results.GroupBy(r => r.Place.MapId).Select(g => {
             var zone = zones.GetValueOrDefault(g.Key);
             return (MapId: g.Key, Layer: zone?.Layer ?? "", Name: zone?.Name ?? g.First().Place.Subtitle.Split('>',
@@ -134,7 +120,6 @@ public static class PaletteBrowser {
 
     public static PlaceResult[] Distinct(PlaceResult[] results) {
         var known = new HashSet<(uint, string, Vector2)>();
-        // Several maps can share a zone name (floors, story phases); keep the best-ranked row per name and layer.
         var zones = new HashSet<(string, string)>();
         return results.Where(r => r.Place.Kind == PlaceKind.Zone ? zones.Add((r.Place.Name, r.Place.Layer))
             : r.Place.Kind != PlaceKind.Marker || r.Place.World is not { } world

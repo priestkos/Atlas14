@@ -27,12 +27,9 @@ public sealed partial class QuickSetup {
     private QuickSetupStep page;
     private string fNext = "";
     private ImDrawListPtr list;
-    // Footer buttons in slot order (Back, Undo, Skip, Next): position relative to the footer block, and width.
     private readonly Vector2[] footerAt = new Vector2[4];
     private readonly float[] footerWidth = new float[4];
-    /// <summary>The label the Skip button carries: shortened when the panel is too narrow for the full one.</summary>
     public string SkipText => compactFooter ? CompactSkipLabel : SkipLabel;
-    /// <summary>True when the body is taller than the room and scrolls above a footer that stays put.</summary>
     public bool Scrolls { get; private set; }
 
     public void Draw(IMapWindowHost host) {
@@ -44,7 +41,6 @@ public sealed partial class QuickSetup {
         var width = MathF.Min(440 * s, max.X - min.X - 2 * Gap * s);
         var room = max.Y - min.Y;
         var pad = Pad * s;
-        // Text is measured in the body font, so it is pushed before anything is laid out.
         using var font = MapDrawContext.Current.GetChromeFont(GratisTheme.TextSize * s, ChromeFontRole.Body)?.Push();
         var t = (float)(ImGui.GetTime() - moveStart);
         var moving = t >= 0 && t < FadeOut + FadeIn;
@@ -56,7 +52,6 @@ public sealed partial class QuickSetup {
         }
         var height = MathF.Min(body + footer + 2 * pad, room);
         var view = height - 2 * pad - footer;
-        // The panel eases to the new page's height once the old page has faded; its contents are laid out at the final one.
         var shownHeight = moving && t >= FadeOut && moveHeight > 0
             ? moveHeight + (height - moveHeight) * InterfaceMotionTokens.Ease((t - FadeOut) / FadeIn, InterfaceCurve.Enter)
             : height;
@@ -95,7 +90,6 @@ public sealed partial class QuickSetup {
         try {
             MapWindowDrawing.DrawSurface(list, pos, pos + new Vector2(width, shownHeight), GratisTheme.Radius.Card * 1.5f * s);
             using var content = FrameScopes.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * contentAlpha, moving);
-            // The body scrolls inside its own clip; the footer sits below it and is never clipped.
             ImGui.PushClipRect(new(pos.X, viewTop), new(pos.X + width, viewBottom), true);
             try {
                 Body(config);
@@ -116,7 +110,6 @@ public sealed partial class QuickSetup {
         }
     }
 
-    /// <summary>Lays the step out without drawing: the body height, and the height the footer needs.</summary>
     private (float Body, float Footer) Measure(SystemConfig config, float s, float width, float pad) {
         draw = false;
         fs = s;
@@ -190,7 +183,6 @@ public sealed partial class QuickSetup {
         if (keyboardFocus && Focus() == index) {
             list.AddRect(min - new Vector2(2 * fs), max + new Vector2(2 * fs),
                 ImGui.GetColorU32(GratisTheme.Crystal), GratisTheme.Radius.Card * fs, ImDrawFlags.None, 1.5f * fs);
-            // Scroll the body, from the next frame, until the focused control is fully in view.
             if (reveal && inFooter)
                 reveal = false;
             else if (reveal && min.Y < viewTop)
@@ -223,10 +215,6 @@ public sealed partial class QuickSetup {
         (fBack, fUndo, fNext, fSkip) = (back, undo, next, skip);
     }
 
-    /// <summary>
-    /// Places the footer buttons and returns the block's height. Normally Back and Undo sit left, Skip and Next right,
-    /// on one row or two. If even that is too wide the labels shorten and the buttons flow in rows.
-    /// </summary>
     private float FooterLayout() {
         var gap = Gap * fs;
         var height = GratisTheme.ControlHeight * fs;
@@ -240,7 +228,6 @@ public sealed partial class QuickSetup {
         return top + rows * height + (rows - 1) * gap;
     }
 
-    // Returns the number of rows used, or 0 when a group is wider than the panel.
     private int Place(float gap, float height, float top) {
         float backWidth = fBack ? ButtonWidth("Back") : 0, undoWidth = fUndo ? ButtonWidth("Undo") : 0,
             skipWidth = fSkip ? ButtonWidth(SkipLabel) : 0, nextWidth = ButtonWidth(fNext);

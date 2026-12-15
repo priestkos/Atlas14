@@ -61,7 +61,6 @@ public sealed class JournalMirrorState {
         return JournalMirrorAction.Restore;
     }
 
-    // keepMap: the log closed because the user pressed Show on map, so the map it opened must stay.
     public JournalMirrorAction LocalClose(bool keepMap = false) {
         if (!Mirroring || ClosingNative) return JournalMirrorAction.None;
         ClosingNative = true;

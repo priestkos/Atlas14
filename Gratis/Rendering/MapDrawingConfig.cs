@@ -12,7 +12,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     [JsonIgnore]
     public bool ViewportSmallMap { get; set; }
 
-    // Opt in in both styles: preserve Classic and avoid crowding field maps.
     public bool ShowEnemies = false;
 
     public bool Palette = true;
@@ -42,8 +41,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public bool QuickFilterBar = true;
     public void ResetMarkers() => Markers = new MarkerSettings();
 
-    // Retired save fields: ReduceMotion=true migrates once to Animations Off; false keeps the selection.
-    // RestoreOpacityOnHover is ignored: only the click-through policy restores opacity on hover.
     private void MigrateRetiredSettings() {
         if (ReduceMotion)
             InterfaceAnimations = InterfaceAnimationMode.Off;
@@ -69,7 +66,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public Vector4 LinkMarkerColor = GratisTheme.Link;
     public Vector4 ServiceMarkerColor = GratisTheme.Service;
     public Vector4 PartyMarkerColor = GratisTheme.Party;
-    // Field initializers also supply defaults when loading legacy saves that omit these fields.
     public Vector4 OtherPlayerMarkerColor = Vector4.One;
     public Vector4 EnemyEngagedMarkerColor = new(1f, .38f, .32f, .9f);
     public Vector4 EnemyIdleMarkerColor = new(1, 1, 1, .4f);
@@ -124,7 +120,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public int FrameFont = 0;
     public bool FeatherEnabled = false;
     public float FeatherWidth = 25;
-    // FeatherShape is derived from MapCircle / MapShape.Rounding; no second shape to desynchronize.
     [JsonIgnore] public string FeatherShape => MapCircle ? "Circle" : "Rounded rectangle";
     public bool RingEnabled = true;
     public float RingThickness = 5.9f;
@@ -178,7 +173,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public string DismissedUpdate = "";
     public float CoordinateBarFade = .44f;
     public Vector4 CoordinateTextColor = Vector4.One;
-    /// <summary>Place names on the map in the Gratis style. White by default; the outline stays dark.</summary>
     public Vector4 MapLabelColor = Vector4.One;
 
     public float IconScale = 0.50f;
@@ -226,7 +220,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public bool ScaleWithZoom = true;
     public Vector4 AreaColor = ColorVector(KnownColor.CornflowerBlue) with { W = 0.33f };
     public Vector4 AreaOutlineColor = ColorVector(KnownColor.CornflowerBlue) with { W = 0.30f };
-    // The circle around a quest objective in the Gratis style: a mid-bright blue that reads on dark and light maps.
     public Vector4 QuestAreaColor = new(0.25f, 0.55f, 1.0f, 0.20f);
     public Vector4 QuestAreaOutlineColor = new(0.25f, 0.55f, 1.0f, 0.85f);
     public Vector4 PlayerConeColor = ColorVector(KnownColor.CornflowerBlue) with { W = 0.33f };

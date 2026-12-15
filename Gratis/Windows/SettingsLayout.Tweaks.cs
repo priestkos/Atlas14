@@ -65,7 +65,6 @@ public sealed partial class SettingsLayout {
                     var list = ImGui.GetWindowDrawList();
                     GratisIcons.Draw(list, pos + new Vector2(8, 10) * s, tweak.Icon, GratisTheme.Secondary, 14 * s);
                     ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 24 * s);
-                    // A line only gets a tooltip when it was cut short; otherwise the screen already shows it all.
                     var shownName = TweakEllipsis(tweak.Name, width - 24 * s);
                     ImGui.TextUnformatted(shownName);
                     if (shownName != tweak.Name && ImGui.IsItemHovered())
@@ -89,7 +88,6 @@ public sealed partial class SettingsLayout {
                         RecordTweakAction(tweak.Id + "/configure");
 #endif
                     }
-                    // Catalogue-owned settings are edited only at their Configure destination.
                     if (Array.Exists(Entries, entry => entry.Path == tweak.ConfigPath)) {
                         ImGui.EndTable();
                         ImGui.PopID();
@@ -112,7 +110,6 @@ public sealed partial class SettingsLayout {
                     RecordTweakAction(tweak.Id + "/toggle");
 #endif
                     ImGui.TableNextColumn();
-                    // Only a changed tweak has something to reset; the column keeps its width so the toggles stay put.
                     if (tweak.IsModified(config)) {
                         if (ChromeControls.IconButton("##reset", GratisIcons.Repeat, "Reset " + tweak.Name,
                             new Vector2(36) * s, s)) {
@@ -133,10 +130,6 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    /// <summary>
-    /// Opens the page that holds a tweak's setting. Gratis picks the tab and sub-tab the row sits under, so no search
-    /// is needed; Classic keeps its section page and a search for the group.
-    /// </summary>
     public void ConfigureTweak(TweakDefinition tweak, SystemConfig? config = null) {
         if (tweak.ConfigureSection is null)
             return;
@@ -149,7 +142,6 @@ public sealed partial class SettingsLayout {
         var entry = Array.Find(Entries, e => e.Path == tweak.ConfigPath);
         var home = entry is null ? Home(tweak.ConfigureSection, group) : Home(entry.Section, entry.Group);
         SelectTab(home.Tab, home.Sub);
-        // A locked tweak's row is never drawn outside a search, so it keeps its group search.
         Search = tweak.Locked ? group : "";
         if (entry is { Advanced: true } && config is not null)
             config.ShowAdvancedSettings = true;

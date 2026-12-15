@@ -95,7 +95,6 @@ public static class TextDrawing {
         return new(MathF.Max(width, x), y + size);
     }
 
-    // Outlined labels draw the same string several times in a row, so the last answer is reused for the same font.
     private static string? checkedText;
     private static nint checkedFont;
     private static int checkedFrame = -1;

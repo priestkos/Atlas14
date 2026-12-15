@@ -44,7 +44,6 @@ public sealed partial class SettingsLayout {
             for (var index = 0; index < Tabs.Length; index++) {
                 if (index == ChangelogTab)
                     ImGui.Separator();
-                // A search spans every tab, so no nav item claims the page while one is typed.
                 var current = !searchingNav && SelectedTab == index;
                 var tab = new TabStrip(NavigationIds[index],
                     compactNav ? TabFaces.SettingsCompact : TabFaces.Settings, navWidth, scale, current);
@@ -103,10 +102,6 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    /// <summary>
-    /// A search ignores tabs and sub-tabs: every matching catalog row, grouped under its catalog section, so a row
-    /// hidden by Show advanced or sitting on another tab is still found.
-    /// </summary>
     private bool DrawSearchResults(SystemConfig config, Func<string, string, bool>? drawExtension,
         Action<string>? resetExtension, float scale, out bool found) {
         var changed = false;
@@ -146,7 +141,6 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    /// <summary>One tab's page: header, sub-tab strip, then the groups the table puts under the chosen sub-tab.</summary>
     private bool DrawTabPage(SystemConfig config, int tab, Func<string, string, bool>? drawExtension,
         Action<string>? resetExtension, float scale) {
         PrepareTab(config, tab);
@@ -174,8 +168,6 @@ public sealed partial class SettingsLayout {
             DrawFiltersIntro(config, scale);
         if (tab == MapTab && sub == Sub.Markers && ExtensionMatches(config, "Markers", "") && drawExtension is not null)
             changed |= drawExtension("Marker options", "");
-        // Profiles and Quick setup are housekeeping for the whole plugin, so they close the Look page instead of
-        // opening it ahead of the look settings the page is named for.
         foreach (var section in TabSections[tab]) {
             foreach (var group in catalogue[section].Visible)
                 if (group.Tab == tab && group.Sub == sub && !IsHousekeeping(tab, group))
@@ -202,7 +194,6 @@ public sealed partial class SettingsLayout {
 
     private static readonly ArmedConfirm resetConfirm = new();
 
-    /// <summary>The page title; Show advanced and the page reset sit on the right. The nav item already says where you are.</summary>
     private bool DrawPageHeader(SystemConfig config, string title, float scale, bool advancedToggle,
         string resetTip, out bool reset) {
         var changed = false;
@@ -215,7 +206,6 @@ public sealed partial class SettingsLayout {
             changed |= DrawAdvancedToggle(config, resetX,
                 ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + ImGui.GetScrollX(), scale);
         ImGui.SameLine(resetX);
-        // Wiping a page cannot be undone, so the icon arms first: it turns into a tick and says what a second click does.
         var resetKey = "reset:" + title;
         var armed = resetConfirm.IsArmed(resetKey);
         var resetClicked = ChromeControls.IconButton("##reset-section", armed ? GratisIcons.Check : GratisIcons.Repeat,
@@ -224,7 +214,6 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    /// <summary>Title only: Essentials has no Show advanced switch and nothing to reset.</summary>
     private static void DrawPageTitle(string title) {
         using (SettingsTheme.Font(14, ChromeFontRole.Title)) {
             ImGui.AlignTextToFramePadding();
@@ -243,7 +232,6 @@ public sealed partial class SettingsLayout {
             MapDrawContext.Current.Visibility.ResetFilters();
     }
 
-    /// <summary>A catalog group as a collapsible card of rows. The journal group draws its own card.</summary>
     private bool DrawGroup(SystemConfig config, EntryGroup group, bool searching, float scale) {
         if (group.Key == "Journal replacement") {
             var journal = SettingsQuestLogJournal.Draw(config);
@@ -286,10 +274,6 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    /// <summary>
-    /// Sub-tabs as a row of chips under the page title. Only sub-tabs with a row to show appear, and a tab left with
-    /// one draws no strip. Chips wrap onto a second line when the window is narrow. Returns the sub-tab to show.
-    /// </summary>
     private int DrawSubTabStrip(int tab, int selected, float scale) {
         if (shownSubTabCount < 2)
             return selected;
@@ -334,7 +318,6 @@ public sealed partial class SettingsLayout {
     public Vector4 TestAdvancedToggle;
 #endif
 
-    /// <summary>Right-aligned beside the reset button; the label drops out before it can touch the title.</summary>
     private bool DrawAdvancedToggle(SystemConfig config, float resetX, float titleEnd, float scale) {
         var full = 44 * scale + ImGui.CalcTextSize(AdvancedLabel).X;
         var labelled = resetX - 8 * scale - full >= titleEnd + 12 * scale;
@@ -342,7 +325,6 @@ public sealed partial class SettingsLayout {
         var shown = config.ShowAdvancedSettings;
         ImGui.SameLine(resetX - 8 * scale - width);
         var changed = SettingsTheme.Toggle("##show-advanced", ref shown, labelled ? AdvancedLabel : null);
-        // With its label showing, the toggle explains itself; the tip is for when the label has dropped out.
         if (!labelled)
             ChromeControls.Tooltip(AdvancedTip, scale: scale);
 #if GRATIS_PREVIEW

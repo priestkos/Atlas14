@@ -16,12 +16,8 @@ using MarkerInfo = Gratis.Classes.MarkerInfo;
 namespace Gratis.Extensions;
 
 public static class MapMarkerInfoExtensions {
-    // The native subtext was parsed into a SeString for every marker on every frame, which allocated heavily. The
-    // parse is keyed by the text's own bytes, so a marker whose text changes simply parses again.
     private static readonly global::System.Collections.Generic.Dictionary<(int Hash, int Length), CachedText> Subtexts = [];
 
-    // Everything derived from one subtext: the strings the old code rebuilt every frame (TextValue, ToString) and the
-    // delegate that returns the tooltip, all computed once per distinct text instead of once per marker per frame.
     private sealed class CachedText {
         public readonly string Text;
         public readonly bool IsEmpty;
@@ -34,8 +30,6 @@ public static class MapMarkerInfoExtensions {
         }
     }
 
-    // The click, hover and fallback-tooltip delegates only read the marker's type, key and icon, so one set per distinct
-    // (type, key, icon) is shared instead of closing over a fresh copy of the marker for every marker every frame.
     private sealed class NativeCallbacks {
         public readonly global::System.Action OnClicked;
         public readonly Func<string?> Secondary;
@@ -82,7 +76,6 @@ public static class MapMarkerInfoExtensions {
     private static float TextOpacity(MapMarkerInfo marker) => marker.MapMarker.SubtextStyle is 1
         ? System.SystemConfig.LargeAreaTextOpacity : System.SystemConfig.SmallAreaTextOpacity;
 
-    // A label that TryDrawText would drop anyway; checked up front so no marker object is built for it.
     private static bool IsTextHidden(MapMarkerInfo marker) {
         if (!System.SystemConfig.ShowTextLabels)
             return true;
@@ -92,7 +85,6 @@ public static class MapMarkerInfoExtensions {
 
     public static void Draw(this MapMarkerInfo marker, Vector2 offset, float scale) {
         var isText = marker.MapMarker.IconId is 0 && marker.MapMarker.Index is not 0;
-        // DrawMapMarker ignores icon 0 and TryDrawText drops hidden labels: neither needs a marker object built.
         if (marker.MapMarker.IconId is 0 && !isText)
             return;
         if (isText && IsTextHidden(marker))
@@ -102,8 +94,6 @@ public static class MapMarkerInfoExtensions {
         var callbacks = CachedCallbacks(marker);
 
         var markerInfo = new MarkerInfo {
-            // Native marker coordinates use 1/16-pixel units around the map centre.
-            // Add offset for drawing relative to map when it's moved around
             Position = new Vector2(marker.MapMarker.X, marker.MapMarker.Y) / 16.0f * scale
                 + DrawHelpers.GetMapCenterOffsetVector() * scale,
             Offset = offset,

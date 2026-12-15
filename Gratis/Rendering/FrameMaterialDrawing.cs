@@ -17,8 +17,6 @@ internal static class FrameMaterialDrawing {
             / MathF.Min(maxStep, 2 * MathF.Acos(Math.Clamp(1 - .05f / MathF.Max(radius, .05f), -1, 1)))),
             1, 2048);
 
-    // `fine` keeps a point every few pixels along straight edges and a tight arc step, which a gradient that changes
-    // along the edge needs; a plain colour only needs the corners, since the points between them are collinear.
     private static void Outline(Vector2 min, Vector2 max, float radius, bool fine) {
         outline.Clear();
         radius = Math.Clamp(radius, 0, MathF.Min(max.X - min.X, max.Y - min.Y) / 2);
@@ -55,14 +53,11 @@ internal static class FrameMaterialDrawing {
         return new Vector4(alpha > .00001f ? rgb / alpha : Vector3.Zero, alpha);
     }
 
-    // The outline, its offset normals and each point's bearing from the centre depend only on the box, radius and
-    // width, so they are built once and reused until the window changes size; a frame then only writes vertices.
     private readonly record struct StrokeKey(Vector2 Size, float Radius, float Width, bool Fine);
     private sealed record StrokeShape(Vector2[] Points, Vector2[] Normals, float[] Bearings);
     private static readonly Dictionary<StrokeKey, StrokeShape> strokeShapes = [];
 
     private static StrokeShape StrokeShapeFor(Vector2 min, Vector2 max, float radius, float width, float inset, bool fine) {
-        // Built around the origin, so a window that moves reuses the same shape.
         var size = max - min;
         var key = new StrokeKey(size, radius, width, fine);
         if (strokeShapes.TryGetValue(key, out var cached))

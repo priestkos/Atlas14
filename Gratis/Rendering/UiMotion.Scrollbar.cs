@@ -9,9 +9,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Gratis.Rendering;
 
-// Auto-hiding scrollbars for the Gratis style. ImGui reads the scrollbar colours while it Begins the window, so a region
-// pushes faded copies of those colours just around its own Begin (ScrollbarBegin/ScrollbarEnd) and ScrollbarEnd samples
-// what the region did that frame. The scrollbar keeps its normal geometry and stays grabbable at any opacity.
 public static partial class UiMotion {
     private const double ScrollbarHold = .6;
     private const float ScrollbarAttack = .1f, ScrollbarRelease = .3f;
@@ -23,11 +20,9 @@ public static partial class UiMotion {
         public bool Grabbing;
     }
 
-    // Fade state is stored as Alpha at the last evaluation; tests read it through this to avoid depending on pixels.
     internal static float ScrollbarAlpha(uint key) => fades.TryGetValue(key, out var fade) ? fade.Alpha : 0;
     internal static int ScrollbarRegions => fades.Count;
 
-    // Returns a token for ScrollbarEnd: 0 when the region is not a Gratis scroller (Classic, or it has no scrollbar).
     public static uint ScrollbarBegin(string id, ImGuiWindowFlags flags = ImGuiWindowFlags.None) =>
         (flags & ImGuiWindowFlags.NoScrollbar) != 0 || !MapDrawContext.Current.Config.IsGratis ? 0
             : ScrollbarBegin(ImGui.GetID(id));
@@ -58,7 +53,6 @@ public static partial class UiMotion {
         ImGui.PushStyleColor(colour, value);
     }
 
-    // Call straight after the region's Begin has returned, inside it when it did, with the token from ScrollbarBegin.
     public static void ScrollbarEnd(uint token, bool visible) {
         if (token == 0)
             return;
@@ -67,8 +61,6 @@ public static partial class UiMotion {
             ScrollbarTrack(token);
     }
 
-    // For items that scroll inside a window ImGui creates itself (multiline inputs): the scroll offset is out of reach,
-    // so typing, the wheel and the right edge stand in for it.
     public static void ScrollbarEndItem(uint token, bool typed) {
         if (token == 0)
             return;
@@ -116,7 +108,6 @@ public static partial class UiMotion {
     private static float ScrollbarAdvance(ref ScrollbarFade fade, double now) {
         var held = now <= fade.LastActive + ScrollbarHold;
         if (Full) {
-            // Rise while activity lasts, then fall for whatever is left of the elapsed time since the last sample.
             var elapsed = (float)Math.Max(0, now - fade.Stamp);
             var live = (float)Math.Clamp(Math.Min(now, fade.LastActive + ScrollbarHold) - fade.Stamp, 0, elapsed);
             fade.Alpha = Math.Max(0, Math.Min(1, fade.Alpha + live / Duration(ScrollbarAttack))

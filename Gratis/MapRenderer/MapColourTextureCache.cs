@@ -39,8 +39,6 @@ internal sealed class MapColourTextureCache : IDisposable {
 
     public MapColourTextureCache() => Service.Framework.Update += Update;
 
-    // `pending` means a recolour is still being built and nothing is held for this map: draw nothing for those
-    // frames, because the original artwork would flash up in the wrong colours before the recolour replaces it.
     public IDalamudTextureWrap? Get(string source, ImTextureID textureId, MapColourParameters requested,
         Func<MapColourPixels> load, out bool pending) {
         pending = false;
@@ -53,9 +51,6 @@ internal sealed class MapColourTextureCache : IDisposable {
             }
             if (requested.IsIdentity)
                 return null;
-            // The game map texture can be released while the window is closed or between frames of a reopen, and
-            // comes back under a new handle. Nothing is built for an empty handle, and the recoloured map keeps
-            // showing until its replacement is ready, so the original artwork never flashes through.
             if (textureId == default)
                 return Held(source, null);
             var key = new Key(source, textureId, requested);
@@ -169,7 +164,6 @@ internal sealed class MapColourTextureCache : IDisposable {
         }
     }
 
-    // Counts that climb steadily while the map sits still mean the cache is rebuilding recolours it should be reusing.
     public string Diagnostics() {
         lock (gate)
             return $"colourCache entries={entries.Count} texMB={TextureBytes() / 1048576} retired={retired.Count} "

@@ -28,7 +28,6 @@ public sealed partial class QuestLogPanel {
             Layout.DetailOverlay ? "Back to Quest Log\nEsc" : "", new(30 * s)))
             CloseDetail();
         DetailCloseBounds = ItemBounds();
-        // The title shares the close button's row, wrapping within the width left of it; chips sit directly beneath.
         ImGui.SetCursorScreenPos(start);
         using (context.GetChromeFont(24 * s, ChromeFontRole.Title)?.Push()) {
             ImGui.PushTextWrapPos(ImGui.GetCursorPos().X + MathF.Max(1, width - 36 * s));
@@ -61,7 +60,6 @@ public sealed partial class QuestLogPanel {
                     ImGui.PopStyleColor();
                 }
             }
-            // An accepted quest is already unlocked, so what to do next comes first and the requirements go.
             var accepted = Tab == QuestLogTab.Accepted && !quest.Completed;
             if (accepted)
                 DrawObjectives(quest, context, s);
@@ -121,12 +119,9 @@ public sealed partial class QuestLogPanel {
     private readonly ArmedConfirm abandonConfirm = new();
     public Vector4 DetailAbandonBounds { get; private set; }
 
-    // Abandoning cannot be undone, so the first click only arms the button; a second click within a few seconds
-    // on the same quest does it.
     private void DrawAbandon(QuestLogQuest quest, float width, float s) {
         var key = "abandon:" + quest.RowId;
         var confirming = abandonConfirm.IsArmed(key);
-        // The labels carry the meaning, so neither button needs a tooltip.
         var clicked = ActionButton.Draw("##quest-detail-abandon", confirming ? "Confirm abandon" : "Abandon",
             new(confirming ? ActionFaces.QuestAbandonConfirm : ActionFaces.QuestAbandon,
                 Size: new(width, GratisTheme.ControlHeight * s)));
@@ -183,7 +178,6 @@ public sealed partial class QuestLogPanel {
         Chip(presentation.For(quest).Level, GratisTheme.WarmAccent);
         Chip(quest.Completed ? "Completed" : Tab == QuestLogTab.Unaccepted ? QuestLogText.Available : "Accepted",
             GratisTheme.Crystal);
-        // The Journal's own choices for this quest; they are changed there, so these are labels, not buttons.
         if (QuestLogFlags.ShowPriority(quest, Tab)) Chip(QuestLogFlags.PriorityLabel, GratisTheme.WarmAccent);
         if (QuestLogFlags.ShowHidden(quest, Tab)) Chip(QuestLogFlags.HiddenChip, GratisTheme.Secondary);
     }

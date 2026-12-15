@@ -43,7 +43,6 @@ public sealed class ScreenshotCapture : IDisposable {
         disposed = true;
         Service.PluginInterface.UiBuilder.Draw -= OnDraw;
         System.CommandManager.RemoveCommand(command);
-        // Let an in-flight pool capture finish so it never touches the plugin after unload.
         try {
             captureTask?.Wait(TimeSpan.FromSeconds(2));
         }
@@ -127,8 +126,6 @@ public sealed class ScreenshotCapture : IDisposable {
                     }
                 }
 
-                // Draw only builds ImGui commands. Wait until the following draw boundary
-                // so the requested frame has gone through rendering/Present first.
                 Volatile.Write(ref pendingDraw, 2);
                 return;
             }

@@ -8,11 +8,6 @@ using System.Numerics;
 
 namespace Gratis.Windows;
 
-/// <summary>
-/// The Gratis settings navigation: Essentials, Appearance, Map, Controls, Tweaks, Advanced, then Changelog. The
-/// catalog's Section, Group and Path strings stay the data model (profiles, Quick setup and ProfileCodec read them);
-/// this file only says which tab and sub-tab each catalog group is drawn under. Classic keeps the old Sections.
-/// </summary>
 public sealed partial class SettingsLayout {
     public const int EssentialsTab = 0, AppearanceTab = 1, MapTab = 2, ControlsTab = 3, TweaksTab = 4,
         AdvancedTab = 5, ChangelogTab = 6;
@@ -26,14 +21,12 @@ public sealed partial class SettingsLayout {
         [], [], []];
     internal const int MaxSubTabs = 5;
 
-    /// <summary>Sub-tab positions inside their tab. Tabs share the numbers, so read them with the tab beside them.</summary>
     internal static class Sub {
         public const int Look = 0, FrameGlass = 1, MapColour = 2, Classic = 3;
         public const int View = 0, Places = 1, Markers = 2, Filters = 3, QuestTools = 4;
         public const int Visibility = 0, Layout = 0, Cards = 1, Motion = 1, Window = 2;
     }
 
-    /// <summary>Catalog sections each tab draws groups from, in the order their groups appear on the page.</summary>
     internal static readonly string[][] TabSections = [
         [],
         ["Appearance"],
@@ -50,7 +43,6 @@ public sealed partial class SettingsLayout {
         "##tab-changelog"];
     private static readonly string[] SubTabIds = ["##subtab-0", "##subtab-1", "##subtab-2", "##subtab-3", "##subtab-4"];
 
-    // Every catalog group, keyed "Section/Group". A group missing from here still lands on its section's home tab.
     private static readonly Dictionary<string, (int Tab, int Sub)> Homes = new(StringComparer.Ordinal) {
         ["Appearance/Profiles"] = (AppearanceTab, Sub.Look),
         ["Appearance/Quick setup"] = (AppearanceTab, Sub.Look),
@@ -109,14 +101,12 @@ public sealed partial class SettingsLayout {
         ["Chrome & motion/Arrival notices"] = (ControlsTab, Sub.Motion),
         ["Chrome & motion/Extras"] = (AdvancedTab, 0),
 
-        // The audit puts the window rules (move, lock, hide) with the window presets rather than under Advanced.
         ["Advanced/Window behaviour"] = (ControlsTab, Sub.Window),
         ["Advanced/Native window"] = (AdvancedTab, 0),
         ["Advanced/Map backdrop"] = (AdvancedTab, 0),
         ["Advanced/Diagnostics"] = (AdvancedTab, 0),
     };
 
-    /// <summary>Where a section's unlisted groups go: the first sub-tab of the tab the section mostly lives on.</summary>
     internal static (int Tab, int Sub) SectionHome(string section) => section switch {
         "Appearance" => (AppearanceTab, Sub.Look),
         "Map" => (MapTab, Sub.View),
@@ -149,7 +139,6 @@ public sealed partial class SettingsLayout {
         return caches;
     }
 
-    /// <summary>The sub-tab remembered for the selected tab, kept for the session.</summary>
     public int SelectedSubTab {
         get => chosenSubTab[SelectedTab];
         set => chosenSubTab[SelectedTab] = value;
@@ -163,10 +152,6 @@ public sealed partial class SettingsLayout {
             chosenSubTab[SelectedTab] = Math.Min(sub, Math.Max(0, SubTabs[SelectedTab].Length - 1));
     }
 
-    /// <summary>
-    /// Opens a catalog section (Gratis: its home tab and sub-tab; Classic: its page) or a tab by name. A group
-    /// picks the sub-tab inside a section that spans several. Search is cleared so the page shows.
-    /// </summary>
     public bool OpenSection(string section, string? group = null) {
         var index = Array.IndexOf(Sections, section);
         var tab = Array.IndexOf(Tabs, section);
@@ -183,7 +168,6 @@ public sealed partial class SettingsLayout {
         return true;
     }
 
-    /// <summary>The sub-tab drawn for a tab: the remembered one, or the first one with anything to show.</summary>
     private int EffectiveSubTab(int tab) {
         var chosen = chosenSubTab[tab];
         for (var i = 0; i < shownSubTabCount; i++)
@@ -192,10 +176,6 @@ public sealed partial class SettingsLayout {
         return shownSubTabCount > 0 ? shownSubTabs[0] : 0;
     }
 
-    /// <summary>
-    /// Prepares every catalog section the tab reads and notes which sub-tabs have at least one row to show. A
-    /// sub-tab whose rows are all hidden by the current style (or by their conditions) is left out of the strip.
-    /// </summary>
     private void PrepareTab(SystemConfig config, int tab) {
         Span<bool> shown = stackalloc bool[MaxSubTabs];
         foreach (var section in TabSections[tab])
@@ -216,14 +196,12 @@ public sealed partial class SettingsLayout {
                 shownSubTabs[shownSubTabCount++] = i;
     }
 
-    /// <summary>Resets what the page shows: a sub-tab's groups, or the whole tab when it has no sub-tabs.</summary>
     public static void ResetPage(SystemConfig config, int tab, int sub, Action<string>? resetExtension = null) {
         _ = config.FilterOptions;
         var defaults = new SystemConfig();
         foreach (var entry in Entries) {
             if (!entry.Visible(config) && entry.Path is not ("CenterOnFlag" or "CenterOnGathering" or "CenterOnQuest"))
                 continue;
-            // User-authored collections are not page settings: resetting the page must not delete them.
             if (entry.Path is "WindowPresets" or "CustomLenses")
                 continue;
             var home = Home(entry.Section, entry.Group);
@@ -231,7 +209,7 @@ public sealed partial class SettingsLayout {
                 entry.Reset(config, defaults);
         }
         if (tab == MapTab && (sub < 0 || sub == Sub.View))
-            config.PvpMapOnly = defaults.PvpMapOnly; // a policy with no row: reset still puts it back
+            config.PvpMapOnly = defaults.PvpMapOnly;
         if (tab != MapTab || !config.IsGratis)
             return;
         if (sub == Sub.Filters) {

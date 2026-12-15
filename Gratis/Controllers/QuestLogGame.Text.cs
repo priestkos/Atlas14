@@ -91,7 +91,6 @@ public sealed partial class QuestLogGame {
         }
     }
 
-    // Walks payloads so paragraph breaks survive and font-less game glyphs are remapped (see QuestLogText).
     private static string JournalPlainText(ReadOnlySeString text) {
         try {
             var builder = new global::System.Text.StringBuilder(text.Data.Length);

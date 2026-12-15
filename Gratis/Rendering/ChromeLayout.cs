@@ -30,19 +30,14 @@ public static class ChromeLayout {
         return (min, max);
     }
 
-    // The top-right corner holds the quest log's toggle, with the FATE button to its left. The FATE button
-    // stays in PvP (disabled, with its reason), where the quest log is hidden altogether.
     public static bool QuestButtonsShown(MapDrawContext context) =>
         context.Config.IsGratis && context.QuestLogSource != null && !context.IsPvP;
 
     public static bool FateButtonShown(MapDrawContext context) => context.Config.IsGratis && context.FateSource != null;
 
-    // The Shared FATE button is the last in the row, to the left of the FATE button.
     public static bool SharedFateButtonShown(MapDrawContext context) =>
         context.Config.IsGratis && context.SharedFateSource != null;
 
-    // The toolbar keeps priority: this optional button is dropped when adding it would leave the toolbar less than its
-    // smallest form (a very small or circular map), so those windows lay out exactly as they did without it.
     public static bool SharedFateButtonFits(MapDrawContext context, float safeWidth) {
         var scale = GratisTheme.ChromeScale;
         var buttons = (QuestButtonsShown(context) ? 1 : 0) + (FateButtonShown(context) ? 1 : 0) + 1;
@@ -104,7 +99,6 @@ public static class ChromeLayout {
         for (var attempt = 0; attempt <= obstacles.Count; attempt++) {
             var bounds = new Vector4(x, y, x + size.X, y + size.Y);
             var hit = false;
-            // Indexed rather than foreach: enumerating through the interface boxes the list enumerator every call.
             for (var index = 0; index < obstacles.Count; index++) {
                 var other = obstacles[index];
                 var expanded = other + new Vector4(-gap, -gap, gap, gap);
@@ -121,8 +115,6 @@ public static class ChromeLayout {
     }
     private static readonly List<Vector4> obstacles = [];
 
-    // The three helpers below replace List.RemoveAll / Exists with capturing lambdas, which allocated a closure and a
-    // delegate on every call (several calls per frame). RemoveOccupied keeps the order of the remaining entries.
     private static void RemoveOccupied(string id) {
         var write = 0;
         for (var read = 0; read < occupied.Count; read++) {

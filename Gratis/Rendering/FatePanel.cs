@@ -9,10 +9,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Gratis.Rendering;
 
-/// <summary>
-/// The FATE list: a toolbar-corner button beside the quest log's, opening a panel of the viewed zone's active FATEs.
-/// Choosing a row spotlights that FATE on the map, the way the quest log's "Show on map" does.
-/// </summary>
 public sealed class FatePanel {
     private const float PanelWidth = 300;
     private const float MinimumWidth = 220;
@@ -47,7 +43,6 @@ public sealed class FatePanel {
     public bool ReservesSpace => !suspended && (IsOpen || Opacity > .001f);
     public bool CapturesKeyboard => MapDrawContext.Current.Config.IsGratis && swallowEscape;
 
-    /// <summary>Opens the panel (from the /fatelist command or the context menu). False when it cannot show now.</summary>
     public bool RequestOpen() {
         if (!MapDrawContext.Current.Config.IsGratis || Reason.Length > 0 && initialized)
             return false;
@@ -65,7 +60,6 @@ public sealed class FatePanel {
 
     private void Open() {
         var quest = MapDrawContext.Current.QuestLog;
-        // The quest log and this panel share one corner: the one opened second replaces the other unless the log is pinned.
         if (quest.IsOpen && !MapDrawContext.Current.Config.QuestLogPinned)
             quest.Toggle();
         IsOpen = true;
@@ -134,7 +128,6 @@ public sealed class FatePanel {
             Reason = FateList.NoRoomReason;
         if (Reason.Length > 0)
             Close();
-        // The quest log was opened after this panel: it takes the corner.
         var questOpen = context.QuestLog.IsOpen;
         if (IsOpen && questOpen && !questWasOpen && !host.Config.QuestLogPinned)
             Close();
@@ -156,8 +149,6 @@ public sealed class FatePanel {
             ImGui.SetNextFrameWantCaptureKeyboard(true);
     }
 
-    // The panel sits in the quest log's slot. A pinned quest log (and its open detail) is always there, so the panel
-    // moves to the left of them; when that leaves no room the button is disabled with a reason instead.
     private Vector4 Place(in QuestLogLayout layout, MapDrawContext context, MapDrawingConfig config, float scale,
         out bool room) {
         var result = layout.Panel;
@@ -255,7 +246,6 @@ public sealed class FatePanel {
         var start = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
         var list = ImGui.GetWindowDrawList();
-        // The list is sampled once a second by the source, and only while the panel is showing.
         var snapshot = source!.Snapshot;
         if (snapshot.Revision != revision || sorted.Length != snapshot.Fates.Count) {
             revision = snapshot.Revision;
@@ -358,7 +348,6 @@ public sealed class FatePanel {
         var textX = 38 * s;
         var textWidth = MathF.Max(1, width - textX - 8 * s);
         var muted = Vector4.Lerp(GratisTheme.Secondary, GratisTheme.Primary, .22f);
-        // Chips sit right-aligned on the name row: Lv N, with the gold Bonus chip to its left.
         var chips = 0f;
         using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push()) {
             var level = "Lv " + fate.Level;

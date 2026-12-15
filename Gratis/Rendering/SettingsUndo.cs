@@ -3,7 +3,6 @@ using global::System.Text.Json;
 
 namespace Gratis.Rendering;
 
-/// <summary>Snapshots only the data owned by destructive settings actions, never the whole config.</summary>
 public static class SettingsUndo {
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 

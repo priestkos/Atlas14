@@ -37,15 +37,9 @@ public enum FadeMode {
     WhenUnFocused = 1 << 4,
 }
 
-/// <summary>
-/// Tells a first-ever install from a returning one by what is in the plugin config directory, so a deleted or
-/// damaged System.config.json never makes a returning user look new. Pure, so the preview harness can test it.
-/// </summary>
 public static class FirstRun {
-    /// <summary>Written on its own the moment Quick setup is finished or skipped.</summary>
     public const string DoneMarker = "quick-setup.done";
 
-    /// <summary>A fresh install has nothing at all in the config directory; any file or folder is a past run.</summary>
     public static bool IsFreshInstall(IEnumerable<string> entries) => !entries.Any(e => !string.IsNullOrWhiteSpace(e));
 
     public static bool HasDoneMarker(IEnumerable<string> entries) => entries.Any(e => string.Equals(e, DoneMarker,
@@ -86,7 +80,6 @@ public class SystemConfig : Gratis.Rendering.MapDrawingConfig {
     public Vector2 WindowSize = new(500.0f, 500.0f);
     public bool AlwaysShowToolbar = false;
     public bool ShowToolbarOnHover = true;
-    // Retired: the spoiler warning is gone and nothing reads this. It stays so old saves and shared profiles still load.
     public bool AcceptedSpoilerWarning = false;
     public bool CenterOnFlag = true;
     public bool CenterOnGathering = true;
@@ -96,7 +89,6 @@ public class SystemConfig : Gratis.Rendering.MapDrawingConfig {
     public bool ShowPlayers = true;
     public bool SetFlagOnFateClick = false;
     public float MapScale = 1.0f;
-    // Retired: the setting is gone and nothing reads these two. They stay so old saves and shared profiles still load.
     public bool AutoZoom = false;
     public bool ShowRegionLabel = true;
     public bool ShowMapLabel = true;
@@ -128,8 +120,6 @@ public class SystemConfig : Gratis.Rendering.MapDrawingConfig {
     }
 
     public static SystemConfig Load() {
-        // LoadConfigFile writes a default file straight away, so the directory is read before it. A directory that
-        // cannot be read counts as a returning install: better to skip Quick setup than to show it again.
         var entries = ConfigEntries();
         var fresh = entries is not null && FirstRun.IsFreshInstall(entries);
         var config = Service.PluginInterface.LoadConfigFile<SystemConfig>(FileName);
@@ -142,7 +132,6 @@ public class SystemConfig : Gratis.Rendering.MapDrawingConfig {
         return config;
     }
 
-    /// <summary>Best effort: a marker that cannot be written still leaves the flag in the settings file.</summary>
     public static void WriteDoneMarker() {
         try {
             File.WriteAllText(Path.Combine(Service.PluginInterface.GetPluginConfigDirectory(), FirstRun.DoneMarker), "");

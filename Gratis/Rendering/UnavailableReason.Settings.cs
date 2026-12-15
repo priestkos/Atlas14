@@ -1,7 +1,6 @@
 namespace Gratis.Rendering;
 
 public static partial class UnavailableReason {
-    // Called only for a disabled setting; enabled controls have no explanatory tooltip.
     public static string Setting(string path) => path switch {
         "FlatCornerRadius" => "Requires a rectangular map with a neutral frame.",
         "MapColour.Brightness"

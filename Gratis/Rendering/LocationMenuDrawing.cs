@@ -85,16 +85,12 @@ public static class LocationMenuDrawing {
                 UiMotion.TooltipText(fullText);
             return;
         }
-        // Submitted before the card button: ImGui gives hover to the first of two overlapping items, so the
-        // up button wins its own corner and the rest of the card still opens the dropdown.
         var clickedUp = false;
         if (TryGetUp(out var up)) {
             var s = GratisTheme.ChromeScale;
             var size = new Vector2(UpSize * s);
             var origin = ImGui.GetCursorScreenPos();
             var at = origin + new Vector2(card.Z - card.X - (UpInset + UpSize) * s, (card.W - card.Y - size.Y) / 2);
-            // The up button fades in while the pointer is over the card (or the dropdown is open) and is not submitted
-            // once hidden, so it cannot swallow clicks meant for the card.
             var reveal = UiMotion.Visibility(ImGui.GetID("##location-up-reveal"),
                 open || ImGui.IsMouseHoveringRect(new(card.X, card.Y), new(card.Z, card.W), false));
             if (reveal > .01f) {
@@ -109,7 +105,6 @@ public static class LocationMenuDrawing {
         var clicked = ChromeControls.Button("##location-card", new(card.Z - card.X, card.W - card.Y));
         ChromeControls.Feedback(ImGui.GetWindowDrawList(), new(card.X, card.Y), new(card.Z, card.W), IsOpen,
             radius: GratisTheme.Radius.Card * GratisTheme.ChromeScale);
-        // Weather adds information absent from the card; full place text is otherwise only needed when cut off.
         var weather = current.Config.ShowWeather ? source.WeatherHint : "";
         var aether = AetherProgress.Hint(source);
         if (!open && (textCut || weather.Length > 0 || aether.Length > 0))
@@ -132,7 +127,6 @@ public static class LocationMenuDrawing {
         PrepareInput();
     }
 
-    // Space the card reserves on its right for the up button: its inset, size and a gap to the text.
     public static float UpReserve(float scale) => TryGetUp(out _) ? (UpInset + UpSize + 4) * scale : 0;
 
     private static bool TryGetUp(out LocationMenuParent up) {
@@ -163,7 +157,6 @@ public static class LocationMenuDrawing {
                 .Select(g => g.First()).ToArray();
             var current = zones.FirstOrDefault(p => p.MapId == map);
             region = current == null ? "" : Region(current);
-            // Several maps can share a name (floors, story phases); list each distinct name and layer once.
             siblings = current == null || region.Length == 0 ? [] : zones.Where(p => p.MapId != map
                 && p.Expansion == current.Expansion && Region(p) == region
                 && (p.Name != current.Name || p.Layer != current.Layer))
@@ -182,7 +175,6 @@ public static class LocationMenuDrawing {
         resultLabels = Labels(results.Select(r => r.Place).ToArray());
     }
 
-    // The layer is only shown where it is what tells two rows apart.
     private static string[] Labels(PlaceEntry[] places) => places.Select(p => p.Layer.Length > 0
         && places.Count(o => o.Name == p.Name) > 1 ? p.Name + " · " + p.Layer : p.Name).ToArray();
 

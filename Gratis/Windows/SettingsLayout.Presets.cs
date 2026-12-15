@@ -12,7 +12,6 @@ using Dalamud.Bindings.ImGui;
 namespace Gratis.Windows;
 
 public sealed partial class SettingsLayout {
-    /// <summary>Up to this many choices draw as chips; more draw as a dropdown.</summary>
     internal const int MaxChipChoices = 4;
     private const string CustomLabel = "Custom";
 
@@ -27,12 +26,10 @@ public sealed partial class SettingsLayout {
     public readonly List<(string Preset, Vector4 Label, Vector4 Control, bool Custom)> TestPresetRows = [];
 #endif
 
-    /// <summary>A preset as a row of the settings table: its label, a Custom note when no choice matches, then the control.</summary>
     private bool DrawPresetRow(SystemConfig config, SettingsPreset preset, float s, bool stacked, bool essentials) {
         ImGui.PushID(preset.Id);
         ImGui.TableNextRow(0, RowHeight(essentials, s));
         ImGui.TableNextColumn();
-        // Chips are shorter than the row, so the label and chips share one inset instead of hugging the card's top edge.
         var rowTop = ImGui.GetCursorPosY() + MathF.Max(0, (RowHeight(false, s) - ChipFaces.Compact.Height * s) / 2);
         ImGui.SetCursorPosY(rowTop);
         ImGui.AlignTextToFramePadding();
@@ -46,7 +43,6 @@ public sealed partial class SettingsLayout {
             ImGui.TextColored(GratisTheme.Secondary, CustomLabel);
             ImGui.SetCursorScreenPos(cellStart);
         }
-        // The Custom note above uses up the alignment, so without this a Custom row's label sits higher than its neighbours'.
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(preset.Label);
 #if GRATIS_PREVIEW
@@ -72,7 +68,6 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    /// <summary>Chips sized to their labels and stretched to the row, or a dropdown past four choices.</summary>
     private bool DrawPresetChoices(SystemConfig config, SettingsPreset preset, int current, float scale) {
         if (!presetControls.TryGetValue(preset.Id, out var controls))
             presetControls.Add(preset.Id, controls = new(preset));
@@ -102,7 +97,6 @@ public sealed partial class SettingsLayout {
                 new(ChipFaces.Compact, preset.ChoiceColor(i), new Vector2(widths[i] * stretch, height), scale,
                     Tooltip: preset.ChoiceTips[i], LabelCache: controls.Labels[i]));
             if (MarkerColors.IsCustomPath(preset.Id)) {
-                // A visible swatch at rest, without changing the shared hover/focus/pressed faces or text contrast.
                 var swatchMin = ImGui.GetItemRectMin();
                 var swatchMax = ImGui.GetItemRectMax();
                 ImGui.GetWindowDrawList().AddRectFilled(

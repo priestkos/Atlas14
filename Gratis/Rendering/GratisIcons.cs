@@ -167,7 +167,6 @@ public static class GratisIcons {
 
     private static readonly Dictionary<char, string> glyphText = new(128);
 
-    // One cached string per glyph; char.ToString() allocated a new string on every draw.
     internal static string GlyphString(char codepoint) {
         if (!glyphText.TryGetValue(codepoint, out var text)) {
             text = codepoint.ToString();

@@ -12,8 +12,6 @@ public readonly record struct AethernetChooseContext(bool FrameworkThread = true
     bool CanPresent = true, bool NativeOpen = true);
 
 public static class AethernetNativeClick {
-    // One click, two synchronous callbacks; never send the second to a closed/replaced native opening.
-    // The protocol itself remains UNVERIFIED in game.
     public static void Send(int index, Func<bool> sameOpening, Action<int, uint> fire) {
         if (index < 0 || index >= AethernetMirrorState.MaximumEntries)
             throw new ArgumentOutOfRangeException(nameof(index));
@@ -23,7 +21,6 @@ public static class AethernetNativeClick {
     }
 }
 
-// No native addresses here. Restore is latched for the rest of this native opening, including after a timeout.
 public sealed class AethernetMirrorState {
     public const int MaximumEntries = 64;
     public const double TravelTimeoutSeconds = 5;
@@ -53,8 +50,6 @@ public sealed class AethernetMirrorState {
         Open = !Disposed && NativeOpen && !Released && enabled && eligible && canPresent && !padMode && !pvp;
         if (!Open) {
             Clear();
-            // A request already sent must not be silently forgotten by a one-frame gap: release for this opening,
-            // so a second request cannot be sent while the first may still be travelling.
             if (Pending) { Released = true; Reason = "Native aethernet controls restored"; }
             Pending = false;
         }
@@ -118,11 +113,10 @@ public sealed class AethernetMirrorState {
         return "";
     }
 
-    // send is ONE native-click sequence (both callbacks), invoked only by this explicit method.
     public string Choose(AethernetEntry entry, AethernetChooseContext context, double now, Action<int> send) {
         var reason = Refusal(entry, context);
         if (reason.Length != 0) return reason;
-        Pending = true; // Set before invoking game code: re-entrant submissions cannot double-submit.
+        Pending = true;
         requestedAt = now;
         try { send(entry.Index); return ""; }
         catch (Exception error) { Fault(error); return Reason; }

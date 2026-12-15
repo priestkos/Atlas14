@@ -23,7 +23,6 @@ public static class SettingsProfilesDrawing {
     private static int incomingKnown;
     private static string incomingName = "";
 
-    /// <summary>Says something the screen does not already show; it fades after a few seconds.</summary>
     private static void Say(string text) {
         message = text;
         messageUntil = ImGui.GetTime() + MessageSeconds;
@@ -93,7 +92,6 @@ public static class SettingsProfilesDrawing {
         if (set.FreeSlot() == 0)
             ImGui.TextDisabled($"All {SettingsProfileSet.Limit} profile slots are used. Delete one to save another.");
         if (set.Find(selected) is { } profile2) {
-            // The box holds the selected profile's name. Enter, or leaving the box, keeps the new name.
             ImGui.SetNextItemWidth(width);
             ImGui.InputText("##profile-name", ref name, 80, ImGuiInputTextFlags.EnterReturnsTrue);
             if (ImGui.IsItemDeactivatedAfterEdit()) {
@@ -130,8 +128,6 @@ public static class SettingsProfilesDrawing {
             UnavailableDrawing.Control(UnavailableReason.Action(UnavailableAction.NoUndo), scale);
         if (revertArmed && !ProfileManager.HasUnsavedChanges(config))
             revertArmed = false;
-        // The rarely used actions share one quiet row. Import and revert open their own block under it, so the
-        // buttons above never move.
         var quietUsed = 0f;
         var gap = ImGui.GetStyle().ItemSpacing.X;
         Vector2 QuietSize(string label) {

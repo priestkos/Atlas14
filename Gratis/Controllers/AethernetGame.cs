@@ -17,7 +17,6 @@ using Lumina.Excel.Sheets;
 
 namespace Gratis.Controllers;
 
-// All sampling and callback execution happens synchronously on the framework thread. No native pointer escapes.
 public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, IDisposable {
     public const string AddonName = "TelepotTown";
     private readonly Func<bool> enabled, canPresent;
@@ -28,19 +27,15 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
     private long opening;
     private bool disposed;
     private int misses;
-    // Set when the player closes the Gratis window: the game's own window is asked to close and stays off-screen
-    // meanwhile; if it is still open after CloseGraceMs it is put back on screen rather than left stranded.
     private long closeRequestedAt;
     private const long CloseGraceMs = 500;
     private readonly HashSet<string> traced = [];
-    // Diagnostics: each distinct gate result is logged once per native opening (see /xllog, filter "Gratis aethernet").
     private void Trace(string message) {
         if (traced.Add(message)) Service.Log.Information($"[Gratis aethernet] opening {opening}: {message}");
     }
     public bool Open => state.Open;
     public AethernetSnapshot? Snapshot => state.Snapshot;
     public string Reason => state.Reason;
-    // Changes with every native opening of the game's list, so callers can tell a new opening from the same one.
     public long Opening => opening;
     private static double Now => Environment.TickCount64 / 1000d;
     private static bool BetweenAreas => Service.Condition[ConditionFlag.BetweenAreas]
@@ -48,7 +43,6 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
     private static bool PadMode => UIModule.Instance() == null || UIModule.Instance()->IsPadModeEnabled();
     private bool Enabled => !disposed && enabled() && System.SystemConfig.IsGratis && Service.ClientState.IsLoggedIn;
 
-    // Construct after CommandManager; canPresent must report whether the replacement UI can actually render.
     public AethernetGame(Func<bool> enabled, Func<bool> canPresent, Func<IEnumerable<PlaceEntry>> places) {
         this.enabled = enabled ?? throw new ArgumentNullException(nameof(enabled));
         this.canPresent = canPresent ?? throw new ArgumentNullException(nameof(canPresent));
@@ -64,7 +58,6 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         Service.AddonLifecycle.RegisterListener(AddonEvent.PostRefresh, AddonName, OnLifecycle);
         Service.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, AddonName, OnLifecycle);
         Service.Framework.Update += Update;
-        // Deliberately do not attach to an already-open addon: wait for an observed PostSetup.
     }
 
     private static AddonTeleportTown* Native() => Service.GameGui.GetAddonByName<AddonTeleportTown>(AddonName);
@@ -95,7 +88,6 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
             }
             if (liveAddon == 0 || (nint)addon != liveAddon) return;
             if (type == AddonEvent.PreFinalize) {
-                // Restore while the lifecycle guarantees the root is alive, then forget the address forever.
                 Apply(state.FinalizeNative(), addon);
                 liveAddon = shiftedAddon = 0;
                 closeRequestedAt = 0;
@@ -157,15 +149,10 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         var wasOpen = state.Open;
         var action = state.Draw(on, eligible, present, pad, pvp);
         if (state.Open) { misses = 0; state.Publish(entries, current); }
-        // Keep the native window hidden through a brief gap (the game rewrites its data mid-transition) so it does
-        // not flash on screen; anything lasting more than a few frames restores it.
         else if ((wasOpen || misses > 0) && !state.Released && on && !pvp && !pad && ++misses <= 5) return;
-        // Only PreDraw moves a presenting addon; other paths may always restore it.
         if (preDraw || action == AethernetMirrorAction.Restore) Apply(action, addon);
     }
 
-    // Only the ordinary city and open-world aethernet lists are replaced. The Gold Saucer, the Firmament, Occult Crescent
-    // and housing districts have their own territory-use values and keep the game's own window (UNVERIFIED in game).
     private static bool StandardTerritory() {
         var id = Service.ClientState.TerritoryType;
         var use = Service.DataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(id)?.TerritoryIntendedUse.RowId;
@@ -174,8 +161,6 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
     }
 
     private readonly Dictionary<uint, Aetheryte?> hubs = [];
-    // The network's own aetheryte (synchronous; the shared AetheryteAethernetCache loads on a background task and
-    // returns nothing on first use, which would reject the list on the frame it opens).
     private Aetheryte? Hub(uint group) {
         if (group == 0) return null;
         if (!hubs.TryGetValue(group, out var hub))
@@ -187,7 +172,6 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
     private static bool IsOverworld(uint territory) => Service.DataManager.GetExcelSheet<TerritoryType>()
         .GetRowOrDefault(territory)?.TerritoryIntendedUse.RowId == (uint)FFXIVClientStructs.FFXIV.Client.Enums.TerritoryIntendedUse.Overworld;
 
-    // "Ul'dah - Steps of Thal (Merchant Strip)": the map's place name, with its sub-area when it has one.
     private static string MapTitle(uint mapId) {
         if (mapId == 0 || Service.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Map>().GetRowOrDefault(mapId) is not { } map) return "";
         var place = map.PlaceName.ValueNullable?.Name.ExtractText() ?? "";
@@ -222,8 +206,6 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         for (var i = 0; i < count; i++) {
             var item = data->Entries[i];
             var at = $"entry {i} (aetheryte {item.AetheryteId}, place {item.PlaceNameId}, territory {item.TerritoryTypeId}, map {item.MapId}, isAetheryte {item.IsAetheryte})";
-            // Positive identification excludes quasi-aethernet rows, housing and Occult destinations.
-            // A row must belong to an actual Lumina hub network, with matching native name/territory/map.
             if (!ids.Add(item.AetheryteId)) { why = at + ": duplicate"; return false; }
             if (sheet.GetRowOrDefault(item.AetheryteId) is not { } row) { why = at + ": no sheet row"; return false; }
             var rowInfo = $" vs sheet group {row.AethernetGroup} isAetheryte {row.IsAetheryte} place {row.AethernetName.RowId} territory {row.Territory.RowId} map {row.Map.RowId}";
@@ -241,13 +223,9 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
                 why = at + $": current entry not in territory {Service.ClientState.TerritoryType}"; return false;
             }
             var name = row.AethernetName.ValueNullable?.Name.ExtractText() ?? "";
-            // Group by the map the game reports for the row (sheet Map ids are often 0, and a 0 reference still
-            // resolves to an empty row, so it cannot be used as a fallback). Open-world rows reached from a city
-            // go to "Other" with their zone in brackets, as the game's own list does.
             var group = MapTitle(item.MapId);
             if (IsOverworld(item.TerritoryTypeId) && !IsOverworld(root.Territory.RowId)) {
                 if (group.Length != 0) {
-                    // The game's own name can already carry the zone; never say it twice.
                     var zone = Service.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Map>().GetRowOrDefault(item.MapId)?.PlaceName.ValueNullable?.Name.ExtractText();
                     if (!string.IsNullOrEmpty(zone) && !name.EndsWith($"({zone})", StringComparison.Ordinal)) name += $" ({zone})";
                 }
@@ -258,9 +236,6 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
                 && (p.MapId == item.MapId || item.MapId == 0));
             result[i] = new AethernetEntry(i, item.AetheryteId, name, group, place?.MapId ?? 0, place?.World,
                 ui->IsAetheryteUnlocked(item.AetheryteId), i == current, item.IsUnusable);
-            // Current comes only from the list's CurrentAetheryte: the per-row IsCurrent flag stayed set on the
-            // previous location after a teleport, so two rows read as 'You are here'.
-            // IsLocked is intentionally not interpreted as attunement: its meaning remains UNVERIFIED.
         }
         entries = result;
         return true;
@@ -270,7 +245,7 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         if (!Service.Framework.IsInFrameworkUpdateThread) return "Aethernet actions require the game thread";
         try {
             var addon = Live();
-            if (addon != null) Refresh(addon, false); // Revalidate the entry against current game data.
+            if (addon != null) Refresh(addon, false);
             var context = new AethernetChooseContext(Enabled: Enabled, PvP: Service.ClientState.IsPvP,
                 BetweenAreas: BetweenAreas, PadMode: PadMode, Eligible: state.Open,
                 CanPresent: canPresent(), NativeOpen: addon != null && addon->IsVisible && state.NativeOpen);
@@ -295,7 +270,6 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
                 var values = stackalloc AtkValue[2];
                 values[0] = new AtkValue { Type = AtkValueType.Int, Int = eventId };
                 values[1] = new AtkValue { Type = AtkValueType.UInt, UInt = callbackData };
-                // close: false. Gratis never closes the aethernet window; the game does that itself when the hop starts.
                 addon->FireCallback(2, values, false);
             });
     }
@@ -314,8 +288,6 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         shiftedAddon = 0;
     }
 
-    // The player closed the Gratis window (X or Escape): close the game's window too, instead of revealing it.
-    // One explicit player action, one close request; nothing is retried, and a failure restores the native window.
     public void CloseNative() {
         if (!Service.Framework.IsInFrameworkUpdateThread) {
             _ = Service.Framework.RunOnFrameworkThread(CloseNative);
@@ -331,7 +303,6 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         catch (Exception error) { closeRequestedAt = 0; Fail(error); }
     }
 
-    // Escape hatch also repairs an addon shifted by a previous controller instance. Never closes the addon.
     public void Restore() {
         closeRequestedAt = 0;
         state.Restore();

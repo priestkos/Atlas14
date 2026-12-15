@@ -9,8 +9,6 @@ using Gratis.Extensions;
 namespace Gratis.MapRenderer;
 
 public partial class MapRenderer {
-    // Grouping state kept between frames: the LINQ GroupBy this replaced allocated a lookup, a grouping per data ID
-    // and several delegates and enumerators every frame.
     private readonly Dictionary<(ushort DataId, Vector3 Position), int> dynamicGroupLookup = [];
     private readonly List<DynamicMarkerGroup> dynamicGroups = [];
 
@@ -21,8 +19,6 @@ public partial class MapRenderer {
         public float MaxRadius;
     }
 
-    // /gratis events: every quest objective record the game holds for the viewed territory, with the Map row and
-    // world height it carries, and whether Gratis draws it. For a quest marker on the wrong floor, run this on that map.
     public unsafe string EventDiagnostics() {
         var agent = AgentMap.Instance();
         var rows = new List<Rendering.EventMarkerRow>();
@@ -33,8 +29,6 @@ public partial class MapRenderer {
     }
 
     private unsafe void DrawDynamicMarkers() {
-        // The game splits the radius and foreground icon into records with the same data ID.
-        // Groups are collected in first-seen order (as GroupBy did) before anything is drawn.
         dynamicGroupLookup.Clear();
         dynamicGroups.Clear();
         foreach (ref readonly var marker in AgentMap.Instance()->EventMarkers.AsSpan()) {

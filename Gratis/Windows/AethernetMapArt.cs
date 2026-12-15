@@ -12,22 +12,6 @@ using SheetMap = Lumina.Excel.Sheets.Map;
 
 namespace Gratis.Windows;
 
-/// <summary>
-/// The game side of the aethernet window's map pane: the sheet row and the texture of a map by its id. Read on the draw
-/// thread only. A map that cannot be found, or whose texture fails to load, is reported as unavailable and never retried
-/// every frame.
-/// The map is shown in the user's map colour style: the pixels go through the main map renderer's own recolour cache
-/// (<c>MapColourTextureCache</c>, which also builds it off the draw thread and rebuilds on a settings change), with the
-/// same source key and the current settings, so the pane and the main map never differ and share the work.
-/// </summary>
-/// <remarks>
-/// Background layer. Some maps are drawn as a background layer multiplied by the foreground (the main map does this
-/// with <c>AgentMap.SelectedMapBgPath</c>). Nothing in the Map sheet says whether an arbitrary map row has one, and the
-/// layer's name is not derivable from the row, so it is only known for the map the game has open in its own map agent.
-/// For that map the pane blends both layers with the main renderer's own routine, off the draw thread, and reports
-/// Loading until the result is uploaded. For any other map the pane shows the foreground alone: a map that really has a
-/// background layer will look flatter there than on the main map. That is a known limit, not a guess at a path.
-/// </remarks>
 public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
     private sealed class Blend {
         public Task<MapLayerPixels?>? Work;
@@ -38,7 +22,6 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
     private readonly Dictionary<uint, (AethernetMapInfo? Info, string Path)> maps = [];
     private readonly Dictionary<uint, bool> main = [];
     private readonly HashSet<uint> failed = [];
-    // Blended maps by "background|foreground" so a result, or a failure, is made once.
     private readonly Dictionary<string, Blend> blends = [];
 
     public AethernetMapInfo? Info(uint mapId) => Row(mapId).Info;
@@ -81,9 +64,6 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
                     failed.Add(mapId);
                 return state;
             }
-            // The map wears the same colour style as the main map: the main renderer's own recolour cache, with the
-            // current settings. It recolours off the draw thread; until then the map is loading (never the original
-            // colours flashing up), and a settings change rebuilds it.
             var shown = original!;
             if (System.MapRenderer?.MapColours is { } colours) {
                 var coloured = Gratis.MapRenderer.MapRenderer.ColourFor(colours, source, original!, load, out var pending);
@@ -101,8 +81,6 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
         return AethernetMapState.Unavailable;
     }
 
-    // The background layer's path when the game's own map agent has this map open with one (then <paramref name="path"/>
-    // becomes the agent's foreground path, as the main renderer reads it); empty when this map is not known to have one.
     private static string OpenInAgent(uint mapId, ref string path) {
         var agent = AgentMap.Instance();
         if (agent == null || agent->SelectedMapId != mapId || agent->SelectedMapBgPath.Length == 0
@@ -112,13 +90,11 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
         return $"{agent->SelectedMapBgPath.ToString()}.tex";
     }
 
-    // The blended layers as an uploaded texture (the recolour's "original", as for the main map).
     private AethernetMapState Blended(string background, string foreground, out IDalamudTextureWrap? texture) {
         texture = null;
         var key = background + "|" + foreground;
         if (!blends.TryGetValue(key, out var blend)) {
             blends[key] = blend = new Blend();
-            // Two textures are read and multiplied: tens of milliseconds, so not on the draw thread.
             blend.Work = Task.Run(() => Gratis.MapRenderer.MapRenderer.BlendPixels(background, foreground));
         }
         if (blend.Work is { IsCompleted: true } finished) {
@@ -138,16 +114,10 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
         return blend.Failed ? AethernetMapState.Unavailable : AethernetMapState.Loading;
     }
 
-    // ---- usual markers ---------------------------------------------------------------------------------------------
 
     private sealed record PlaceSet(UsualMarker[] Markers, string[] Names);
     private readonly Dictionary<uint, PlaceSet> placeSets = [];
 
-    /// <summary>
-    /// The map's own markers (shops, guilds, services...) from the Map marker sheet, the rows the game builds its map
-    /// list from, built once per map. The aethernet and aetheryte ones are left out: the pane draws those itself. For
-    /// the player's own map the live ones are added: quest objectives, the flag and the player.
-    /// </summary>
     public void UsualMarkers(uint mapId, List<UsualMarker> into) {
         if (Row(mapId).Info is not { } info)
             return;
@@ -205,7 +175,6 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
                 && Service.DataManager.GetSubrowExcelSheet<Lumina.Excel.Sheets.MapMarker>()
                     .GetRowOrDefault(map.MapMarkerRange) is { } rows)
                 foreach (var row in rows) {
-                    // Rows are in texture pixels (2048 across); 3 and 4 are aetherytes and aethernet shards.
                     if (row.Icon == 0 || row.DataType is 3 or 4)
                         continue;
                     var family = row.DataType switch { 1 => MarkerIconFamily.Exit, 2 => MarkerIconFamily.Duty, _ => MarkerIconFamily.Auto };
@@ -233,7 +202,6 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
         return main[aetheryteId] = row is { IsAetheryte: true };
     }
 
-    // A map's art is ui/map/<id>/<id without the slash>_m.tex, for example s1t1/00 is ui/map/s1t1/00/s1t100_m.tex.
     private (AethernetMapInfo? Info, string Path) Row(uint mapId) {
         if (maps.TryGetValue(mapId, out var known))
             return known;

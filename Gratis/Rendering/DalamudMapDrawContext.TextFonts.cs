@@ -60,8 +60,6 @@ internal sealed partial class DalamudMapDrawContext {
                 owner.LogFontFailure(error);
             }
             Fallbacks++;
-            // While this size builds, the nearest size already working keeps the face and spacing close, where the
-            // Dalamud UI font is far larger and makes the layout jump when the real size arrives.
             TextFont? nearest = null;
             foreach (var other in owner.textDrawFonts.Values)
                 if (!ReferenceEquals(other, this) && other.Validity == "valid"
@@ -115,7 +113,6 @@ internal sealed partial class DalamudMapDrawContext {
         var key = (10, pixels);
         if (!titleFonts.TryGetValue(key, out var handle)) {
             if (!geistBudget.Reserve(key.Item1, pixels, FontAtlasBudget.TextGlyphs)) {
-                // Out of handles: the nearest size already built keeps the Geist face; the Dalamud UI font is far larger.
                 IFontHandle? nearest = null;
                 var gap = int.MaxValue;
                 foreach (var pair in titleFonts)

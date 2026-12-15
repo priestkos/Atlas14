@@ -6,11 +6,6 @@ using Gratis.Rendering;
 
 namespace Gratis.Controllers;
 
-/// <summary>
-/// The FATE panel's data and locate action in the running game. IFateTable wrappers and their formatted text are
-/// sampled once a second into a plain snapshot (the same safety rule as the marker progress sampler), never read
-/// per frame, and only while the panel asks for them.
-/// </summary>
 public sealed unsafe class FateGame : IFateListSource {
     private FateListSnapshot snapshot = FateListSnapshot.Empty;
     private long second = long.MinValue;
@@ -23,7 +18,6 @@ public sealed unsafe class FateGame : IFateListSource {
             var agent = AgentMap.Instance();
             if (agent == null)
                 return "The map is not ready.";
-            // FATE positions are in the current zone's coordinates, so another map has nothing to show.
             return agent->SelectedMapId != agent->CurrentMapId ? FateList.OtherMapReason : "";
         }
     }
@@ -51,7 +45,6 @@ public sealed unsafe class FateGame : IFateListSource {
                 var fate = table[i];
                 if (fate == null)
                     continue;
-                // Failed and unrecognised FATEs have nothing left to do, so they are not listed.
                 FateListState? state = fate.State switch {
                     FateState.Preparing => FateListState.Preparing,
                     FateState.Running => FateListState.Running,
@@ -68,7 +61,6 @@ public sealed unsafe class FateGame : IFateListSource {
             snapshot = new(++revision, fates, current);
         }
         catch (global::System.Exception error) {
-            // Keep the last good list rather than throwing from inside the draw.
             if (!failureLogged) {
                 failureLogged = true;
                 Service.Log.Warning(error, "[Gratis] Could not sample the FATE table.");
@@ -95,7 +87,6 @@ public sealed unsafe class FateGame : IFateListSource {
         return true;
     }
 
-    /// <summary>Selecting a FATE in the Classic list centres the view on it without a spotlight.</summary>
     public bool Centre(FateListEntry fate) {
         var agent = AgentMap.Instance();
         if (agent == null || agent->SelectedMapId != agent->CurrentMapId)

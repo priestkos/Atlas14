@@ -42,7 +42,6 @@ public partial class MapRenderer {
         }
     }
 
-    // Link markers (door, map and instance links) with the ids the game stores, to see what ties a door to its interior.
     public unsafe string LinkDiagnostics() {
         var agent = AgentMap.Instance();
         var rows = new global::System.Collections.Generic.List<string>();

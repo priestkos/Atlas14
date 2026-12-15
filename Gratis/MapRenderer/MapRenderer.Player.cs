@@ -24,7 +24,6 @@ public partial class MapRenderer {
 
         if (Service.ObjectTable.LocalPlayer is { } localPlayer) {
             var motion = Rendering.MapDrawContext.Current.Motion;
-            // Within a frame the map position, window position and ImGui clock do not change, so read each once.
             var texturePosition = localPlayer.GetMapPosition() - DrawHelpers.GetMapOffsetVector()
                 + DrawHelpers.GetMapCenterOffsetVector();
             var now = ImGui.GetTime();
@@ -53,7 +52,6 @@ public partial class MapRenderer {
     private void DrawPlayerIcon(Vector2 position, float angle) {
         if (!System.SystemConfig.ShowPlayerIcon)
             return;
-        // The flat arrow is built from triangles and never samples the icon, so skip the texture lookup for it.
         var drawTexture = default(Rendering.DrawTexture);
         if (Rendering.MapDrawContext.Current.Config is not { IsGratis: true, FlatPlayer: true }) {
             var texture = Service.TextureProvider.GetFromGameIcon(60443).GetWrapOrEmpty();

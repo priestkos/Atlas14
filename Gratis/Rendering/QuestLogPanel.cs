@@ -40,7 +40,6 @@ public sealed partial class QuestLogPanel {
         requestedOpen = true;
         IsOpen = true;
     }
-    /// <summary>Opens the log on one quest's detail, from a map marker. False when the log does not know the quest.</summary>
     public bool OpenQuest(uint rowId) {
         if (presentation.Find(rowId) is not { } quest || !MapDrawContext.Current.Config.IsGratis || suspended)
             return false;
@@ -68,8 +67,6 @@ public sealed partial class QuestLogPanel {
     public bool IsOpen { get; private set; }
     public bool PointerOver { get; private set; }
     public bool InputActive { get; private set; }
-    // Row and detail focus latch until the next click elsewhere, so without the pointer test a quest clicked once
-    // would keep WASD from reaching the game; the search field is typing, so it keeps the keyboard wherever the pointer is.
     public bool CapturesKeyboard => MapDrawContext.Current.Config.IsGratis
         && !MapDrawContext.Current.IsPvP && (keyboard && (PointerOver || searchOpen) || swallowEscape);
     public QuestLogLayout Layout { get; private set; }
@@ -207,7 +204,6 @@ public sealed partial class QuestLogPanel {
             ? rows.FirstOrDefault(r => Over(r.Bounds)).Id : 0;
         if (PointerOver || IsOpen && !suspended)
             context.Chrome.Reveal(host.Now);
-        // Hovering alone must not take the keyboard, or the character stops moving while the pointer rests on the panel.
         if (CapturesKeyboard)
             ImGui.SetNextFrameWantCaptureKeyboard(true);
     }
@@ -307,7 +303,6 @@ public sealed partial class QuestLogPanel {
         }
         SearchToggleBounds = ItemBounds();
         ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, width - 30 * s), 0));
-        // A pinned log can only be closed by unpinning, so the X is not drawn rather than drawn dead.
         CloseBounds = Vector4.Zero;
         if (!context.Config.QuestLogPinned) {
             var close = ChromeControls.IconButton("##quest-log-close", GratisIcons.X, "", new(30 * s));
@@ -387,8 +382,6 @@ public sealed partial class QuestLogPanel {
 
     private readonly float[] tabText = new float[3];
 
-    // The tabs share the header row with the search and close buttons, so they size to their labels and squeeze
-    // (padding first, then the labels themselves) rather than ever running under those buttons.
     private void DrawTabs(float s, float available, Vector2 start) {
         using var font = MapDrawContext.Current.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push();
         var gap = TabFaces.QuestLog.Gap * s;
@@ -573,8 +566,6 @@ public sealed partial class QuestLogPanel {
                     ? TextDrawing.Measure(QuestLogFlags.HiddenLabel).X + 12 * s : 0;
                 var dutyInset = dutyWidth > 0 ? dutyWidth + 8 * s : 0;
                 var pillInset = dutyInset + (hiddenWidth > 0 ? hiddenWidth + (dutyWidth > 0 ? 6 : 8) * s : 0);
-                // Available rows show where the quest starts and Completed rows have nothing left to do, so neither
-                // repeats a constant status on every row.
                 var objective = Tab == QuestLogTab.Unaccepted ? QuestLogTitleCase.Of(quest.StartNpc)
                     : Tab == QuestLogTab.Completed ? ""
                     : quest.Objective.Length > 0 ? quest.Objective
@@ -593,7 +584,6 @@ public sealed partial class QuestLogPanel {
                     PaletteRowDrawing.Pill(list, start + new Vector2(width - dutyInset - (dutyWidth > 0 ? 6 : 8) * s
                         - hiddenWidth, 28 * s), QuestLogFlags.HiddenLabel, muted, s);
             }
-            // The row already shows its name and objective, so the tooltip appears only when one of them is cut off.
             if (hovered && rowCut)
                 ChromeControls.Tooltip(quest.Name + (quest.Objective.Length > 0 ? "\n" + quest.Objective : "")
                     + (quest.ObjectiveProgress.Length > 0 ? "\n" + quest.ObjectiveProgress : "")

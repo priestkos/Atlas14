@@ -54,7 +54,6 @@ public sealed partial class MapWindowFrame {
         PrepareGhost(host);
     }
 
-    // The quest log, the FATE panel and the Shared FATE panel share the top-right corner, so both are laid out from the same window rectangle.
     private static void PrepareCorner(IMapWindowHost host, Vector2 position, Vector2 size) {
         MapDrawContext.Current.QuestLog.Prepare(host, position, size);
         MapDrawContext.Current.Fates.Prepare(host, position, size);
@@ -79,7 +78,6 @@ public sealed partial class MapWindowFrame {
         host.Palette?.Prepare(host.Config, ImGui.IsWindowFocused(ImGuiFocusedFlags.ChildWindows));
         var paletteInput = host.Palette?.CapturesInput == true;
         MapDrawContext.Current.QuickSetup.Prepare(host);
-        // The first-install panel takes pointer input exactly like the quest log panel does.
         var questInput = host.Config.IsGratis && (MapDrawContext.Current.QuestLog.InputActive
             || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive)
             || MapDrawContext.Current.QuickSetup.InputActive;
@@ -121,7 +119,6 @@ public sealed partial class MapWindowFrame {
 
         MapDrawOffset = ImGui.GetCursorScreenPos();
         var ghostEnabled = host.Config.IsGratis && host.Config.GhostMode;
-        // Hover restoration belongs solely to GhostMode; the retired Full opacity switch is ignored.
         var opacity = ghostEnabled ? Ghost.Opacity : host.ShouldFade ? host.Config.FadePercent : 1;
         using var fade = FrameScopes.PushStyle(ImGuiStyleVar.Alpha, opacity, host.Config.IsGratis || host.ShouldFade);
         using (var renderChild = FrameScopes.Child("render_child", ImGui.GetContentRegionAvail(),
@@ -272,7 +269,6 @@ public sealed partial class MapWindowFrame {
     }
 
     private void ProcessInputs(IMapWindowHost host, bool panelInput) {
-        // Keep capture even if a panel button closed it during this frame's draw.
         if (panelInput || MapDrawContext.Current.QuickSetup.InputActive
             || host.Config.IsGratis && (MapDrawContext.Current.QuestLog.InputActive
                 || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive)) {

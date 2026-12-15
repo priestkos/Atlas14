@@ -8,8 +8,6 @@ namespace Gratis.Classes;
 internal sealed class AetherDiagnosticCommand {
     [PluginService] private IChatGui ChatGui { get; set; } = null!;
 
-    // /gratis aether: logs how many field aether currents matched a level position, and checks the native unlock
-    // calls for the viewed zone. Output also goes to the Dalamud log.
     public static void Register() {
         var command = new AetherDiagnosticCommand();
         Service.PluginInterface.Inject(command);

@@ -9,8 +9,6 @@ using Gratis.Rendering;
 
 namespace Gratis.Classes;
 
-// /gratis perf [seconds]: times Gratis's own draw while the map is open. The first third times the whole map window
-// alone, which is close to what Dalamud's plugin stats show; the rest times each part, which costs a little extra.
 internal sealed class PerfCommand : IDisposable {
     [PluginService] private IChatGui ChatGui { get; set; } = null!;
 
@@ -27,7 +25,6 @@ internal sealed class PerfCommand : IDisposable {
     private int lastGc0, lastGc1, lastGc2;
     private double worstMs;
     private string gcNoTimers = "";
-    // Frames over this are 'slow'; each part's average in slow frames is compared with its average in the rest.
     private const double SlowMs = 1.0;
     private readonly double[] slowSelf = new double[SectionCount], fastSelf = new double[SectionCount];
     private int slowFrames, fastFrames;
@@ -91,7 +88,6 @@ internal sealed class PerfCommand : IDisposable {
         lastGc2 = GC.CollectionCount(2);
     }
 
-    // Runs once per game frame, so the change in the counters since the last call is the previous frame's draw.
     private void SampleFrame() {
         var scale = 1000.0 / Stopwatch.Frequency;
         var window = BenchmarkProbe.Counters[(int)BenchmarkSection.Window];
@@ -140,8 +136,6 @@ internal sealed class PerfCommand : IDisposable {
         }
     }
 
-    // The first phase times the window alone, so a hitch in it would be unexplained. These are the parts that only
-    // run now and then (opening the palette, a new font size, a texture upload), cheap enough to leave on.
     private static readonly ulong FirstPhaseMask = (1UL << (int)BenchmarkSection.Window)
         | (1UL << (int)BenchmarkSection.Palette) | (1UL << (int)BenchmarkSection.PaletteOpen)
         | (1UL << (int)BenchmarkSection.Search) | (1UL << (int)BenchmarkSection.PaletteFind)

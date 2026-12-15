@@ -25,14 +25,12 @@ public sealed partial class SettingsLayout {
             string? choices = null, Func<SystemConfig, bool>? when = null, string? tip = null) {
             var isAdvanced = advanced.Contains(path);
             advancedSeen += isAdvanced ? 1 : 0;
-            // The Centre on multi-select owns these flags, even during search or with advanced rows shown.
             var rowVisible = path is "CenterOnFlag" or "CenterOnGathering" or "CenterOnQuest"
                 ? (Func<SystemConfig, bool>)(c => !c.IsGratis) : visible;
             entries.Add(new SettingsEntry(section, group, path, label, min, max, format, choices, rowVisible, when, tip,
                 isAdvanced));
         }
         bool Gratis(SystemConfig c) => c.IsGratis;
-        // Retired UI only: keep these bindings for saved profile/rendering values, never draw them.
         bool Classic(SystemConfig c) => false;
         bool ConicRing(SystemConfig c) => c.IsGratis && !c.NeutralFrame && c.FramePreset == FramePreset.Hairline;
         bool FlatMarkers(SystemConfig c) => c.IsGratis && c.MarkerStyle == 1
@@ -326,8 +324,6 @@ public sealed partial class SettingsLayout {
         Add("ShowMapLabel", "Map in title");
         Add("ShowAreaLabel", "Area in title", when: c => !c.IsGratis);
         Add("ShowSubAreaLabel", "Sub-area in title", when: c => !c.IsGratis);
-        // Gratis always draws the location card, so this flag has no row. It stays in the catalog, never shown, so
-        // old saves and shared profiles that carry it still load.
         Group("Chrome & motion", "Gratis title", _ => false);
         Add("CompactTitle", "Location card");
         Group("Chrome & motion", "Gratis title", Gratis);
@@ -450,7 +446,6 @@ public sealed partial class SettingsLayout {
         return rank < 0 ? GroupPriority.Length : rank;
     }
 
-    // Set while the catalog is built, so it has no initializer for the catalog's initializer to overwrite.
     private static SettingsPreset[]? presetCache;
     public static SettingsPreset[] Presets => presetCache ?? throw new InvalidOperationException("The catalog is not built.");
     private static SettingsMultiSelect[]? multiSelectCache;

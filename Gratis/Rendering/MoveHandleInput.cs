@@ -15,7 +15,6 @@ public sealed class MoveHandleInput {
     private Vector2 startMouse, startPosition;
     private Vector2 contentInset, contentTrim;
     private (Vector2 Position, Vector2 Size)? restore;
-    // The frame's grab zones: a band along each edge moves the window, a corner resizes it. See WindowEdgeZones.
     private WindowEdgeZone zone, near, dragZone, resizeZone, glowZone;
     private Vector2 resizeStartSize;
     private MoveWorkArea resizeArea;
@@ -27,14 +26,10 @@ public sealed class MoveHandleInput {
     public bool Hovered { get; private set; }
     public float Visibility => visibility;
     public MoveHandleGeometry Geometry { get; private set; }
-    /// <summary>The corner being dragged to resize the window.</summary>
     public bool Resizing => resizeZone != WindowEdgeZone.None;
-    /// <summary>The edge band or corner under the pointer (or being dragged); None when the frame has no claim on it.</summary>
     public WindowEdgeZone Zone => Resizing ? resizeZone : Dragging && dragZone != WindowEdgeZone.None ? dragZone : zone;
     public static bool Enabled(SystemConfig config) => config.IsGratis ? config.MoveHandle : config.ClassicMoveHandle;
-    /// <summary>Gratis with the move handle on moves from the edge bands and resizes from the corners; Classic is unchanged.</summary>
     public static bool EdgesEnabled(SystemConfig config) => config.IsGratis && config.MoveHandle && !config.LockWindow;
-    /// <summary>Something else (a panel, the filter bar) owns the pointer this frame: the frame's zones step aside.</summary>
     public void YieldEdges() {
         if (!held)
             zone = near = WindowEdgeZone.None;
@@ -125,9 +120,6 @@ public sealed class MoveHandleInput {
             && (!config.MapCircle || Vector2.DistanceSquared(mouse,
                 (min + max) / 2) <= MathF.Pow(MathF.Min(max.X - min.X, max.Y - min.Y) / 2, 2));
         var edges = EdgesEnabled(config);
-        // Items under the pointer (toolbar buttons, scrollbars, pins) and anything the caller flags outrank the frame.
-        // They are read from last frame, which is exactly when the pointer arrives over them.
-        // The context menu (right button) and wheel zoom keep working over the edge too.
         var itemWantsPointer = ImGui.IsAnyItemHovered() || ImGui.IsAnyItemActive()
             || ImGui.IsMouseDown(ImGuiMouseButton.Right) || ImGui.GetIO().MouseWheel != 0;
         if (!held) {
@@ -145,7 +137,6 @@ public sealed class MoveHandleInput {
         var altReady = alt && overWindow && inMap;
         var legacyShift = config.EnableShiftDragMove && (config.IsGratis || config.ClassicMoveHandle)
             && ImGui.GetIO().KeyShift;
-        // A button or chip under the pointer keeps its Shift-click (e.g. copying coordinates with the map name).
         var shiftReady = legacyShift && overWindow && inMap && (held || !itemWantsPointer);
         var grabbed = Hovered || bandHovered || cornerHovered;
         BlocksMapInput = held || grabbed || altReady || shiftReady;
@@ -201,7 +192,6 @@ public sealed class MoveHandleInput {
             if (changed)
                 host.SaveWindowPosition();
         }
-        // Keep ownership through release (also after releasing Alt), never handing a press to pan.
         BlocksMapInput |= held;
         if (!ImGui.IsMouseDown(ImGuiMouseButton.Left)) {
             held = false;
@@ -213,7 +203,6 @@ public sealed class MoveHandleInput {
                 ? DiagonalCursor.NorthWestSouthEast : DiagonalCursor.NorthEastSouthWest);
         else if ((Hovered || bandHovered || altReady || shiftReady || Dragging) && !config.LockWindow)
             ImGui.SetMouseCursor(ImGuiMouseCursor.ResizeAll);
-        // The cue fades in while the pointer is merely near an edge or corner, and brightens once it can grab.
         var cue = shown != WindowEdgeZone.None ? shown : near;
         if (cue != WindowEdgeZone.None)
             glowZone = cue;
@@ -247,11 +236,6 @@ public sealed class MoveHandleInput {
         Geometry = MoveHandleMath.Geometry(localMin + position, localMax + position, host.Config.MapCircle, scale);
     }
 
-    /// <summary>
-    /// A quiet brightening of the band or corner under the pointer; the accent colour once it is being dragged. A faint
-    /// dark underlay keeps it readable on pale maps. The fade follows the interface animation setting (instant when
-    /// animations are off).
-    /// </summary>
     private void DrawZone(SystemConfig config) {
         if (glow <= .004f || glowZone == WindowEdgeZone.None || !EdgesEnabled(config))
             return;
@@ -272,7 +256,6 @@ public sealed class MoveHandleInput {
         DrawZoneShape(list, config, min, max, corner, thickness, ImGui.GetColorU32(ink), thickness);
     }
 
-    // The zone as a stroke of the given width, centred where a stroke of baseThickness would sit just inside the edge.
     private void DrawZoneShape(ImDrawListPtr list, SystemConfig config, Vector2 min, Vector2 max, float corner,
         float thickness, uint color, float baseThickness) {
         var scale = MapDrawContext.Current.GlobalScale;
@@ -282,7 +265,6 @@ public sealed class MoveHandleInput {
             var radius = MathF.Min(max.X - min.X, max.Y - min.Y) / 2 - centreLine;
             if (radius <= 0)
                 return;
-            // Corners sit on the diagonals.
             var gap = MathF.Min(MathF.PI / 4, corner / radius);
             var middle = glowZone switch {
                 WindowEdgeZone.CornerSE => MathF.PI / 4,
@@ -305,7 +287,6 @@ public sealed class MoveHandleInput {
         var arcCenter = new Vector2(west ? min.X + rounding : max.X - rounding, north ? min.Y + rounding : max.Y - rounding);
         var arcRadius = MathF.Max(1, rounding - centreLine);
         if (rounding * MathF.PI / 2 >= arm) {
-            // A rounded corner longer than the grab zone: stroke the part of the arc that matches it.
             var angle = glowZone switch {
                 WindowEdgeZone.CornerNW => MathF.PI * 1.25f,
                 WindowEdgeZone.CornerNE => MathF.PI * 1.75f,
@@ -317,7 +298,6 @@ public sealed class MoveHandleInput {
             list.PathStroke(color, ImDrawFlags.None, thickness);
             return;
         }
-        // A tight corner: the whole quarter arc, with a straight arm along each edge to fill out the grab zone.
         var length = (arm - rounding * MathF.PI / 2) / 2;
         var inward = new Vector2(west ? 1 : -1, north ? 1 : -1);
         var horizontalEdge = north ? min.Y + centreLine : max.Y - centreLine;
@@ -329,8 +309,6 @@ public sealed class MoveHandleInput {
         list.PathStroke(color, ImDrawFlags.None, thickness);
     }
 
-    // An edge cue is a small pill like the move handle at the top, not a strip along the whole edge. The top edge already
-    // shows that handle, so it is left to it.
     private void DrawEdgePill(SystemConfig config, Vector2 min, Vector2 max, float scale) {
         if (glowZone == WindowEdgeZone.MoveNorth)
             return;
@@ -389,7 +367,6 @@ public sealed class MoveHandleInput {
     }
 }
 
-// The Dalamud bindings spell these two differently from ImGuiNET.
 internal static class DiagonalCursor {
 #if GRATIS_PREVIEW
     public const ImGuiMouseCursor NorthWestSouthEast = ImGuiMouseCursor.ResizeNWSE;

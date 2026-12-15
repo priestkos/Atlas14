@@ -111,7 +111,6 @@ public sealed class ItemTooltipProvider : IItemTooltipSource {
         if (CanSearch && id != 0) ItemFinderModule.Instance()->SearchForItem(ItemTooltipModel.BaseId(id));
     }
 
-    // Bit (race - 1) * 2 + sex is set when that race/gender may wear the item; 0 means it is not equippable gear.
     private ushort TryOnMask(uint id) {
         var baseId = ItemTooltipModel.BaseId(id);
         if (tryOn.TryGetValue(baseId, out var cached)) return cached;

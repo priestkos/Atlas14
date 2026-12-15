@@ -3,7 +3,6 @@ using Gratis.Data;
 
 namespace Gratis.Rendering;
 
-/// <summary>A short-lived snapshot of just the settings owned by a look.</summary>
 public sealed class LookUndo {
     public const double Duration = UndoToast.Duration;
 #if GRATIS_PREVIEW

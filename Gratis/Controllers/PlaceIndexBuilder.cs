@@ -11,7 +11,6 @@ public sealed record PlaceAetheryteRow(uint Id, uint Map, uint Territory, string
     Vector2? World = null, string Aliases = "", uint AethernetNameId = 0);
 
 public static class PlaceIndexBuilder {
-    // Inverse of texture = (world + offset) * sizeFactor + 1024, the conversion the map itself uses.
     public static Vector2 MarkerWorld(Vector2 texture, float sizeFactor, Vector2 offset) =>
         (texture - new Vector2(1024))
         / sizeFactor - offset;
@@ -48,8 +47,6 @@ public static class PlaceIndexBuilder {
             var mapId = row.Map != 0 ? row.Map : hub?.Map ?? 0;
             if (!mapRows.TryGetValue(mapId, out var map) || row.Name.Length == 0)
                 continue;
-            // A shard in another zone (Old Sharlayan's "The Hall of Artifice (Labyrinthos)") is located on its own
-            // map; naming the hub as its place made the subtitle say Old Sharlayan while Show opened Labyrinthos.
             var network = !row.IsHub && hub != null ? hub : null;
             var elsewhere = network != null && network.Map != 0 && network.Map != mapId;
             yield return new PlaceEntry($"a:{row.Id}", PlaceKind.Aetheryte, row.Name,

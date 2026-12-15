@@ -11,7 +11,6 @@ public static class MapMarkerDataExtensions {
     public static unsafe void Draw(this MapMarkerData marker, Vector2 offset, float scale) {
         if ((marker.Flags & 1) == 1)
             return;
-        // The game's list covers the whole territory; a quest objective for another floor names another Map row.
         var agent = AgentMap.Instance();
         if (agent != null && !Rendering.EventMarkerScope.Shows(marker.ObjectiveId, marker.MapId, agent->SelectedMapId))
             return;
@@ -38,7 +37,6 @@ public static class MapMarkerDataExtensions {
         });
     }
 
-    // Internal so the aethernet map pane names a quest marker the way the main map does.
     internal static unsafe string GetMarkerPrimaryText(MapMarkerData marker) {
         if (marker.TooltipString is null)
             return string.Empty;

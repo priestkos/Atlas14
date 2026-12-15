@@ -8,8 +8,6 @@ using Lumina.Excel.Sheets;
 
 namespace Gratis.Controllers;
 
-// Game lookups for aether currents. Sheet joins run once on a worker thread into immutable records; PlayerState
-// (a native pointer) is only read on the UI thread, and results are cached for a second.
 public static class AetherCurrentsGame {
     private static readonly SheetIndexWorker<AetherIndex> loader = new();
     public static void Dispose() => loader.Dispose();
@@ -42,7 +40,6 @@ public static class AetherCurrentsGame {
     private static bool Available => System.SystemConfig.IsGratis && Service.ClientState.IsLoggedIn
         && !Service.ClientState.IsPvP;
 
-    // Native call takes the AetherCurrent row id. Verified for indexing in game with `/gratis aether`.
     private static unsafe bool Unlocked(uint currentId) =>
         PlayerState.Instance() is var state && state != null && state->IsAetherCurrentUnlocked(currentId);
 
@@ -50,7 +47,6 @@ public static class AetherCurrentsGame {
         AetherProgress.Evaluate(set.FieldCurrentIds, Unlocked,
             PlayerState.Instance() is var state && state != null && state->IsAetherCurrentZoneComplete(set.SetId));
 
-    // "Aether currents 3/4" for the selected map's zone, or "" when there is nothing to report.
     public static unsafe string ZoneLine() {
         if (!Available)
             return "";
@@ -71,7 +67,6 @@ public static class AetherCurrentsGame {
         return line;
     }
 
-    // Uncollected field currents on the selected map; refreshed once a second, never per marker.
     public static unsafe AetherCurrentPoint[] Uncollected() {
         if (!Available)
             return [];
@@ -85,8 +80,6 @@ public static class AetherCurrentsGame {
         return points = AetherProgress.Uncollected(Index.Points, map, Unlocked);
     }
 
-    // /gratis aether: whether the sheet join found a position for every field current, and whether the native
-    // unlock calls agree with the raw unlock bits for the current zone.
     public static unsafe string Diagnostics() {
         Ensure();
         if (loader.Error is { } error)
@@ -109,7 +102,6 @@ public static class AetherCurrentsGame {
         var rawTotal = 0;
         if (state != null) {
             var bits = state->UnlockedAetherCurrentsBitArray;
-            // Raw bit index guess: position of the row in the AetherCurrent sheet (first row id 2818048).
             rawTotal = (int)state->UnlockedAetherCurrentsBitArray.PopCount;
             var first = Service.DataManager.GetExcelSheet<AetherCurrent>().First().RowId;
             foreach (var id in set.FieldCurrentIds) {

@@ -68,7 +68,6 @@ public static class BottomCardsDrawing {
         location = next;
     }
 
-    /// <summary>The region, zone and place for the toolbar row, from the location the window host prepared this frame.</summary>
     internal static (string Region, string Secondary, string Primary) ToolbarLines(MapDrawingConfig config) {
         if (!ReferenceEquals(context, MapDrawContext.Current))
             return ("", "", "");
@@ -93,7 +92,6 @@ public static class BottomCardsDrawing {
         var (min, max) = ChromeLayout.SafeBounds();
         var available = max.X - min.X;
         locationBounds = coordinatesBounds = Vector4.Zero;
-        // A second layout in the same frame (new coordinate width) must not collide with the first one's placements.
         ChromeLayout.Release("bottom-cards");
         ChromeLayout.Release("coordinates");
         ChromeLayout.Release("location");
@@ -219,7 +217,6 @@ public static class BottomCardsDrawing {
         void Card(Vector2? value, bool isPlayer, float x, bool trailing) {
             var cardPos = new Vector2(x, pos.Y);
             var cardSize = new Vector2(cardWidth + (trailing ? timeWidth : 0), size.Y);
-            // Keep layout geometry reserved; CoordinateCopy ignores a missing value, so there is no hidden control.
             if (!isPlayer && !value.HasValue && c.Config.IsGratis) {
                 cursorBounds = new(cardPos.X, cardPos.Y, cardPos.X + cardWidth, cardPos.Y + cardSize.Y);
                 return;
@@ -259,7 +256,6 @@ public static class BottomCardsDrawing {
     }
 
     public static void DrawFixed(ImDrawListPtr list, Vector2 pos, string text, uint ink) {
-        // The widths measured for DigitAdvance this frame apply while the same font and size are active.
         var measuredFont = widthsFont == DrawBinding.FontId(ImGui.GetFont()) && widthsSize == ImGui.GetFontSize();
         foreach (var ch in text) {
             var glyph = ch is >= '0' and <= '9' ? Digits[ch - '0'] : ch switch {

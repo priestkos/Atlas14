@@ -11,11 +11,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Gratis.Rendering;
 
-/// <summary>
-/// The map pane: the city map beside the list, cropped to the destinations, with a marker for each. It shows the map of
-/// the current location and switches to the map of a pointed-at row for as long as the pointer stays on it. A click on a
-/// marker is exactly a click on its row. Nothing here is a second way to travel: it ends in <see cref="Choose"/>.
-/// </summary>
 public sealed partial class AethernetPanel {
     public const string MapLoadingText = "Loading map...";
     public const string MapUnavailableText = "Map unavailable.";
@@ -23,7 +18,6 @@ public sealed partial class AethernetPanel {
     public const uint AetheryteIcon = 60453, ShardIcon = 60430;
     public const float MapGap = AethernetMapLayout.Gap, MapWidth = AethernetMapLayout.PreferredWidth;
 
-    /// <summary>One marker as the pane drew it: its row, the centre on screen and its size in pixels.</summary>
     public readonly record struct PaneMarker(AethernetRow Row, Vector2 Uv, bool Main);
     public readonly record struct MapMarkerBounds(AethernetRow Row, Vector2 Centre, float Size);
 
@@ -42,41 +36,30 @@ public sealed partial class AethernetPanel {
         public AethernetStatus Status;
         public bool Guided;
         public string Text = "";
-        // What was actually drawn (the text fitted to the pane) and where, for the harness.
         public string Drawn = "";
         public Vector4 Bounds;
     }
     private string fitSource = "", fitResult = "";
     private float fitRoom;
 
-    /// <summary>Where the map pane gets its textures. Without it the window is just the list.</summary>
     public IAethernetMapSource? Map { get; set; }
-    /// <summary>True while the pane is drawn (the window is wide enough and there is something to show).</summary>
     public bool MapVisible { get; private set; }
     public Vector4 MapBounds { get; private set; }
-    /// <summary>The map the pane shows now (0 when none).</summary>
     public uint MapShown { get; private set; }
     public AethernetMapState MapState { get; private set; }
     public Vector4 MapCrop { get; private set; }
     public uint MapHoverId => paneHoverId;
-    /// <summary>The guided stop's label as drawn, and its bounds on screen (zero when not drawn this frame).</summary>
     public string GuideLabelText => guideLabel.Bounds.Z > guideLabel.Bounds.X ? guideLabel.Drawn : "";
     public Vector4 GuideLabelBounds => guideLabel.Bounds;
-    /// <summary>The lit (pointed or selected) marker's label as drawn, and its bounds.</summary>
     public string LitLabelText => litLabel.Bounds.Z > litLabel.Bounds.X ? litLabel.Drawn : "";
     public Vector4 LitLabelBounds => litLabel.Bounds;
-    /// <summary>The texture the pane drew from (after the host's colour style), for the harness.</summary>
     public DrawTexture MapTexture { get; private set; }
-    /// <summary>The guided next stop whose marker was drawn highlighted this frame (0 for none).</summary>
     public uint MapGuideDrawn { get; private set; }
-    /// <summary>The destination whose marker is lit (pointed at on the map or in the list, or selected by key); 0 for none.</summary>
     public uint MapLitId { get; private set; }
     public IReadOnlyList<MapMarkerBounds> MapMarkers => drawnMarkers;
 
-    /// <summary>The list column's width in pixels once the pane sits beside it.</summary>
     public static float ColumnWidth(float scale) => (Width - 2 * Pad) * scale;
 
-    /// <summary>The window's default size with the map pane: the list as it was, a gap, and a roughly square pane.</summary>
     public static Vector2 SizeWithMap(float scale) => new Vector2(Width + MapGap + MapWidth, Height) * scale;
 
     private void ResetMap() {
@@ -107,7 +90,6 @@ public sealed partial class AethernetPanel {
         drawnMarkers.Clear();
     }
 
-    // The map the pane rests on: the current location's, or the guided next stop's when it is on another map.
     private uint RestingMap() {
         var entries = source.Snapshot?.Entries ?? Array.Empty<AethernetEntry>();
         if (GuideId != 0)
@@ -136,15 +118,11 @@ public sealed partial class AethernetPanel {
         ImGui.SetCursorScreenPos(min);
         var clicked = ImGui.InvisibleButton("##aethernet-map", size);
         var pointerOver = ImGui.IsItemHovered();
-        // Every press starts clean and every release ends the gesture, whatever it was over: a press that was cancelled
-        // (released outside the pane) or made on the placeholder can never be completed by a later release.
         var activated = ImGui.IsItemActivated();
         var released = ImGui.IsItemDeactivated();
         if (activated)
             panePressedId = 0;
         var pointer = ImGui.GetIO().MousePos;
-        // Moving from a row to the pane keeps the row's map (so its markers can be reached); the map returns once the
-        // pointer is on neither.
         var wanted = pointerOver && mapFocus.Shown != 0 ? mapFocus.Shown : AethernetMapLayout.Wanted(RestingMap(), listPointed);
         var shown = mapFocus.Update(wanted, now);
         MapShown = shown;
@@ -198,7 +176,6 @@ public sealed partial class AethernetPanel {
             && imageMax.Y >= max.Y - .5f;
         var feather = MapShape.FeatherWidth;
         if (whole && feather > 0 && !context.Config.MapCircle) {
-            // The main map's feathered edge, inside the card: the map fades into the glass at its border.
             var origin = AethernetMapLayout.ToScreen(Vector2.Zero, crop, min, size);
             FeatheredMapDrawing.Draw(list, texture, origin, AethernetMapLayout.ToScreen(Vector2.One, crop, min, size) - origin,
                 min, max, rounding, MathF.Max(.5f, feather));
@@ -207,7 +184,6 @@ public sealed partial class AethernetPanel {
             list.AddImageRounded(texture.Handle, imageMin, imageMax, uv0, uv1, white, rounding);
         else
             list.AddImage(texture.Handle, imageMin, imageMax, uv0, uv1, white);
-        // The main map's lens hint: a faint tint over the map in the active lens's colour.
         if (context.Config is { IsGratis: true, LensTintsMap: true }
             && Lenses.Find(context.Config, context.Visibility.EffectiveLens).MapTint is { W: > 0 } tint)
             list.AddRectFilled(min, max, ImGui.GetColorU32(tint), rounding);
@@ -225,20 +201,16 @@ public sealed partial class AethernetPanel {
         var hitRow = hit >= 0 ? mapMarkers[hit].Row : null;
         paneHoverId = hitRow?.Entry.AetheryteId ?? 0;
         paneChoosable = hitRow is { Enabled: true } ? hitRow.Entry : null;
-        // Armed only by a press on an enabled marker of a map that is showing.
         if (activated && hitRow is { Enabled: true })
             panePressedId = hitRow.Entry.AetheryteId;
-        // A click is on a marker when it was pressed and released on the same one: it is that row's click.
         if (clicked && hitRow is { Enabled: true } && panePressedId == hitRow.Entry.AetheryteId)
             Choose(hitRow, now);
         if (released)
             panePressedId = 0;
         if (hitRow is { Enabled: true } && !Busy)
             ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-        // The main map's usual markers go down first, so everything of the aethernets is drawn over them and wins the pointer.
         DrawUsual(list, context, map, shown, crop, min, size, s, pointerOver, pointer, hit >= 0);
 
-        // The marker lit by the pointer (on the map or on a row) or by the keyboard; the one lit is drawn last.
         var lit = hitRow?.Entry.AetheryteId ?? listPointed?.AetheryteId
             ?? (hasSelection && SelectedIndex is >= 0 and var selected ? view.Choosable[selected].Entry.AetheryteId : 0);
         MapLitId = lit;
@@ -295,7 +267,6 @@ public sealed partial class AethernetPanel {
         else
             Crystal(list, centre, size * .28f, GratisTheme.Crystal with { W = alpha }, status != AethernetStatus.Unattuned);
         if (guided) {
-            // The guide's own travel-step ring: crystal accent, pulsing, as it draws on the main map.
             var pulse = .5f + .5f * MathF.Sin((float)now * 4);
             list.AddCircle(centre, size * .62f + 5 * pulse * s, ImGui.GetColorU32(GratisTheme.Crystal with { W = .95f }), 0,
                 2.5f * s);
@@ -321,8 +292,6 @@ public sealed partial class AethernetPanel {
         cache.Drawn = drawn;
     }
 
-    // A label never leaves the pane: placed above the marker (below it near the top, nudged in at the sides) and cut short
-    // with an ellipsis when it is wider than the pane.
     private Vector4 DrawLabelPill(ImDrawListPtr list, MapDrawContext context, string text, Vector2 centre, float size,
         Vector4 bounds, float s, out string drawn) {
         using var font = context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push();
@@ -335,7 +304,6 @@ public sealed partial class AethernetPanel {
                 fitSource = text;
                 fitRoom = width;
                 fitResult = ChromeControls.FitLabel(text, width);
-                // The pill is measured with the text face, the fit with the font in hand: tighten until it truly fits.
                 for (var tries = 0; tries < 12 && fitResult.Length > 1 && Pill.Measure(fitResult, PillFaces.PinLabel, s).X > room;
                     tries++)
                     fitResult = ChromeControls.FitLabel(fitResult[..^1], width - 4 * s * (tries + 1));
@@ -349,7 +317,6 @@ public sealed partial class AethernetPanel {
         return new(at.X, at.Y, at.X + label.X, at.Y + label.Y);
     }
 
-    // The destination's name, why it cannot be chosen when it cannot, and that it is the journey's next stop when it is.
     private static string Label(AethernetRow row, bool guided) {
         var name = row.Enabled || row.Reason.Length == 0 ? row.Shown : row.Shown + " (" + row.Reason + ")";
         return guided ? NextStopText + ": " + name : name;

@@ -18,9 +18,6 @@ public sealed partial class SettingsLayout {
         public string RowsId { get; } = "essentials-rows-" + Id;
     }
 
-    // The ten settings a new user decides in the first minute (audit 6.3), as cards in the order they are listed.
-    // Rows are the catalog's own entries, so search, profiles and resets keep treating them as before. VisualStyle is
-    // drawn as the three-look selector, which also covers the Classic switch.
     private static readonly EssentialCard[] EssentialDefinitions = [
         new("look", "Look", GratisIcons.Eye, ["VisualStyle", "AccentColor", "MapCircle", "FlatCornerRadius"]),
         new("controls", "Controls and motion", GratisIcons.Layers, ["FollowPlayer"],
@@ -37,7 +34,6 @@ public sealed partial class SettingsLayout {
     public readonly Vector4[] TestLookChips = new Vector4[3];
 #endif
 
-    // Resolved on first use: the catalog is built by another static initializer of this type.
     private static (EssentialCard Card, SettingsEntry[] Entries, SettingsPreset[] Presets,
         SettingsMultiSelect[] MultiSelects)[] ResolveEssentials() =>
         essentialCards ??= Array.ConvertAll(EssentialDefinitions, card => (card, Array.ConvertAll(card.Paths,
@@ -95,7 +91,6 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    /// <summary>The three named looks as chips, applied the way Quick setup's Look step applies them.</summary>
     private bool DrawLookChips(SystemConfig config, float scale) {
         var looks = QuickSetupLooks.All;
         var gap = GratisTheme.Grid * scale;
@@ -120,23 +115,19 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    // One height for every settings row, so a toggle, a swatch and a slider space the same; a caption adds one line.
     private const float SettingsRowHeight = 44, SettingsCaptionHeight = 12;
     private static float RowHeight(bool captioned, float s) =>
         (SettingsRowHeight + (captioned ? SettingsCaptionHeight : 0)) * s;
 
-    /// <summary>One line under a label, cut to the label column; a cut-off line shows its full text as a tooltip.</summary>
     private void DrawHelperLine(string key, string text, float width, float rowTop, float s) {
         if (!helperLabels.TryGetValue(key, out var cache))
             helperLabels.Add(key, cache = new());
-        // The label sits centred in a frame-height line; the caption hangs just under it at a fixed offset.
         ImGui.SetCursorPosY(rowTop + ImGui.GetStyle().FramePadding.Y + ImGui.GetTextLineHeight() + 2 * s);
         string fitted;
         using (SettingsTheme.Font(12)) {
             fitted = cache.Fit(text, MathF.Max(1, width));
             ImGui.TextColored(GratisTheme.Secondary, fitted);
         }
-        // Only a caption that was cut short needs its full text on hover.
         if (fitted != text)
             ChromeControls.Tooltip(text, scale: s);
     }

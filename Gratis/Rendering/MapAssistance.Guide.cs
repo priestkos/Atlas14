@@ -10,10 +10,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Gratis.Rendering;
 
-// Guided aethernet. The game lets you pick any aethernet destination from the menu of any aetheryte or shard in the
-// same network, so the guide never sends you to the destination: it takes you to the nearest aetheryte of that
-// network (teleporting to the main one first when you are in another zone) and tells you what to pick there.
-// Gratis never moves the character, interacts with a crystal or chooses a menu entry.
 public sealed partial class MapAssistance {
     private enum GuideStage { Teleporting, Walk, Use }
 
@@ -29,14 +25,12 @@ public sealed partial class MapAssistance {
 
     public PlaceEntry? GuideTarget => guide;
 
-    // The aetheryte or shard of the destination's network the player should go to, when the player is on that map.
     public PlaceEntry? GuideCrystal { get; private set; }
 
     public string GuideLine { get; private set; } = "";
 
     private bool PlayerOnMap => places.Context.Player != null;
 
-    // True when the player is on a map holding the destination or any crystal of its network.
     private bool OnGuideNetwork(PlaceEntry shard) => places.Context.Player != null
         && (places.Context.MapId == shard.MapId || guideNetwork.Any(p => p.MapId == places.Context.MapId));
 
@@ -45,7 +39,6 @@ public sealed partial class MapAssistance {
             pending = null;
             return StartGuide(shard, "Use the nearest aetheryte and choose this destination.", false);
         }
-        // Another zone: teleport to the main aetheryte with the game's own teleport, then guide from there.
         var hub = places.Entries.FirstOrDefault(p => p.Kind == PlaceKind.Aetheryte && !p.IsShard
             && p.AetheryteId == shard.HubId);
         if (hub == null)
@@ -66,8 +59,6 @@ public sealed partial class MapAssistance {
         guide = shard;
         guideStarted = Environment.TickCount64 / 1000.0;
         awaitingTeleport = teleporting;
-        // The whole network, on every map: a city's network can include shards on a neighbouring zone's map (Gate of
-        // the Sultana is an Ul'dah stop on the Western Thanalan map), and the player uses whichever crystal is nearby.
         guideNetwork = places.Entries.Where(p => p.Kind == PlaceKind.Aetheryte && p.Id != shard.Id && p.World != null
             && (p.AetheryteId == shard.HubId || p.HubId == shard.HubId)).ToArray();
         guideHubName = places.Entries.FirstOrDefault(p => p.Kind == PlaceKind.Aetheryte && !p.IsShard
@@ -142,7 +133,6 @@ public sealed partial class MapAssistance {
         var list = ImGui.GetWindowDrawList();
         var origin = ImGui.GetWindowPos();
         var color = ImGui.GetColorU32(GratisTheme.Crystal with { W = .95f });
-        // The destination is only marked quietly: it is picked from the menu, not walked to.
         if (places.Context.MapId == shard.MapId && shard.World is { } destination)
             list.AddCircle(host.Renderer.WorldToScreen(destination, origin), 13 * s,
                 ImGui.GetColorU32(GratisTheme.Crystal with { W = .55f }), 0, 1.5f * s);
@@ -156,7 +146,6 @@ public sealed partial class MapAssistance {
             if (length > 1) {
                 var direction = along / length;
                 float dash = 9 * s, gap = 6 * s;
-                // The dashes drift toward the aetheryte so the line reads as a direction, not just a link.
                 var drift = (float)(host.Now * 14 * s) % (dash + gap);
                 for (var at = -drift; at < length; at += dash + gap) {
                     var a = MathF.Max(at, 0);
@@ -182,7 +171,6 @@ public sealed partial class MapAssistance {
         return new(width, MathF.Ceiling(24 * s + MathF.Max(title, CloseSize * s) + 4 * s + note));
     }
 
-    // Same card language as the teleport card: crystal, destination name, one instruction line and a close button.
     private void DrawGuidePanel(IMapWindowHost host) {
         var open = guide != null;
         var alpha = UiMotion.Visibility(ImGui.GetID("##travel-progress"), open);

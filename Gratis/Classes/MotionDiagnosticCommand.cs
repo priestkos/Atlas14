@@ -24,7 +24,6 @@ internal sealed class MotionDiagnosticCommand {
         });
         System.CommandManager.RegisterCommand(new CommandHandler {
             ActivationPath = "/door",
-            // /gratis door [map id]: the door lookup for an interior map; no id checks the Main Hall.
             Delegate = args => diagnostics.ChatGui.Print("[Gratis] "
                 + (Rendering.MapDrawContext.Current.QuestLogSource is Controllers.QuestLogGame game
                     ? game.DoorDiagnostics(args.Length > 0 && uint.TryParse(args[0], out var map) ? map : 742)

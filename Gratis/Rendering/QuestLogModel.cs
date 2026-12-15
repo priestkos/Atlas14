@@ -17,11 +17,9 @@ public sealed record QuestLogQuest(uint RowId, string Name, ushort Level, QuestB
     public bool Completed { get; init; }
     public bool ClientKnown { get; init; }
     public bool Repeatable { get; init; }
-    // An accepted quest the game itself lets you abandon (never a Main Scenario quest).
     public bool CanAbandon { get; init; }
     public string ObjectiveProgress { get; init; } = "";
     public string DestinationNote { get; init; } = "";
-    // Where the player enters a quest instance: the game marks only the instance map, so Gratis marks this itself.
     public PlaceEntry? EntryMarker { get; init; }
     public string StartNpc { get; init; } = "";
     public string StartArea { get; init; } = "";
@@ -29,7 +27,6 @@ public sealed record QuestLogQuest(uint RowId, string Name, ushort Level, QuestB
     public string RequiredClass { get; init; } = "";
     public string Prerequisites { get; init; } = "";
     public bool MoreConditions { get; init; }
-    // The game's own priority and hidden-from-map state for an accepted quest, read from its quest work every refresh.
     public bool Priority { get; init; }
     public bool Hidden { get; init; }
 }
@@ -57,7 +54,6 @@ public interface IQuestLogSource {
     IItemTooltipSource? Items => null;
     bool Show(QuestLogQuest quest);
     void RequestDetail(uint id) { }
-    // Abandons an accepted quest; true when the request was made. Callers ask the player to confirm first.
     bool Abandon(QuestLogQuest quest) => false;
 }
 

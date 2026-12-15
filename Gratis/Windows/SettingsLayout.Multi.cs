@@ -18,7 +18,6 @@ public sealed partial class SettingsLayout {
     public readonly List<(string Id, int Item, Vector4 Bounds)> TestMultiItems = [];
 #endif
 
-    /// <summary>A multi-select as a row of the settings table: its label, then a dropdown of checkboxes.</summary>
     private bool DrawMultiSelectRow(SystemConfig config, SettingsMultiSelect multi, float s, bool stacked, bool essentials) {
         ImGui.PushID(multi.Id);
         ImGui.TableNextRow(0, RowHeight(essentials, s));
@@ -49,11 +48,9 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    /// <summary>The same checkbox-in-combo widget the Fade map row uses, with a cached summary as its preview text.</summary>
     private bool DrawMultiSelectCombo(SystemConfig config, SettingsMultiSelect multi) {
         if (!multiPreviews.TryGetValue(multi.Id, out var preview))
             multiPreviews.Add(multi.Id, preview = new());
-        // Same height and arrow as the chrome combos beside it; the popup keeps the stock checkbox-in-combo look.
         var s = SettingsTheme.Scale;
         var room = ImGui.CalcItemWidth() - 38 * s;
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,

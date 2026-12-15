@@ -16,8 +16,6 @@ public static partial class MapToolbarDrawing {
         var toolbarSize = new Vector2(DrawBinding.ContentRegionMax().X, 33.0f * context.GlobalScale);
 
         var surfaceList = ImGui.GetWindowDrawList();
-        // The caller's zero-size Dummy advances the cursor by ItemSpacing.y, which left a strip of map above the band.
-        // The band is the top of the map view, so it starts at the window origin whatever the style spacing is.
         ImGui.SetCursorPos(Vector2.Zero);
         var surfaceOrigin = ImGui.GetCursorScreenPos();
         LastBounds = new(surfaceOrigin.X, surfaceOrigin.Y, surfaceOrigin.X + toolbarSize.X,

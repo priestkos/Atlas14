@@ -13,10 +13,6 @@ using Gratis.Rendering;
 
 namespace Gratis.Windows;
 
-/// <summary>
-/// The FATE list for the Classic look. In Gratis mode the list lives on the map (the FATE button beside the quest
-/// log), so opening this window from a command, the settings page or the old menu opens that panel instead.
-/// </summary>
 public class FateListWindow : Window {
     private static float ElementHeight => 48.0f * ImGuiHelpers.GlobalScale;
 

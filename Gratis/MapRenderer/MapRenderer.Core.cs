@@ -76,7 +76,6 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
     double Rendering.IMapRendererHost.Now => ImGui.GetTime();
     int Rendering.IMapRendererHost.FrameId => ImGui.GetFrameCount();
     uint Rendering.IMapRendererHost.MapId => AgentMap.Instance()->SelectedMapId;
-    // Keyed on the selected map's own territory so a remote map keeps one stable key wherever the player stands.
     ulong Rendering.IMapRendererHost.MapKey => ((ulong)AgentMap.Instance()->SelectedTerritoryId << 32)
         | AgentMap.Instance()->SelectedMapId;
     Rendering.MapContentBounds? Rendering.IMapRendererHost.ContentBounds => contentBounds;
@@ -122,7 +121,6 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
         var hasMap = agent->SelectedMapId != 0;
         var hasPath = agent->SelectedMapPath.Length > 0;
         if (!hasMap || !hasPath) {
-            // A zero selection during startup is not proof that the area has no map.
             var territory = Service.DataManager.GetExcelSheet<global::Lumina.Excel.Sheets.TerritoryType>()
                 .GetRowOrDefault(agent->SelectedTerritoryId);
             var map = Service.DataManager.GetExcelSheet<global::Lumina.Excel.Sheets.Map>()
@@ -156,10 +154,7 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
             if (blendedPath != source) {
                 blendedTexture?.Dispose();
                 blendedTexture = null;
-                // Recorded first: a map that fails to load must not reload, and dispose again, on every frame.
                 blendedPath = source;
-                // Two map textures are read and multiplied; that is tens of milliseconds, so it is not done on
-                // the draw thread. The map stays blank until the pixels are ready, like a recolour that is pending.
                 var background = backgroundPath;
                 var foreground = foregroundPath;
                 blendedWork = Task.Run(() => BlendPixels(background, foreground));
@@ -193,7 +188,6 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
     private void DrawMapImage(IDalamudTextureWrap texture) =>
         frame.DrawMapImage(new Rendering.DrawTexture(texture.Handle, texture.Size));
 
-    // Internal so the aethernet map pane blends a background layer exactly as the main map does.
     internal static Rendering.MapLayerPixels? BlendPixels(string vanillaBgPath, string vanillaFgPath) {
         try {
             var bgFile = GetTexFile(vanillaBgPath);

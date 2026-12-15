@@ -6,13 +6,11 @@ using Gratis.Windows;
 
 namespace Gratis.Rendering;
 
-/// <summary>A built-in look: a code-built profile plus the numbers its card swatch draws from.</summary>
 public sealed record QuickSetupLook(string Name, string Blurb, string Data, ProfileData Profile, float Radius,
     bool Glass, bool Classic);
 
 public static class QuickSetupLooks {
     public const int Vanilla = 0, Glass = 1, Classic = 2;
-    // Every setting a look may change. Applying one resets these first, so looks never stack and the rest is untouched.
     private static readonly string[] Owned = ["VisualStyle", "FlatCornerRadius", "GlassEnabled", "GlassBlur",
         "AccentColor", "FramePreset", "NeutralFrame", "MapColour.Preset", "MapColour.Brightness",
         "MapColour.Contrast", "MapColour.Saturation", "MapColour.HueShift", "MapColour.Tint", "MapColour.TintStrength",
@@ -20,7 +18,6 @@ public static class QuickSetupLooks {
     private static QuickSetupLook[]? built;
     private static SettingsEntry[]? ownedEntries;
 
-    /// <summary>The settings a look owns, so a step can snapshot and put back exactly those and nothing else.</summary>
     public static SettingsEntry[] OwnedEntries => ownedEntries ??= Array.ConvertAll(Owned, path =>
         Array.Find(SettingsLayout.Entries, e => e.Path == path)
         ?? throw new InvalidOperationException("Unknown look setting " + path));
@@ -37,7 +34,6 @@ public static class QuickSetupLooks {
             ["AccentColor"] = Element(new[] { accent.X, accent.Y, accent.Z, accent.W }),
             ["FramePreset"] = Element((int)FramePreset.Hairline),
             ["NeutralFrame"] = Element(true),
-            // The recolour from the author's own setup: near-black shadows, mid grey and high contrast.
             ["MapColour.Preset"] = Element((int)MapColourPreset.Custom),
             ["MapColour.Brightness"] = Element(-.99f),
             ["MapColour.Contrast"] = Element(3f),
@@ -65,11 +61,9 @@ public static class QuickSetupLooks {
             : throw new InvalidOperationException("Built-in look " + name + " does not decode.");
     }
 
-    /// <summary>Which look the current settings match. A custom corner radius counts as Default.</summary>
     public static int Current(SystemConfig config) => !config.IsGratis ? Classic
         : MathF.Abs(config.FlatCornerRadius - 48) < 1 ? Glass : Vanilla;
 
-    /// <summary>Applies a look through the profile codec, keeping every setting the looks do not own.</summary>
     public static int Apply(SystemConfig config, int index) {
         var look = All[index];
         var merged = ProfileCodec.Capture(config);

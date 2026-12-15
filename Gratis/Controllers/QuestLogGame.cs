@@ -76,7 +76,6 @@ public sealed partial class QuestLogGame : IQuestLogSource, IDisposable {
                 character = currentCharacter;
             }
             if (metadata == null) {
-                // The one-time sheet scans run off the framework thread; the snapshot stays Loading until they land.
                 if (loading is null && now < nextPrepare)
                     return;
                 var task = loading ??= Task.Run(Prepare);
@@ -86,7 +85,6 @@ public sealed partial class QuestLogGame : IQuestLogSource, IDisposable {
                     return;
                 }
                 loading = null;
-                // A failed scan rereads every sheet, so it waits a minute instead of restarting on the next tick.
                 nextPrepare = now + 60000;
                 var prepared = task.GetAwaiter().GetResult();
                 historyRows = prepared.History;
@@ -98,7 +96,6 @@ public sealed partial class QuestLogGame : IQuestLogSource, IDisposable {
             }
             ReadHistory(now);
             var accepted = new Dictionary<uint, byte>();
-            // The Journal's priority and hide-from-map choices live on the quest work; they are read, never written.
             var marked = new Dictionary<uint, (bool Priority, bool Hidden)>();
             foreach (var work in manager->NormalQuests)
                 if (work.QuestId != 0) {

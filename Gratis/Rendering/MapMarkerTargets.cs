@@ -48,7 +48,6 @@ public sealed class MapMarkerTargets {
         }
     }
 
-    // Derived from what the marker is, not where it sits in this frame's draw order.
     private string StableId(MarkerInfo marker, Vector2 world) =>
         $"frame:{MapId}:{(int)marker.MarkerType}:{marker.IconId}:"
         + (marker.ObjectiveId ?? marker.DataId) switch {

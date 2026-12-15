@@ -9,11 +9,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Gratis.Rendering;
 
-/// <summary>
-/// The Shared FATE panel: a toolbar-corner button left of the FATE button, opening flat cards for the game's Shared
-/// FATE zones (rank and progress toward the next rank) with the Bicolor Gemstone total. Read-only: it shows what the
-/// game last loaded and never opens or refreshes the game's own window.
-/// </summary>
 public sealed class SharedFatePanel {
     private const float PanelWidth = 300;
     private const float MinimumWidth = 220;
@@ -41,9 +36,7 @@ public sealed class SharedFatePanel {
     public bool InputActive { get; private set; }
     public float Opacity { get; private set; }
     public string Reason { get; private set; } = "";
-    /// <summary>The tab being shown (0-2).</summary>
     public int Tab { get; private set; }
-    /// <summary>What the cards area says instead of cards, or empty when it shows cards.</summary>
     public string EmptyMessage { get; private set; } = "";
     public Vector4 ToggleBounds => toggle;
     public Vector4 Bounds => suspended ? Vector4.Zero : panel;
@@ -64,8 +57,6 @@ public sealed class SharedFatePanel {
 
     private void Open() {
         var context = MapDrawContext.Current;
-        // The quest log, the FATE panel and this panel share one corner: the one opened last replaces the others,
-        // except a pinned quest log, which stays and this panel moves beside it.
         if (context.QuestLog.IsOpen && !context.Config.QuestLogPinned)
             context.QuestLog.Toggle();
         context.Fates.Close();
@@ -118,7 +109,6 @@ public sealed class SharedFatePanel {
         suspended = host.Palette?.IsOpen == true;
         var (min, max) = ChromeLayout.RawSafeBounds(position, size);
         minimumX = min.X;
-        // No room for the button without squeezing the toolbar: it is not shown, and nothing is reserved for it.
         if (!ChromeLayout.SharedFateButtonFits(context, max.X - min.X)) {
             OnClose();
             Reason = "";
@@ -134,7 +124,6 @@ public sealed class SharedFatePanel {
         corner = QuestLogLayout.Resolve(min, max, top, PanelWidth, s);
         cornerValid = true;
         var button = GratisTheme.ToolbarHeight * s;
-        // This button is the last one in the row: it sits left of the FATE button and the quest log's toggle.
         var shift = (ChromeLayout.CornerButtons(context, max.X - min.X) - 1) * (button + GratisTheme.Gap * s);
         var x = MathF.Max(min.X, corner.Toggle.X - shift);
         toggle = new(x, corner.Toggle.Y, x + button, corner.Toggle.W);
@@ -144,7 +133,6 @@ public sealed class SharedFatePanel {
             Reason = SharedFateList.NoRoomReason;
         if (Reason.Length > 0)
             Close();
-        // The quest log or the FATE panel was opened after this panel: it takes the corner.
         var questOpen = context.QuestLog.IsOpen;
         var fateOpen = context.Fates.IsOpen;
         if (IsOpen && (questOpen && !questWasOpen && !host.Config.QuestLogPinned || fateOpen && !fateWasOpen))
@@ -168,8 +156,6 @@ public sealed class SharedFatePanel {
             ImGui.SetNextFrameWantCaptureKeyboard(true);
     }
 
-    // The panel sits in the quest log's slot. A pinned quest log (and its open detail) is always there, so the panel
-    // moves to the left of them; when that leaves no room the button is disabled with a reason instead.
     private Vector4 Place(in QuestLogLayout layout, MapDrawContext context, MapDrawingConfig config, float scale,
         out bool room) {
         var result = layout.Panel;
@@ -263,7 +249,6 @@ public sealed class SharedFatePanel {
             ImGui.EndDisabled();
     }
 
-    // The game hands over a new snapshot about once a second; ordering three small lists then is the only work.
     private void Refresh() {
         var read = source!.Snapshot;
         if (ReferenceEquals(read, snapshot))
@@ -271,7 +256,6 @@ public sealed class SharedFatePanel {
         snapshot = read;
         for (var index = 0; index < SharedFateList.TabCount; index++)
             ordered[index] = SharedFateList.Order(snapshot.Zones(index));
-        // Until the player picks a tab, follow the one the game last showed (or the first with data).
         if (!userTab)
             Tab = SharedFateList.DefaultTab(snapshot);
     }
@@ -338,7 +322,6 @@ public sealed class SharedFatePanel {
         }
     }
 
-    // Bicolor Gemstones, the currency Shared FATEs pay: the count against the cap, in the quest log's scenario-bar style.
     private void DrawGemstones(ImDrawListPtr list, Vector2 start, float width, float s) {
         var value = SharedFateList.GemText(snapshot.Gemstones, snapshot.GemstoneMax);
         using (MapDrawContext.Current.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push()) {
@@ -377,7 +360,6 @@ public sealed class SharedFatePanel {
         var start = ImGui.GetCursorScreenPos();
         var size = new Vector2(width, CardHeight * s);
         ImGui.PushID(index);
-        // Read-only: the card is an item only so it can be hovered (for a cut-off name) and scrolled past.
         ImGui.Dummy(size);
         var b = ItemBounds();
         b.W = MathF.Min(b.W, ImGui.GetWindowPos().Y + ImGui.GetWindowHeight());
@@ -401,7 +383,6 @@ public sealed class SharedFatePanel {
         var muted = Vector4.Lerp(GratisTheme.Secondary, GratisTheme.Primary, .22f);
         var chip = SharedFateList.Chip(zone);
         var chipWidth = 0f;
-        // The rank chip sits right-aligned on the name row; max rank takes the gold chip.
         using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push()) {
             var profile = max ? MaxChip : PillFaces.PaletteRow;
             chipWidth = Pill.Measure(chip, profile, s).X;
@@ -429,7 +410,6 @@ public sealed class SharedFatePanel {
         DrawProgress(list, zone, start + new Vector2(pad, 41 * s), new Vector2(barWidth, 6 * s), s);
     }
 
-    // Pips (one per needed FATE) when there are few, otherwise a plain bar; full gold at max rank.
     private static void DrawProgress(ImDrawListPtr list, SharedFateZone zone, Vector2 at, Vector2 size, float s) {
         var gold = GratisTheme.WarmAccent;
         var track = ImGui.GetColorU32(gold with { W = .16f });

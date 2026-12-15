@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 
 namespace Gratis.Rendering;
 
-// Owned by the plugin; callers start/read/dispose on the framework thread. No native work in loaders.
 public sealed class SheetIndexWorker<T> : IDisposable where T : class {
     private readonly CancellationTokenSource cancellation = new();
     private Task? task;
@@ -30,7 +29,7 @@ public sealed class SheetIndexWorker<T> : IDisposable where T : class {
         if (disposed) return;
         disposed = true;
         cancellation.Cancel();
-        task?.GetAwaiter().GetResult(); // Join before plugin services are released.
+        task?.GetAwaiter().GetResult();
         value = null;
         cancellation.Dispose();
     }

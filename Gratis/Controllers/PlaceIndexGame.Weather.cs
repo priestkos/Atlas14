@@ -44,8 +44,6 @@ public sealed partial class PlaceIndexGame {
         }
     }
 
-    // RELEASE CHECK (single in-game oracle): compare this result for the current territory/time
-    // against WeatherManager.GetCurrentWeather. Offline vectors cannot prove game agreement.
     public static uint WeatherComparisonHook(long unix, IReadOnlyList<(byte Rate, uint WeatherId)> rates) =>
         WeatherForecast.Pick(rates, WeatherForecast.Target(unix));
 }

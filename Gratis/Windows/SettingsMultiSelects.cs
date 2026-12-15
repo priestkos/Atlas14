@@ -3,10 +3,6 @@ using System.Linq;
 
 namespace Gratis.Windows;
 
-/// <summary>
-/// The multi-select controls, as data: each item is one raw catalog bool. Classic keeps its own rows, so the move
-/// handle item names the Gratis path (ClassicMoveHandle stays a plain row for Classic).
-/// </summary>
 public static class SettingsMultiSelects {
     public static readonly SettingsMultiSelectDefinition[] Definitions = [
         new("centre-on", "Map", "Map links", "Centre on",
@@ -31,6 +27,5 @@ public static class SettingsMultiSelects {
         ], NoneLabel: "Nothing"),
     ];
 
-    /// <summary>Settings a multi-select covers: Show advanced hides them, and the multi-select is their visible control.</summary>
     internal static HashSet<string> CoveredPaths() => [.. Definitions.SelectMany(d => d.Items.Select(i => i.Path))];
 }

@@ -5,11 +5,9 @@ using System.Linq;
 
 namespace Gratis.Rendering;
 
-// One field aether current: the EObj that holds it and where the level data places it (world X/Z).
 public readonly record struct AetherCurrentPoint(uint CurrentId, uint EObjId, uint MapId, uint TerritoryId, uint SetId,
     float X, float Z);
 
-// A zone's set (AetherCurrentCompFlgSet) and the currents found in the world. Quest-reward currents are excluded.
 public readonly record struct AetherZoneSet(uint SetId, uint TerritoryId, uint[] FieldCurrentIds);
 
 public readonly record struct AetherSetRow(uint SetId, uint TerritoryId, (uint CurrentId, bool IsQuest)[] Currents);
@@ -21,17 +19,14 @@ public sealed record AetherIndex(AetherZoneSet[] Sets, AetherCurrentPoint[] Poin
 }
 
 public readonly record struct AetherZoneProgress(int Collected, int Total, bool ZoneComplete) {
-    // Hidden when the zone has no field currents, is flagged complete, or every field current is already collected.
     public bool Visible => Total > 0 && !ZoneComplete && Collected < Total;
 }
 
 public static class AetherProgress {
-    // Joins the sheets: AetherCurrentCompFlgSet -> AetherCurrent (no quest = a field current) -> EObj.Data == current
-    // row id -> Level.Object == EObj row id -> world position. Pure so a stub-row test can pin the rules.
     public static AetherIndex Build(IEnumerable<AetherSetRow> sets, IEnumerable<AetherEObjRow> eobjs,
         IEnumerable<AetherLevelRow> levels) {
         var zoneSets = new List<AetherZoneSet>();
-        var field = new Dictionary<uint, uint>(); // current id -> set id
+        var field = new Dictionary<uint, uint>();
         var setTerritory = new Dictionary<uint, uint>();
         foreach (var set in sets) {
             var ids = set.Currents.Where(c => c.CurrentId != 0 && !c.IsQuest).Select(c => c.CurrentId).Distinct().ToArray();
@@ -42,7 +37,6 @@ public static class AetherProgress {
             foreach (var id in ids)
                 field.TryAdd(id, set.SetId);
         }
-        // EObj row id -> current id, only for EObj rows whose Data is one of the field currents.
         var holder = new Dictionary<uint, uint>();
         foreach (var eobj in eobjs)
             if (field.ContainsKey(eobj.DataId))
@@ -60,7 +54,6 @@ public static class AetherProgress {
         return new(zoneSets.ToArray(), points.ToArray(), unmatched);
     }
 
-    // Progress for one zone set; `unlocked` takes the AetherCurrent row id, exactly as the native call does.
     public static AetherZoneProgress Evaluate(IReadOnlyList<uint> fieldCurrentIds, Func<uint, bool> unlocked,
         bool zoneComplete) {
         var collected = 0;
@@ -75,10 +68,8 @@ public static class AetherProgress {
             + progress.Total.ToString(CultureInfo.InvariantCulture)
         : "";
 
-    // The location card hover line; one call site keeps the card free of aether rules.
     public static string Hint(ILocationMenuSource source) => source.AetherHint ?? "";
 
-    // The uncollected field currents on one map, in a stable order.
     public static AetherCurrentPoint[] Uncollected(IEnumerable<AetherCurrentPoint> points, uint mapId,
         Func<uint, bool> unlocked) =>
         points.Where(p => p.MapId == mapId && !unlocked(p.CurrentId)).OrderBy(p => p.CurrentId).ToArray();

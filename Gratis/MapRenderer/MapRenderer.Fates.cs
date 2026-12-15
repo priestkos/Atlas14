@@ -17,7 +17,6 @@ public partial class MapRenderer {
             fateSecond = now;
             fateTerritory = territory;
             fateProgress.Clear();
-            // IFateTable wrappers and formatted text are sampled once a second, not once per frame.
             for (var i = 0; i < Service.FateTable.Length; i++) {
                 var fate = Service.FateTable[i];
                 if (fate == null) continue;

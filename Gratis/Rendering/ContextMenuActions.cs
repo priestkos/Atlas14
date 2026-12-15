@@ -65,7 +65,6 @@ public sealed partial class ContextMenu {
             if (!MarkerVisibility.IsPriority(marker))
                 Add("Mute this marker group", GratisIcons.EyeOff, Mute);
             else {
-                // Priority groups arm in place: the same row turns into the confirmation, no submenu.
                 var index = items.Count;
                 var name = group is MarkerGroup.Quests or MarkerGroup.SideQuests ? "quests" : group.ToString();
                 items.Add(new("Mute this marker group", GratisIcons.EyeOff, () => {

@@ -10,8 +10,6 @@ public readonly record struct TripleTriadOpponent(uint Id, uint NpcId, string Na
     uint TerritoryId, Vector2 World, uint[]? PreviousQuests = null);
 
 public static class TripleTriadOpponents {
-    // Real sheets have identical TripleTriad/TripleTriadResident ID sets, also used by ENpcData.
-    // Resident.Order is not the native API key; preserve the complete event row ID.
     public static uint ResidentIdFromTripleTriadRowId(uint rowId) => rowId;
     public static bool IsBeaten(uint rowId, Func<uint, bool> read) =>
         read(ResidentIdFromTripleTriadRowId(rowId));

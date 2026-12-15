@@ -11,24 +11,13 @@ namespace Gratis.Windows;
 
 public enum MappyImportStatus { Ready, NotFound, Unreadable }
 
-/// <summary>
-/// What a read of Mappy's settings found. <see cref="Changes"/> counts settings that would differ from the current
-/// ones (settings with no visible effect are left out), <see cref="Adjusted"/> how many of those were clamped to
-/// Gratis's range, and <see cref="Groups"/> names the kinds of setting that would change.
-/// </summary>
 public sealed record MappyImportScan(MappyImportStatus Status, ProfileData? Data = null, int Changes = 0,
     int Adjusted = 0, IReadOnlyList<string>? Groups = null);
 
-/// <summary>
-/// One-off, read-only import of the mapped settings in Mappy's System.config.json. Only the allowlisted keys are read,
-/// each value goes through the same type and range check as a pasted profile, and only those settings are written;
-/// everything else in Gratis stays as it is. Nothing runs unless the user presses the button.
-/// </summary>
 public static class MappyImport {
     public const int MaxBytes = 256 * 1024, MaxKeys = 128;
     public const string FolderName = "Mappy", FileName = "System.config.json";
 
-    /// <summary>Gratis's own config directory; Mappy's sits beside it. The game sets this, the harness injects a fixture.</summary>
     public static Func<string?> ConfigDirectory { get; set; } =
 #if GRATIS_PREVIEW
         () => null;
@@ -36,8 +25,6 @@ public static class MappyImport {
         () => Service.PluginInterface.ConfigDirectory.FullName;
 #endif
 
-    // The allowlist, grouped for the preview. Everything not listed here is ignored, including window geometry and
-    // the character identity fields.
     private static readonly (string Group, string[] Keys)[] Allowed = [
         ("behaviour", ["UseLinearZoom", "ShowMiscTooltips", "HideWithGameGui", "HideBetweenAreas", "HideInCombat",
             "KeepOpen", "FollowOnOpen", "FollowPlayer", "ScalePlayerCone", "ShowRadar", "ShowRadarInDuties",
@@ -53,7 +40,6 @@ public static class MappyImport {
         ("icon and cone sizes", ["IconScale", "PlayerIconScale", "ConeSize"]),
     ];
 
-    /// <summary>Gratis ignores these in its own frames, so they are copied but never counted as a visible change.</summary>
     private static readonly HashSet<string> Quiet = ["ToolbarFade", "CoordinateBarFade"];
     private static readonly HashSet<string> Colours = new(Allowed.First(g => g.Group == "colours").Keys);
 
@@ -61,7 +47,6 @@ public static class MappyImport {
 
     public static IEnumerable<string> AllowedKeys => AllowedSet;
 
-    /// <summary>Where Mappy keeps its settings, or null when Gratis's own directory is unknown.</summary>
     public static string? SourcePath() {
         try {
             var own = ConfigDirectory();
@@ -75,7 +60,6 @@ public static class MappyImport {
         }
     }
 
-    /// <summary>Reads Mappy's settings file (read-only) and works out what would change. Never throws.</summary>
     public static MappyImportScan Scan(SystemConfig config) {
         try {
             var path = SourcePath();
@@ -96,7 +80,6 @@ public static class MappyImport {
         }
     }
 
-    /// <summary>Checks the file's bytes against the allowlist. Anything off about the file reads as unreadable.</summary>
     public static MappyImportScan Parse(ReadOnlySpan<byte> bytes, SystemConfig config) {
         try {
             if (bytes.Length > MaxBytes)
@@ -116,11 +99,11 @@ public static class MappyImport {
             var inspected = 0;
             foreach (var property in document.RootElement.EnumerateObject()) {
                 if (++inspected > MaxKeys)
-                    return new(MappyImportStatus.Unreadable); // a settings file never has this many keys
+                    return new(MappyImportStatus.Unreadable);
                 if (!AllowedSet.Contains(property.Name) || !entries.TryGetValue(property.Name, out var entry))
                     continue;
                 if (!seen.Add(property.Name))
-                    return new(MappyImportStatus.Unreadable); // the same setting twice: nothing safe to pick
+                    return new(MappyImportStatus.Unreadable);
                 var element = property.Value;
                 if (Colours.Contains(property.Name) && !TryColour(element, out element))
                     continue;
@@ -145,10 +128,6 @@ public static class MappyImport {
         }
     }
 
-    /// <summary>
-    /// Writes the scanned settings and nothing else, keeping one undo point. Returns how many visible settings changed;
-    /// when that is none the settings and the earlier undo point are left alone.
-    /// </summary>
     public static int Apply(SystemConfig config, ProfileData data) {
         var changed = new List<string>();
         ProfileCodec.Merge(config, data, false, changed);
@@ -161,7 +140,6 @@ public static class MappyImport {
         return visible;
     }
 
-    /// <summary>Mappy writes a colour as {"X":..,"Y":..,"Z":..,"W":..}; the profile codec reads [x,y,z,w].</summary>
     private static bool TryColour(JsonElement element, out JsonElement array) {
         array = element;
         if (element.ValueKind == JsonValueKind.Array)
@@ -176,7 +154,7 @@ public static class MappyImport {
                 || !property.Value.TryGetSingle(out parts[at]) || !float.IsFinite(parts[at]))
                 return false;
             if ((found & 1 << at) != 0)
-                return false; // a component given twice: nothing safe to pick
+                return false;
             found |= 1 << at;
         }
         if (found != 15)

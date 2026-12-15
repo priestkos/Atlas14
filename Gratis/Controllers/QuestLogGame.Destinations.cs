@@ -21,7 +21,6 @@ public sealed partial class QuestLogGame {
             return new(raw, QuestDestinationSource.None);
         var agent = AgentMap.Instance();
         var current = agent == null ? 0 : agent->CurrentMapId;
-        // Standing inside the instance, its map is exactly where the objective is.
         QuestMapAccess Access(PlaceEntry t) => t.MapId == current ? QuestMapAccess.Reachable : AccessOf(t.MapId);
         return QuestTargetSelection.Resolve(raw, Access, t => Entrance(id, t), () => Giver(id, data, raw[0]),
             () => TrackedObjective(id, raw[0]),
@@ -36,7 +35,6 @@ public sealed partial class QuestLogGame {
         return mapAccess[mapId] = use is { } value ? QuestTargetSelection.Classify(value) : QuestMapAccess.Reachable;
     }
 
-    // Duty and instance entrances are drawn on the overworld map as an icon labelled with the duty's place name.
     private PlaceEntry? Entrance(uint id, PlaceEntry target) {
         var maps = Service.DataManager.GetExcelSheet<SheetMap>();
         if (maps.GetRowOrDefault(target.MapId) is not { PlaceName.RowId: not 0 } duty)
@@ -60,7 +58,6 @@ public sealed partial class QuestLogGame {
         return null;
     }
 
-    // The sheet scans below are built once, on a background task, before the quest log first reports Ready.
     private static Dictionary<uint, List<(uint Range, Vector2 Texture, uint Icon)>> EntranceMarkers() =>
         Service.DataManager.GetSubrowExcelSheet<MapMarker>().SelectMany(row => row)
             .Where(m => m.Icon != 0 && m.PlaceNameSubtext.RowId != 0).GroupBy(m => m.PlaceNameSubtext.RowId)
@@ -82,8 +79,6 @@ public sealed partial class QuestLogGame {
     private ILookup<string, uint>? entranceObjects;
     private readonly Dictionary<uint, Level?> namedDoors = [];
 
-    // What the game's own quest tracker holds (FFXIVClientStructs TrackedQuest.Objectives): each objective carries
-    // the map and level positions it points at, so a walkable one is the place the game itself sends the player.
     private unsafe PlaceEntry? TrackedObjective(uint id, PlaceEntry sample) {
         var ui = UIState.Instance();
         if (ui == null)
@@ -94,7 +89,6 @@ public sealed partial class QuestLogGame {
         foreach (ref var quest in tracked) {
             if (quest.QuestId == 0 || 65536u + quest.QuestId != id)
                 continue;
-            // Only the current objective: other steps would send the player somewhere the quest is not asking for.
             var index = quest.CurrentObjective;
             if (index < 0 || index >= Math.Clamp(quest.ObjectivesCount, 0, 24))
                 continue;
@@ -117,7 +111,6 @@ public sealed partial class QuestLogGame {
 
     private readonly Dictionary<(uint Quest, uint Instance), (uint Territory, Vector2 World, uint Map, string Name)?> scriptEntries = [];
 
-    // The script is static, so it is walked once per quest and instance rather than on every refresh.
     private PlaceEntry? ScriptEntryNpc(uint id, Metadata? data, PlaceEntry sample) {
         var key = (id, sample.TerritoryId);
         if (!scriptEntries.TryGetValue(key, out var found))
@@ -128,9 +121,6 @@ public sealed partial class QuestLogGame {
             };
     }
 
-    // A quest can enter several instances over its steps (In Fate's Footsteps: a lift in Resolution, later a door in
-    // Old Sharlayan), so the entry is the NPC declared before the instance the current objective is in. An
-    // objective in an instance the script never names (the door's interior has no TERRITORYTYPE) has no entry NPC.
     private (uint Territory, Vector2 World, uint Map, string Name)? FindScriptEntry(Quest quest, uint instance) {
         levelsByObject ??= LevelsByObject();
         var issuer = quest.IssuerLocation.RowId;
@@ -148,7 +138,6 @@ public sealed partial class QuestLogGame {
             else if (instruction.StartsWith("TERRITORYTYPE", StringComparison.Ordinal)
                 && Service.DataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(param.ScriptArg)
                     is { } territory && QuestTargetSelection.Classify(territory.TerritoryIntendedUse.RowId) != QuestMapAccess.Reachable) {
-                // Only an NPC declared since the previous instance is the way in; without one there is no entry.
                 if (param.ScriptArg == instance)
                     return best is { } npc && npc.Map.ValueNullable is { } entryMap
                         ? (entryMap.TerritoryType.RowId, new Vector2(npc.X, npc.Z), entryMap.RowId, EntryName(npc.Object.RowId, "instance")) : null;
@@ -161,8 +150,6 @@ public sealed partial class QuestLogGame {
     private static ILookup<uint, Level> LevelsByObject() => Service.DataManager.GetExcelSheet<Level>()
         .Where(l => l.Object.RowId != 0).ToLookup(l => l.Object.RowId);
 
-    // Warp links are authoritative; name matching is only a fallback for interiors without one.
-    // Cache static lookup data, never a choice that depends on the player's current position.
     private PlaceEntry? Door(uint id, PlaceEntry target) {
         if (Service.DataManager.GetExcelSheet<SheetMap>().GetRowOrDefault(target.MapId) is not { } interior)
             return null;
@@ -202,7 +189,6 @@ public sealed partial class QuestLogGame {
         .Where(e => e.Name.EndsWith(EntranceSuffix, StringComparison.OrdinalIgnoreCase))
         .ToLookup(e => e.Name[..^EntranceSuffix.Length].Trim(), e => e.Id, StringComparer.OrdinalIgnoreCase);
 
-    // Runs the door lookup for a map without needing its quest, for /gratis door.
     public string DoorDiagnostics(uint mapId) {
         var map = Service.DataManager.GetExcelSheet<SheetMap>().GetRowOrDefault(mapId);
         var door = Door(0, new PlaceEntry("door-check", PlaceKind.Quest, "", "", mapId, 0));
@@ -212,8 +198,6 @@ public sealed partial class QuestLogGame {
 
     private ILookup<uint, Level>? warpDoors;
 
-    // The game's own link: a door (EObj) or NPC (ENpcBase) points at an event id. Type 2 is a Warp row, which names
-    // the territory it enters; type 13 is an ArrayEventHandler row listing more event ids (the door's Warp is one).
     private static IEnumerable<uint> WarpsOf(uint eventId, Dictionary<uint, uint[]> arrays,
         ISet<uint> warps, int depth = 0) {
         if (eventId == 0 || depth > 3)
@@ -229,7 +213,6 @@ public sealed partial class QuestLogGame {
                     yield return warp;
     }
 
-    // Destination territory -> the placed doors and NPCs that warp into it.
     private ILookup<uint, Level> WarpDoorsByTerritory() {
         var arrays = new Dictionary<uint, uint[]>();
         var raw = Service.DataManager.Excel.GetSheet<Lumina.Excel.RawRow>(null, "ArrayEventHandler");
@@ -267,7 +250,6 @@ public sealed partial class QuestLogGame {
         Level? found = null;
         foreach (var obj in entranceObjects[area])
             foreach (var level in levelsByObject[obj]) {
-                // Another area can share the name, so the door must stand in the interior's own region.
                 if (level.Map.ValueNullable is not { } map || map.PlaceNameRegion.RowId != region
                     || !float.IsFinite(level.X) || !float.IsFinite(level.Z) || AccessOf(map.RowId) != QuestMapAccess.Reachable)
                     continue;

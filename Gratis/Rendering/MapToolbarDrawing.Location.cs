@@ -9,10 +9,8 @@ using Dalamud.Bindings.ImGui;
 namespace Gratis.Rendering;
 
 public static partial class MapToolbarDrawing {
-    // The narrowest text region worth drawing: about four letters and an ellipsis. Narrower and the location hides.
     private const float MinLocationText = 48;
     private const string Hyphen = " ";
-    // The widest the toolbar band grows to when it carries the location text.
     internal const float MaxLocationBandWidth = 760;
     private static int locationFrame = -1;
     private static MapDrawContext? locationContext;
@@ -21,27 +19,18 @@ public static partial class MapToolbarDrawing {
     private static bool locationCut;
     private static readonly ActionLabelCache locationLabel = new();
 
-    /// <summary>The title the window host passes in each frame; the Classic toolbar splits it into zone and place.</summary>
     internal static string LocationTitle { get; set; } = "";
 
-    /// <summary>True when the location text belongs in the toolbar row rather than in its own card or title.</summary>
-    /// <remarks>
-    /// A circular map has no straight toolbar row to hold it, so it keeps the floating card. Classic only draws the
-    /// title on the map when the window frame is hidden, so the same holds for the toolbar.
-    /// </remarks>
     public static bool LocationInToolbar(MapDrawingConfig config) => config.LocationPlacement == LocationPlacement.InToolbar
         && config.ShowTitleOnMap && !config.MapCircle && (config.IsGratis || config.HideWindowFrame);
 
     private static bool LocationCurrent => locationFrame == ImGui.GetFrameCount()
         && ReferenceEquals(locationContext, MapDrawContext.Current);
 
-    /// <summary>Screen bounds of the location region this frame, or zero when it is hidden or not in the toolbar.</summary>
     public static Vector4 LocationBounds => LocationCurrent ? locationBounds : Vector4.Zero;
 
-    /// <summary>The text actually drawn this frame (zone, a separator and the place, or just the place).</summary>
     public static string LocationShown => LocationCurrent ? locationShown : "";
 
-    /// <summary>The full, uncut text, which the tooltip carries when the drawn text is cut.</summary>
     public static string LocationFull => LocationCurrent ? locationFull : "";
 
     public static bool LocationCut => LocationCurrent && locationCut;
@@ -62,8 +51,6 @@ public static partial class MapToolbarDrawing {
         locationCut = cut;
     }
 
-    // Picks what fits: zone and place, then the place alone, then the place cut with an ellipsis. Returns false when
-    // not even a cut place fits, so the location hides instead of overlapping a button.
     private static bool FitLocation(float lead, float separator, float place, float available, string primary,
         out bool showLead, out string fitted) {
         showLead = false;
@@ -78,8 +65,6 @@ public static partial class MapToolbarDrawing {
         return fitted.Length > 1;
     }
 
-    // Gratis: one line in the toolbar band, the zone small and quiet and the place emphasised, like the floating card
-    // folded onto a single row. `left` and `right` are screen x positions of the free gap between the button groups.
     private static void DrawGratisLocation(ImDrawListPtr list, MapDrawContext context, float scale, Vector2 origin,
         float left, float right) {
         var (region, secondary, primary) = BottomCardsDrawing.ToolbarLines(context.Config);
@@ -91,7 +76,6 @@ public static partial class MapToolbarDrawing {
             return;
         var lead = region.Length > 0 ? secondary.Length > 0 ? region + " - " + secondary : region : secondary;
         float leadWidth = 0, placeWidth, bodySize, separator;
-        // Zone and place share one type size so the line reads as a single piece of text; only the colour differs.
         using (context.GetChromeFont(GratisTheme.TextSize * scale, ChromeFontRole.Body)?.Push()) {
             if (lead.Length > 0)
                 leadWidth = ImGui.CalcTextSize(lead).X;
@@ -121,13 +105,10 @@ public static partial class MapToolbarDrawing {
         var full = lead.Length > 0 ? lead + Hyphen + primary : primary;
         var card = new Vector4(left, top, right, top + height);
         Located(card, showLead ? lead + Hyphen + fitted : fitted, full, cut);
-        // The menu and its tooltip live on the card exactly as they do for the floating location: the tooltip appears
-        // only when text is cut, or when there is weather or aether progress to add.
         ImGui.SetCursorScreenPos(new(left, top));
         LocationMenuDrawing.Draw(card, primary, region, secondary, cut);
     }
 
-    // Classic: the same single line, drawn with the title colours and font the floating title uses.
     private static void DrawClassicLocation(MapDrawContext context, float scale, float top, float height, float left,
         float right) {
         var config = context.Config;

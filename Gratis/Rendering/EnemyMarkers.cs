@@ -7,7 +7,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Gratis.Rendering;
 
-// A separate background pass: these never enter MarkerBatch or affect priority markers.
 public sealed class EnemyMarkers {
     public const int ScanLimit = 1024, MarkerLimit = 128;
     public int Shown { get; private set; }
@@ -19,7 +18,6 @@ public sealed class EnemyMarkers {
         Shown = Needed = Engaged = 0;
     }
 
-    // Striking dummies are drawn by the object pass as neutral markers, so the enemy pass skips them when asked to.
     public static bool IsVisibleEnemy(bool targetable, bool combatant, bool hostile, uint hp, float distanceSquared,
         bool dummy = false) =>
         targetable && combatant && hostile && !dummy && hp > 0 && float.IsFinite(distanceSquared)
@@ -31,7 +29,6 @@ public sealed class EnemyMarkers {
             return false;
         var list = ImGui.GetWindowDrawList();
         if (needed) {
-            // Gratis gold with a soft glow so quest, FATE and hunting targets stand out from the ordinary dots.
             var gold = GratisTheme.WarmAccent;
             list.AddCircleFilled(center, 7f * scale, ImGui.GetColorU32(gold with { W = .12f }), 20);
             list.AddCircleFilled(center, 5.5f * scale, ImGui.GetColorU32(gold with { W = .22f }), 20);
@@ -41,7 +38,6 @@ public sealed class EnemyMarkers {
             var color = config is null ? new Vector4(1, 1, 1, .4f) : MarkerColors.Enemy(config, needed, engaged);
             list.AddCircleFilled(center, 3f * scale, ImGui.GetColorU32(color), 12);
         }
-        // Engagement is also a shape cue, including when the need glow owns the colour.
         if (config is { IsGratis: true } && engaged) {
             var color = MarkerColors.Enemy(config, needed, engaged);
             list.AddCircle(center, 9f * scale, ImGui.GetColorU32(color), 20, 1.5f * scale);

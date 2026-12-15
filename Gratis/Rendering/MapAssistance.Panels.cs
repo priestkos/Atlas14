@@ -28,8 +28,6 @@ public sealed partial class MapAssistance {
         var s = GratisTheme.ChromeScale;
         using var font = MapDrawContext.Current.GetChromeFont(GratisTheme.TextSize * s, ChromeFontRole.Body)?.Push();
         var cursor = ImGui.GetCursorPos();
-        // The surface is drawn on the parent list, like the quest log, so the child's rectangular clip never
-        // trims its rounded corners or stroke.
         using (new UiMotion.VisualScope(ImGui.GetWindowDrawList(), pivot ?? pos, alpha,
             UiMotion.Full ? new Vector2(0, (1 - alpha) * 6 * s) : Vector2.Zero,
             UiMotion.Full ? .97f + .03f * alpha : 1))

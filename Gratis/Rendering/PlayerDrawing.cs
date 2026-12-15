@@ -156,8 +156,6 @@ public static class PlayerDrawing {
         new(v.X * cosA - v.Y * sinA, v.X * sinA + v.Y * cosA);
 
     private const int ConeRings = 32, ConeSectors = 32, ConeStride = ConeSectors + 1;
-    // Grid fractions k / 32, and the two factors of the cone's opacity falloff. The expressions are the ones each quad
-    // used to evaluate for its own corners, so every corner gets the same float it always did.
     private static readonly float[] ConeFraction = Enumerable.Range(0, ConeStride).Select(k => k / (float)ConeSectors)
         .ToArray();
     private static readonly float[] ConeFalloff = ConeFraction.Select(r => 1 - r * r * (3 - 2 * r)).ToArray();
@@ -166,8 +164,6 @@ public static class PlayerDrawing {
     private static Vector4 coneAccent;
     private static float coneOpacity = float.NaN, coneStyleAlpha;
 
-    // ImGui packs a colour with the style alpha, so the packed grid is reusable until the accent, the opacity or the
-    // style alpha changes. It used to be packed four times per quad, every frame.
     private static uint[] SoftConeColors(Vector4 accent, float opacity) {
         var styleAlpha = ImGui.GetStyle().Alpha;
         if (accent == coneAccent && opacity == coneOpacity && styleAlpha == coneStyleAlpha)
@@ -188,7 +184,6 @@ public static class PlayerDrawing {
         var list = ImGui.GetWindowDrawList();
         var uv = ImGui.GetFontTexUvWhitePixel();
         var colors = SoftConeColors(config.AccentColor, config.SoftConeOpacity);
-        // Neighbouring quads share corners: take each direction and corner position once instead of per quad.
         Span<Vector2> directions = stackalloc Vector2[stride];
         for (var sector = 0; sector < stride; sector++) {
             var theta = angle + (ConeFraction[sector] - .5f) * MathF.PI / 2;
@@ -198,7 +193,6 @@ public static class PlayerDrawing {
         for (var ring = 0; ring <= rings; ring++)
             for (var sector = 0; sector < stride; sector++)
                 points[ring * stride + sector] = center + length * ConeFraction[ring] * directions[sector];
-        // One reservation for the whole cone; the vertices and indices written are the same as one reserve per quad.
         list.PrimReserve(rings * sectors * 6, rings * sectors * 4);
         var first = (int)DrawBinding.VertexIndex(list);
         for (var ring = 0; ring < rings; ring++) {

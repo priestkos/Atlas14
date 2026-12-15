@@ -11,7 +11,6 @@ public static class QuestLogText {
     public static string EmptyTab(QuestLogTab tab) => tab == QuestLogTab.Unaccepted
         ? "Nothing available nearby." : $"No {TabLabel(tab).ToLowerInvariant()} quests.";
 
-    // Expansion access is not a quest prerequisite worth showing; only entries that exactly equal an expansion name go.
     public static string FilterPrerequisites(string prerequisites) {
         if (prerequisites.Length == 0)
             return prerequisites;
@@ -52,8 +51,6 @@ public static class QuestLogText {
     public static string PreferTracked(string? tracked, string? journal) =>
         !string.IsNullOrWhiteSpace(tracked) ? tracked : journal ?? "";
 
-    // The game writes its em dash as box-drawing U+2500, which the plugin text fonts lack (ranges end at U+206F), so
-    // it would draw as '?'. Other mappings cover glyphs that appear in quest text but not in the font atlas.
     public static string CleanJournalText(string text) {
         var needs = false;
         foreach (var c in text)

@@ -6,10 +6,6 @@ using Gratis.Rendering;
 
 namespace Gratis.Windows;
 
-/// <summary>
-/// The preset controls, as data: each choice is the raw catalog settings it sets, matched with a small tolerance on
-/// numbers. Order matters only for display: no two choices of a preset match the same config.
-/// </summary>
 public static class SettingsPresets {
     private static Dictionary<string, object> With(Dictionary<string, object> basis, params (string, object)[] changes) {
         var result = new Dictionary<string, object>(basis);
@@ -141,7 +137,6 @@ public static class SettingsPresets {
         ]),
     ];
 
-    /// <summary>Settings a preset sets that Show advanced hides: everything it sets except its Keep list.</summary>
     internal static HashSet<string> CoveredPaths() => [.. Definitions.SelectMany(definition =>
         definition.Choices.SelectMany(choice => choice.Values.Keys).Except(definition.Keep ?? []))];
 }

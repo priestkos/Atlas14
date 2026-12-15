@@ -3,43 +3,27 @@ using System.Numerics;
 
 namespace Gratis.Rendering;
 
-/// <summary>What a pointer over the map window's frame would do: move it (a band along an edge) or resize it (a corner).</summary>
 public enum WindowEdgeZone {
     None, MoveNorth, MoveEast, MoveSouth, MoveWest, CornerNW, CornerNE, CornerSE, CornerSW
 }
 
-/// <summary>
-/// Pure geometry for the window frame's grab zones. A thin band along each edge moves the window and a larger square
-/// at each corner resizes it; the bands stop short of the corners so the two never compete. In circle mode the edge is
-/// the rim and the corners are the rim points on the diagonals. No ImGui here: the glue passes plain numbers in.
-/// </summary>
 public static class WindowEdgeZones {
     public const float BandWidth = 6;
     public const float CornerSize = 14;
-    // How near the pointer must be for the cue to fade in (the grab zones above are unchanged).
     public const float RevealBand = 24;
     public const float RevealCorner = 36;
 
     public static bool IsMove(WindowEdgeZone zone) => zone is >= WindowEdgeZone.MoveNorth and <= WindowEdgeZone.MoveWest;
     public static bool IsCorner(WindowEdgeZone zone) => zone is >= WindowEdgeZone.CornerNW and <= WindowEdgeZone.CornerSW;
 
-    /// <summary>The corner's grab size, and the band depth. Both shrink on a window too small to hold them.</summary>
     public static (float Corner, float Band) Metrics(Vector2 size, float scale) {
         var corner = MathF.Max(0, MathF.Min(CornerSize * scale, MathF.Min(size.X, size.Y) / 2));
         return (corner, MathF.Min(BandWidth * scale, corner / 2));
     }
 
-    /// <summary>
-    /// Which zone the point is in. <paramref name="yield"/> is true while anything with a higher claim on the pointer
-    /// (an item under it, a panel, a popup, the toolbar) wants it: the frame never takes priority over those.
-    /// </summary>
     public static WindowEdgeZone At(Vector2 point, Vector2 min, Vector2 max, bool circle, float scale, bool yield = false) =>
         Find(point, min, max, circle, scale, yield, reveal: false);
 
-    /// <summary>
-    /// The zone the pointer is approaching: the same layout as <see cref="At"/> with a wider reach, so the edge pill or
-    /// corner bracket can fade in before the pointer is close enough to grab. It never grabs anything itself.
-    /// </summary>
     public static WindowEdgeZone Near(Vector2 point, Vector2 min, Vector2 max, bool circle, float scale, bool yield = false) =>
         Find(point, min, max, circle, scale, yield, reveal: true);
 
@@ -101,7 +85,6 @@ public static class WindowEdgeZones {
         ? north ? WindowEdgeZone.CornerNW : WindowEdgeZone.CornerSW
         : north ? WindowEdgeZone.CornerNE : WindowEdgeZone.CornerSE;
 
-    /// <summary>Which way a corner grows the window: -1 is the left/top edge, +1 the right/bottom edge.</summary>
     public static Vector2 Direction(WindowEdgeZone zone) => zone switch {
         WindowEdgeZone.CornerNW => new(-1, -1),
         WindowEdgeZone.CornerNE => new(1, -1),
@@ -110,7 +93,6 @@ public static class WindowEdgeZones {
         _ => Vector2.Zero,
     };
 
-    /// <summary>The rectangle a rectangular zone occupies, for hover feedback. Circle zones are drawn as rim arcs.</summary>
     public static (Vector2 Min, Vector2 Max) Rectangle(WindowEdgeZone zone, Vector2 min, Vector2 max, float scale) {
         var (corner, band) = Metrics(max - min, scale);
         return zone switch {
@@ -126,12 +108,6 @@ public static class WindowEdgeZones {
         };
     }
 
-    /// <summary>
-    /// The window rectangle after dragging <paramref name="corner"/> by <paramref name="delta"/>, from the rectangle the
-    /// drag started with. The opposite corner stays where it was. The size stays between <paramref name="minimum"/>
-    /// (never forcing an already smaller saved window up) and the work area (never forcing a larger one down), and the
-    /// dragged corner is kept on the work area. A circle keeps the aspect it started with.
-    /// </summary>
     public static (Vector2 Position, Vector2 Size) Resize(WindowEdgeZone corner, Vector2 startPosition,
         Vector2 startSize, Vector2 delta, Vector2 minimum, MoveWorkArea area, bool keepAspect) {
         var direction = Direction(corner);
@@ -152,7 +128,6 @@ public static class WindowEdgeZones {
             var factor = (wanted.X / startSize.X + wanted.Y / startSize.Y) / 2;
             var smallest = MathF.Max(low.X / startSize.X, low.Y / startSize.Y);
             var largest = MathF.Min(high.X / startSize.X, high.Y / startSize.Y);
-            // Whole pixels: ImGui truncates a window's size, which would otherwise nudge the aspect every frame.
             var scaled = startSize * Math.Clamp(factor, smallest, MathF.Max(smallest, largest));
             size = new(MathF.Round(scaled.X), MathF.Round(scaled.Y));
         }
@@ -162,8 +137,6 @@ public static class WindowEdgeZones {
             direction.Y > 0 ? fixedEdge.Y : fixedEdge.Y - size.Y), size);
     }
 
-    // The most the size can grow on one axis: the dragged edge may not leave the work area, but a window that already
-    // extends past it is never forced to shrink.
     private static float Limit(float fixedEdge, float direction, float start, float areaMin, float areaMax) =>
         MathF.Max(start, MathF.Min(areaMax - areaMin, direction > 0 ? areaMax - fixedEdge : fixedEdge - areaMin));
 

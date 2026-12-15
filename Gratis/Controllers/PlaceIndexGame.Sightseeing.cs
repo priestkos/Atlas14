@@ -23,8 +23,6 @@ public sealed partial class PlaceIndexGame {
                 map.TerritoryType.RowId, new Vector2(level.X, level.Z), a.MinTime, a.MaxTime,
                 (uint)a.IconDiscovered);
         }, ex => Service.Log.Warning(ex, "Sightseeing index row failed"));
-        // Native API takes the Adventure row ID. Verify one known completed entry in game.
-        // Materialize on the UI thread; never carry PlayerState pointers into the sheet worker.
         return Sightseeing.Entries(sightseeingRows, AgentMap.Instance()->CurrentTerritoryId,
             id => PlayerState.Instance()->IsAdventureComplete(id)).ToArray();
     }

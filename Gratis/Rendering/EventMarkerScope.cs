@@ -4,19 +4,10 @@ using System.Text;
 
 namespace Gratis.Rendering;
 
-// One record of the game's territory-wide event marker list (AgentMap.EventMarkers), reduced to what decides
-// whether it belongs on the map being viewed. Height is the world Y the game stores; it is read, never used to hide.
 public readonly record struct EventMarkerRow(uint ObjectiveId, uint MapId, uint TerritoryId, uint IconId, float Height,
     byte Flags);
 
-// Quest objective markers (ObjectiveId != 0) come from a list the game builds for the whole territory, and every
-// record names the Map row it was authored for. A territory with several floors has one Map row per floor, so a
-// marker for another floor names another Map row. The viewed map is the one Gratis was asked to draw.
-//
-// What this does NOT do: tell floors apart inside a single Map row. Nothing in the marker, the Map sheet or
-// TerritoryType carries a vertical range, so a Y threshold would be a guess. Height is only reported (Summary).
 public static class EventMarkerScope {
-    // An id of 0 means the game did not say, so the marker is drawn as before rather than guessed away.
     public static bool Shows(uint objectiveId, uint markerMapId, uint viewedMapId) =>
         objectiveId == 0 || markerMapId == 0 || viewedMapId == 0 || markerMapId == viewedMapId;
 

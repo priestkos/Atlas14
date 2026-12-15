@@ -14,7 +14,6 @@ public sealed partial class MapAssistance {
 
     private SpotlightRequest? pressedObjective;
 
-    // A quest marker opens that quest in the Gratis quest log; only markers the log cannot place fall back to travel.
     private uint pressedQuest;
 
     private Vector2 pressPosition, pressedWorld;

@@ -151,7 +151,6 @@ public static partial class UiMotion {
         ImGui.SetNextWindowPos(new(tooltipBounds.X, tooltipBounds.Y));
         ImGui.SetNextWindowSize(new(tooltipBounds.Z - tooltipBounds.X, tooltipBounds.W - tooltipBounds.Y));
         ImGui.SetNextWindowViewport(tooltipViewport);
-        // No scrollbar on a tooltip, ever: a hair-thin one is neither seen nor given room (ImGui asserts on a size of 0).
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, .01f);
         ImGui.BeginTooltip();
         using (var motion = new VisualScope(ImGui.GetWindowDrawList(), new(tooltipBounds.X, tooltipBounds.Y), alpha,

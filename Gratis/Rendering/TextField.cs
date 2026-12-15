@@ -24,7 +24,6 @@ public readonly record struct FieldProfile {
     public FieldClear Clear { get; init; }
     public float ClearSize { get; init; }
     public float ClearWidthDivisor { get; init; }
-    // The clear button is drawn only while the field holds text.
     public bool ClearOnlyWhenFilled { get; init; }
 }
 

@@ -9,11 +9,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Gratis.Rendering;
 
-/// <summary>
-/// The Gratis aethernet window's contents: the game's destination list as grouped, filterable rows with number keys.
-/// One click, Enter or number key sends one request through <see cref="IAethernetTravel"/>; nothing happens on hover.
-/// The host window (<c>AethernetWindow</c>) owns the ImGui window and asks <see cref="Update"/> whether to show it.
-/// </summary>
 public sealed partial class AethernetPanel {
     public const string WindowTitle = "Aethernet";
     public const string EmptyText = "No aethernet destinations here.";
@@ -54,16 +49,9 @@ public sealed partial class AethernetPanel {
         this.travel = travel;
     }
 
-    /// <summary>Lights (or, with null, releases) the destination the pointer or the keyboard is on, after a short dwell.</summary>
     public Action<AethernetEntry?>? Highlight { get; set; }
-    /// <summary>Raised once when the player closes the window (X or Escape).</summary>
     public Action? Dismissed { get; set; }
-    /// <summary>
-    /// The aetheryte id of the destination the player's guided journey wants chosen next, or null. Purely visual: the
-    /// row and its marker stand out, and nothing is selected or sent because of it.
-    /// </summary>
     public Func<uint?>? GuideTarget { get; set; }
-    /// <summary>The guided journey's next stop as of this frame (0 for none).</summary>
     public uint GuideId { get; private set; }
     public Vector4 GuideRowBounds { get; private set; }
     public Vector4 GuideChipBounds { get; private set; }
@@ -100,10 +88,6 @@ public sealed partial class AethernetPanel {
 
     public static Vector2 Size(float scale) => new Vector2(Width, Height) * scale;
 
-    /// <summary>
-    /// Where the window first appears, before the player has moved it: beside the map window when there is room on
-    /// either side of it, otherwise centred. Later runs use the position the game's window settings remember.
-    /// </summary>
     public static Vector2 DefaultPosition(Vector2 display, Vector2 mapPosition, Vector2 mapSize, float scale,
         bool withMap = false) {
         var size = withMap ? SizeWithMap(scale) : Size(scale);
@@ -118,10 +102,6 @@ public sealed partial class AethernetPanel {
         return new(MathF.Round((display.X - size.X) / 2), MathF.Round(MathF.Max(0, (display.Y - size.Y) / 2)));
     }
 
-    /// <summary>
-    /// Runs every frame, shown or not. Returns whether the window should be open: the game's list is open, the setting
-    /// is on, it is not PvP, and the player has not closed it. Closing the game's list brings the window back next time.
-    /// </summary>
     public bool Update(MapDrawingConfig config, bool isPvP, double now) {
         swallowEscape &= ImGui.IsKeyDown(ImGuiKey.Escape);
         if (swallowEscape)
@@ -131,7 +111,6 @@ public sealed partial class AethernetPanel {
             return false;
         }
         visiting = true;
-        // Classic keeps the game's own list: like the Journal replacement, this is a Gratis look feature.
         if (!config.UseAethernetWindow || !config.IsGratis || isPvP || dismissed) {
             LetGo();
             return false;
@@ -139,7 +118,6 @@ public sealed partial class AethernetPanel {
         return true;
     }
 
-    /// <summary>Lets go of the map highlight. For when the plugin unloads.</summary>
     public void Release() => LetGo();
 
     public void Dismiss() {
@@ -150,7 +128,6 @@ public sealed partial class AethernetPanel {
         Dismissed?.Invoke();
     }
 
-    // The game's list closed: forget everything about this visit.
     private void Reset() {
         LetGo();
         if (!visiting)
@@ -228,10 +205,6 @@ public sealed partial class AethernetPanel {
         keypad ? ImGuiKey.Keypad0 + number : ImGuiKey.Key0 + number;
 #endif
 
-    // The character a key press types into the filter while the box itself is not being edited. Letters come from the
-    // key, not from the game's text input: the first character would otherwise be lost to the frame the box takes focus
-    // in. Place names match without accents, so plain letters find them; clicking the box gives the real text input
-    // (and the system's IME) for anything else.
     private char TypedChar() {
         for (var key = ImGuiKey.A; key <= ImGuiKey.Z; key++)
             if (ImGui.IsKeyPressed(key, false))
@@ -243,8 +216,6 @@ public sealed partial class AethernetPanel {
         return query.Length > 0 && query[^1] != (char)32 && ImGui.IsKeyPressed(ImGuiKey.Space, false) ? (char)32 : (char)0;
     }
 
-    // Keys that act on the list. A destination is only ever chosen by Enter or a number key pressed once (never by a
-    // held key repeating), by a click, and never by hover or by typing.
     private void HandleKeys(double now) {
         var io = ImGui.GetIO();
         if (!ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
@@ -252,7 +223,6 @@ public sealed partial class AethernetPanel {
         ImGui.SetNextFrameWantCaptureKeyboard(true);
         if (ImGui.IsKeyPressed(ImGuiKey.Escape, false)) {
             swallowEscape = true;
-            // A box being typed in reverts its own edit on Escape; otherwise Escape clears the filter, then closes.
             if (query.Length > 0 && !filterActive)
                 query = "";
             else if (query.Length == 0)
@@ -278,7 +248,6 @@ public sealed partial class AethernetPanel {
         if ((ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false))
             && SelectedIndex is >= 0 and var chosen)
             Choose(view.Choosable[chosen], now);
-        // Digits are text while the filter box is being typed in.
         if (filterActive || io.KeyCtrl || io.KeyAlt)
             return;
         for (var number = 1; number <= AethernetModel.NumberKeys; number++)
@@ -293,8 +262,6 @@ public sealed partial class AethernetPanel {
         if (candidate?.AetheryteId != pending?.AetheryteId) {
             pending = candidate;
             pendingSince = now;
-            // Leaving a row lets go at once; arriving on one waits for the dwell so sweeping the pointer down the
-            // list does not drag the map along.
             if (candidate is null && lit) {
                 lit = false;
                 litId = 0;
@@ -311,7 +278,6 @@ public sealed partial class AethernetPanel {
     private AethernetEntry? Target(AethernetEntry? hovered) =>
         hovered ?? (hasSelection && SelectedIndex is >= 0 and var i ? view.Choosable[i].Entry : null);
 
-    // Runs inside the begun window. The window is closed by Update returning false, never from here.
     public void Draw(MapDrawingConfig config, double now) {
         Refresh();
         if (Busy && now - sentAt > SendTimeout) {

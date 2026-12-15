@@ -26,7 +26,6 @@ internal static class TripleTriadGame {
         var data = Service.DataManager;
         var triad = data.GetExcelSheet<TripleTriad>().Where(r => r.RowId != 0).ToArray();
         var ids = triad.Select(r => r.RowId).ToHashSet();
-        // Exact event IDs only: never match a truncated ID against unrelated NPC event handlers.
         var npcs = data.GetExcelSheet<ENpcBase>()
             .Where(_ => { token.ThrowIfCancellationRequested(); return true; })
             .SelectMany(n => n.ENpcData.Select(e => e.RowId).Where(ids.Contains).Distinct()
@@ -47,7 +46,6 @@ internal static class TripleTriadGame {
                 && float.IsFinite(l.X) && float.IsFinite(l.Z))
                 .Select(l => (Map: l.Map.RowId, Territory: l.Territory.RowId, World: new Vector2(l.X, l.Z)))
                 .Distinct().ToArray();
-            // Multiple scripted placements are not proof of the opponent's static location.
             if (placements.Length != 1) continue;
             var p = placements[0];
             found.Add(new(row.RowId, npc, name, p.Map, p.Territory, p.World,

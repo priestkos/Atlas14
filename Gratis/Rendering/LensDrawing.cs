@@ -68,7 +68,6 @@ public static class LensDrawing {
         if (!compact)
             list.AddText(pos + new Vector2(29 * GratisTheme.ChromeScale, (size.Y - ImGui.GetFontSize()) / 2),
                 ImGui.GetColorU32(GratisTheme.Primary), context.Visibility.EffectiveLens);
-        // The full chip already shows the lens name; only the icon-only variant needs the tooltip.
         if (compact && ImGui.IsItemHovered())
             UiMotion.TooltipText("Lens: " + context.Visibility.EffectiveLens);
     }

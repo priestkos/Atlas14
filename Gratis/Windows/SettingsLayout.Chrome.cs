@@ -48,7 +48,6 @@ public sealed partial class SettingsLayout {
         "Map recolour" or "Glass surfaces" or "Edge feather" or "Conic ring" or "Frame effects" => GratisIcons.Sparkles,
         _ => GratisIcons.Settings,
     };
-    /// <summary>The label the Gratis settings page shows; search matches this, not the catalog label behind it.</summary>
     internal static string RowLabel(SettingsEntry entry) => entry.Path switch {
         "AetheryteChips" => "Nearest aetheryte card",
         "TravelActions" => "Teleport actions",
@@ -61,10 +60,6 @@ public sealed partial class SettingsLayout {
         Vector4 Control)> TestRows = [];
     public Vector4 TestNavigation, TestContent;
 #endif
-    /// <summary>
-    /// Draws catalog rows as label and control. Essentials rows also show the catalog tooltip as a one-line helper
-    /// under the label, and its Look row is the three-look chip selector instead of the visual style combo.
-    /// </summary>
     private bool DrawEntryRows(SystemConfig config, List<SettingsEntry> entries, string id, bool essentials = false,
         List<SettingsPreset>? presets = null, List<SettingsMultiSelect>? multiSelects = null) {
         if (entries.Count == 0 && presets is not { Count: > 0 } && multiSelects is not { Count: > 0 })
@@ -88,7 +83,6 @@ public sealed partial class SettingsLayout {
                 changed |= DrawMultiSelectRow(config, multi, s, stacked, essentials);
         foreach (var entry in entries) {
             ImGui.PushID(entry.Path);
-            // On Essentials the Look row explains the selected look; every other row prints its own description.
             var caption = essentials && entry.Path == "VisualStyle"
                 ? QuickSetupLooks.All[QuickSetupLooks.Current(config)].Blurb : entry.Tooltip;
             ImGui.TableNextRow(0, RowHeight(essentials && caption is not null, s));
@@ -96,7 +90,6 @@ public sealed partial class SettingsLayout {
             ImGui.AlignTextToFramePadding();
             var rowTop = ImGui.GetCursorPosY();
             if (essentials && entry.Path == "VisualStyle") {
-                // The look chips are shorter than the row; label and chips share one inset below the card's top edge.
                 rowTop += MathF.Max(0, (RowHeight(false, s) - (GratisTheme.ControlHeight - 4) * s) / 2);
                 ImGui.SetCursorPosY(rowTop);
             }
@@ -120,7 +113,6 @@ public sealed partial class SettingsLayout {
             var labelMin = ImGui.GetItemRectMin(); var labelMax = ImGui.GetItemRectMax();
 #endif
             if (caption is { } tip) {
-                // Essentials rows print the description under the label, so a tooltip would only repeat it.
                 if (essentials)
                     DrawHelperLine(entry.Path, tip, cellWidth - (inlineToggle ? 52 * s : 0), rowTop, s);
                 else

@@ -54,7 +54,6 @@ public static partial class DrawHelpers {
         if (context.Config.IsGratis) {
             var center = marker.Position + marker.Offset + ImGui.GetWindowPos();
             var half = MarkerVisual.HalfSize(marker);
-            // The rect test is a plain comparison and false for nearly every marker; IsWindowHovered is not.
             marker.IsHovered = !context.QuestLog.InputActive
                 && ImGui.IsMouseHoveringRect(center - half, center + half, false) && ImGui.IsWindowHovered();
         }
@@ -73,10 +72,6 @@ public static partial class DrawHelpers {
         marker.PrimaryText = () => $"[Debug] IconId: {marker.IconId}";
     }
 
-    // Internal so the aethernet map pane draws the main map's markers with the icons the main map shows for them.
-    // 60483-60494 are the game's area-only records: they have no texture of their own, so drawn as they are they
-    // leave a quest circle with nothing in it. Any quest objective's area gets the question mark, accepted or not
-    // (an allied society quest's area can be missing from the accepted list, which left it invisible).
     internal static uint RemapIcon(MarkerInfo marker, bool includeClassic = false) => marker.IconId switch {
         >= 60483 and <= 60494 when includeClassic && !MapDrawContext.Current.Config.IsGratis || marker.IsObjective
             || marker.ObjectiveId is > 0 || marker.MarkerType is MarkerType.Fate or MarkerType.Stellar => QuestionMarkIcon,
@@ -145,7 +140,6 @@ public static partial class DrawHelpers {
 
         var center = marker.Position + marker.Offset + ImGui.GetWindowPos();
         var radius = markerRadius * marker.Scale * MapDrawContext.Current.MapSizeFactor;
-        // Near the feathered edge, clip the circle to the map instead of dropping it.
         var clipped = !MapShape.ContainsSymbol(center, new Vector2(radius + MapDrawContext.Current.GlobalScale));
         var list = ImGui.GetWindowDrawList();
         if (clipped) {
@@ -175,7 +169,6 @@ public static partial class DrawHelpers {
             var scale = MapDrawContext.Current.GlobalScale;
             list.AddCircleFilled(center, radius, fillColor);
             if (AreaCircleColours.IsQuest(marker)) {
-                // A thin dark edge under the outline keeps a quest circle readable on a pale map.
                 list.AddCircle(center, radius, ImGui.GetColorU32(AreaCircleColours.Halo(outline)), 0,
                     (AreaCircleColours.QuestOutlineWidth + 2 * AreaCircleColours.HaloExtra) * scale);
                 list.AddCircle(center, radius, radiusColor, 0, AreaCircleColours.QuestOutlineWidth * scale);
@@ -217,7 +210,6 @@ public static partial class DrawHelpers {
         }
 
         DrawRadiusUnderlay(marker);
-        // An icon with a soft plate in its art keeps the plate as its edge: the contour would turn it into a black box.
         if (MapDrawContext.Current.Config.IsGratis && !MapDrawContext.Current.IconPlated(marker.IconId)) {
             var list = ImGui.GetWindowDrawList();
             var step = MapDrawContext.Current.GlobalScale;

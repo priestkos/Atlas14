@@ -51,7 +51,6 @@ public static class MapShape {
     public static bool Contains(Vector2 screenPoint) {
         var feather = FeatherWidth;
         if (feather > 0) {
-            // ContainsSymbol(point, zero) tests the same point at all four corners; once is the same answer.
             var (featherMin, featherMax) = Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
             return FeatheredMapDrawing.Depth(screenPoint, featherMin, featherMax, Rounding(featherMax - featherMin))
                 >= feather;

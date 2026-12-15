@@ -94,7 +94,6 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
         queryEmptyBeforeInput = query.Length == 0;
         var field = TextField.Draw(queryInputId, ref query, new(FieldFaces.Palette, size, s));
         ClearBounds = field.ClearBounds;
-        // The clear button only exists while there is text, so closing is left to the toolbar button and Esc.
         if (field.Cleared)
             SetQuery("");
         Search(MapDrawContext.Current.Config);
@@ -132,7 +131,6 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
     public IReadOnlyList<PaletteExpansion> Expansions => expansions;
     public Vector2 FirstResultCenter { get; private set; }
     public Vector2 ConfirmationCenter { get; private set; }
-    // Backspace that empties the field this frame must not also step back out of an expansion.
     private bool queryEmptyBeforeInput = true;
     private bool Home => string.IsNullOrWhiteSpace(query);
     public void BrowseExpansion(uint? id) {
@@ -363,7 +361,6 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
         message = MapDrawContext.Current.Assistance?.CanOffer(place) == true
             ? MapDrawContext.Current.Assistance.Request(place, confirmed) : source.Teleport(place, confirmed);
         confirming = message.StartsWith("Confirm ", StringComparison.Ordinal) ? place : null;
-        // Collapse once travel is under way: a plain teleport, or a guided trip that has started (teleport or not).
         if (message.Length == 0 || message == "Teleport requested."
             || confirming == null && MapDrawContext.Current.Assistance?.GuideTarget?.Id == place.Id)
             Close();

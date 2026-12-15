@@ -9,10 +9,6 @@ using Lumina.Data.Files;
 namespace Gratis.Rendering;
 
 internal sealed partial class DalamudMapDrawContext {
-    // Icon id -> whether its art has a soft plate. Each icon is read once, off the draw thread, from the game files on
-    // the CPU (no texture readback), so the first frames that show an icon may still draw its contour. Reads run one
-    // at a time, so a first map open queues them instead of starting a burst of file reads, and unloading cancels the
-    // rest. The result is kept for the session: an icon a mod swaps mid-session is checked again after a reload.
     private readonly ConcurrentDictionary<uint, bool> iconPlates = new();
     private readonly SemaphoreSlim iconPlateReads = new(1, 1);
     private readonly CancellationTokenSource iconPlateCancel = new();
@@ -58,6 +54,5 @@ internal sealed partial class DalamudMapDrawContext {
         }
     }
 
-    // Called from Dispose: no new reads start, queued ones give up, and the one in flight stops logging.
     private void CancelIconPlateReads() => iconPlateCancel.Cancel();
 }

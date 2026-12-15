@@ -69,8 +69,6 @@ public static partial class ChromeControls {
         var list = ImGui.GetWindowDrawList();
         var s = scale ?? GratisTheme.ChromeScale;
         using var motion = UiMotion.Control(list, pos, pos + size);
-        // A toggle passes its state here rather than calling Feedback a second time on the same item: two calls with
-        // different targets share one animated value and keep restarting it, so the toggle would never light.
         Feedback(list, pos, pos + size, selected, scale: s, radius: radius);
         GratisIcons.Draw(list, pos + size / 2, glyph, iconColor ?? GratisTheme.Secondary, GratisTheme.IconSize * s);
         Tooltip(label, scale: s, windowBounds: windowBounds);
@@ -108,7 +106,6 @@ public static partial class ChromeControls {
         var regionMin = new Vector2(region.X, region.Y);
         var regionMax = new Vector2(region.Z, region.W);
         if (meta == null && rows == null && string.IsNullOrEmpty(shortcut) && label.IndexOf('\n') is var split and > 0) {
-            // Draw splits at the first newline into a title card, so measure it the same way.
             meta = label[(split + 1)..];
             label = label[..split];
         }
@@ -116,7 +113,6 @@ public static partial class ChromeControls {
         var padding = ImGui.GetStyle().WindowPadding;
         var wrap = MathF.Max(1, MathF.Min(360 * s, regionMax.X - regionMin.X - padding.X * 2));
         var card = meta != null || rows != null;
-        // A hair of slack on the measured size: a tooltip a pixel narrower than its text clips the last glyph, but more shows as a gap on the right.
         var size = (card ? HintCard.Measure(label, meta, rows, wrap, s) : ImGui.CalcTextSize(text, false, wrap))
             + padding * 2 + new Vector2(2, 2) * s;
         LastTooltipBounds = ChromePopoverMath.Place(bounds, size, regionMin, regionMax, 4 * s);
@@ -129,7 +125,6 @@ public static partial class ChromeControls {
     }
 
     public static string FitLabel(string text, float width) {
-        // Half a pixel of tolerance: callers size boxes to the measured text, so equality is the common case.
         if (ImGui.CalcTextSize(text).X <= width + .5f)
             return text;
         const string ellipsis = "\u2026";

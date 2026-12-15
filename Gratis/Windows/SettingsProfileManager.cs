@@ -28,14 +28,12 @@ public static class ProfileManager {
         return slot;
     }
 
-    /// <summary>Applies a stored profile and keeps the previous settings for one undo. -1 if unreadable.</summary>
     public static int Apply(SystemConfig config, int slot) {
         var set = config.ProfileOptions;
         if (set.Find(slot) is not { } profile || !ProfileCodec.TryDecode(profile.Data, out var data, out _))
             return -1;
         var before = ProfileCodec.Encode("Before profile", ProfileCodec.Capture(config));
         var changed = ProfileCodec.Apply(config, data!);
-        // A no-op apply must not replace the undo point with the already-applied state.
         if (changed > 0)
             set.Undo = before;
         return changed;
@@ -50,7 +48,6 @@ public static class ProfileManager {
         return true;
     }
 
-    /// <summary>True when the current settings differ from the defaults and match no saved profile.</summary>
     public static bool HasUnsavedChanges(SystemConfig config) {
         var current = ProfileCodec.Capture(config);
         if (current.Count == 0)
@@ -70,7 +67,6 @@ public static class ProfileManager {
         return true;
     }
 
-    /// <summary>Puts every portable setting back to its default, keeping one undo point. Returns how many changed.</summary>
     public static int RevertToDefaults(SystemConfig config) {
         var before = ProfileCodec.Encode("Before revert", ProfileCodec.Capture(config));
         var changed = ProfileCodec.Apply(config, new ProfileData("Defaults", []));

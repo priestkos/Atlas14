@@ -106,7 +106,6 @@ public sealed partial class PaletteOverlay {
 
         if (expansion == null) {
             if (scope == 0) {
-                // Each block appears only when it has something in it, always in this order.
                 if (nearby.Any(found => found.HasValue)) {
                     Section("Nearby", scale, GratisIcons.LocateFixed);
                     if (DrawNearby(config, scale, columns, width))
@@ -167,7 +166,6 @@ public sealed partial class PaletteOverlay {
         ImGui.Dummy(Vector2.Zero);
     }
 
-    // The expansion's heading is also the way back: an arrow, the name, and where it leads.
     private bool DrawBackHeader(string name, float scale) {
         var position = ImGui.GetCursorScreenPos();
         var size = new Vector2(ImGui.GetContentRegionAvail().X, GratisTheme.ControlHeight * scale);
@@ -231,7 +229,6 @@ public sealed partial class PaletteOverlay {
         }
     }
 
-    // Each card carries the game's own marker icon, drawn large when the place has no art of its own.
     private static readonly (string Title, string Query, uint Icon)[] NearbyCards = [
         ("Nearest aetheryte", "aetheryte", 60453),
         ("Nearest market board", "market board", 60460),
@@ -247,9 +244,6 @@ public sealed partial class PaletteOverlay {
                 is not { Length: > 0 } found)
                 continue;
             cards[i] = found[0];
-            // The map's own markers are named for what they are ("aetheryte", "Market"), which says nothing about
-            // where. The index knows each aetheryte and aethernet shard by name, so a card for a place near one is
-            // titled with it. The aetheryte card only trusts a shard standing right at the marker.
             nearbyTitles[i] = i == 0 && found[0].Place.Kind == PlaceKind.Marker
                 ? NearestShard(entries, found[0].Place, 40) : i == 1 ? NearestShard(entries, found[0].Place, 150) : null;
         }
@@ -276,7 +270,6 @@ public sealed partial class PaletteOverlay {
     private bool DrawNearby(MapDrawingConfig config, float scale, int columns, float width) {
         var start = ImGui.GetCursorScreenPos();
         var gap = GratisTheme.Gap * scale;
-        // A card with nothing to go to is not drawn; the others close up and share the row.
         var shown = Enumerable.Range(0, NearbyCards.Length).Where(i => nearby[i].HasValue).ToArray();
         columns = Math.Max(1, Math.Min(columns, shown.Length));
         var cardSize = new Vector2((width - (columns - 1) * gap) / columns, NearbyCardHeight * scale);
@@ -372,7 +365,6 @@ public sealed partial class PaletteOverlay {
             GratisTheme.Radius.Card * scale, ImDrawFlags.RoundCornersBottom);
         if (tag.Length > 0)
             using (MapDrawContext.Current.GetChromeFont(GratisTheme.SmallTextSize * scale, ChromeFontRole.Chip)?.Push()) {
-                // A dark pill and white text: coloured text alone vanishes over busy artwork.
                 var label = TextDrawing.Measure(tag);
                 var pill = min + new Vector2(10, 10) * scale;
                 var pillSize = label + new Vector2(16, 8) * scale;
@@ -380,7 +372,6 @@ public sealed partial class PaletteOverlay {
                     GratisTheme.Radius.Pill(pillSize));
                 TextDrawing.Draw(list, pill + new Vector2(8, 4) * scale, ImGui.GetColorU32(GratisTheme.Primary), tag);
             }
-        // The name and its detail line form one tight group pinned bottom-left.
         float titleHeight, subtitleHeight;
         using (MapDrawContext.Current.GetChromeFont(GratisTheme.TextSize * scale, ChromeFontRole.Body)?.Push())
             titleHeight = ImGui.GetTextLineHeight();
@@ -401,15 +392,12 @@ public sealed partial class PaletteOverlay {
             if (crest.Ready) {
                 var crestSize = new Vector2(crest.Width, crest.Height)
                     * (28 * scale / Math.Max(crest.Width, crest.Height));
-                // The crest sits above the name, which leaves the count free to align right.
                 var crestMin = min + new Vector2(12 * scale, titleTop - 8 * scale - crestSize.Y);
                 list.AddImage(crest.Handle, crestMin, crestMin + crestSize);
             }
         }
         var opacity = UiMotion.Value(ImGui.GetID("##browser-accent"), 7, active ? 1 : 0, initial: 0);
         if (opacity > .001f) {
-            // Only the keyboard-selected card slides; a hovered card is outlined where it is. The slide shares one
-            // animated position, so two active cards would drag each other's outline away.
             var indicator = active && slide ? UiMotion.Selection(selectionMotionKey, min) : min;
             list.AddRect(indicator, indicator + size, ImGui.GetColorU32(accent with { W = opacity }),
                 GratisTheme.Radius.Card * scale, 0, 1.5f * scale);

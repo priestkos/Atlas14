@@ -25,7 +25,6 @@ public sealed unsafe class ZoneSwitchController : IDisposable {
     private static double Now => (double)Stopwatch.GetTimestamp() / Stopwatch.Frequency;
 
     public ZoneSwitchController() {
-        // Plugin construction runs off-thread; defer ObjectTable.LocalPlayer reads to OnUpdate.
         loggedIn = Service.ClientState.IsLoggedIn;
         lastEventTerritory = Service.ClientState.TerritoryType;
         initialPending = true;
@@ -178,7 +177,6 @@ public sealed unsafe class ZoneSwitchController : IDisposable {
                     || agent->SelectedTerritoryId != input.CurrentTerritoryId) {
                     if (now - retryStarted >= ReadyTimeout) {
                         Finish("skipped: native selection did not update");
-                        // Without this the "current-map" check re-arms the same switch, ten calls a second, forever.
                         Remember(input);
                     }
                     return;

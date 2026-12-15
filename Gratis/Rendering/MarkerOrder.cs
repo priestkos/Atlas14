@@ -2,7 +2,6 @@ using Gratis.Classes;
 
 namespace Gratis.Rendering;
 
-// Paint priority deliberately does not use IsProtected (which controls clustering).
 public static class MarkerOrder {
     public static int Tier(MarkerInfo marker) {
         var family = MarkerIcon.Family(marker);

@@ -43,7 +43,6 @@ public static class TravelPopoverMath {
                 crowded = rect;
             }
         }
-        // Small windows can leave no clear spot. A card the user asked for may cover some chrome; a click must not do nothing.
         return best != Vector4.Zero || !allowOverlap ? best : crowded;
     }
 

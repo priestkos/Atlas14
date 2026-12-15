@@ -14,7 +14,6 @@ public sealed class SettingsProfileSet {
     public const int Limit = 5;
     public const int MaxData = 24000;
     public List<SettingsProfile> Profiles = [];
-    // The settings as they were just before the last profile was applied.
     public string Undo = "";
 
     public SettingsProfile? Find(int slot) {

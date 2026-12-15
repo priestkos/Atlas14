@@ -18,6 +18,5 @@ internal sealed class NativeMapSound {
         return original;
     }
 
-    // A new addon instance must never inherit the previous instance's saved flags.
     public void Forget() => owned = false;
 }

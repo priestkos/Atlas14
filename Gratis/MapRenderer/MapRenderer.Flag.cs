@@ -5,7 +5,6 @@ using Gratis.Classes;
 namespace Gratis.MapRenderer;
 
 public partial class MapRenderer {
-    // Tracked instance quests: the game marks only the instance map, so the entry NPC gets the quest's own icon here.
     private unsafe void DrawQuestEntries() {
         var agent = AgentMap.Instance();
         if (agent == null || Rendering.MapDrawContext.Current.QuestLogSource?.Snapshot is not { Status: Rendering.QuestLogStatus.Ready } snapshot)

@@ -17,7 +17,6 @@ public static class WeatherForecast {
         }
     }
 
-    // Zero slots are padding; populated sheet rates are cumulative, not weights.
     public static bool ValidRates(IReadOnlyList<(byte Rate, uint WeatherId)> rows) {
         byte previous = 0;
         foreach (var (rate, id) in rows) {
@@ -38,7 +37,6 @@ public static class WeatherForecast {
     public static string Line(string current, string next, long seconds) =>
         $"Now: {current}, next: {next} in {seconds / 60}m {seconds % 60:00}s";
 
-    // A bounded forecast: at most 100 windows (about 39 real hours), including zones with fixed weather.
     public static (uint Weather, long At)? NextChange(IReadOnlyList<(byte Rate, uint WeatherId)> rows, long unix) {
         var current = Pick(rows, Target(unix));
         if (current == 0) return null;

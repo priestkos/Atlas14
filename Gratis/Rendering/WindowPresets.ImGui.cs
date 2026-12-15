@@ -36,14 +36,11 @@ public sealed partial class WindowPresetController {
         var scale = MapDrawContext.Current.GlobalScale;
         var preset = settings.Find(Pending);
         var area = window.MoveWorkAreaAt(preset?.ScreenCenter ?? config.WindowPosition + config.WindowSize / 2);
-        // A minimized game can briefly report no drawable area. Do not overwrite saved geometry.
         if (!DisplayGeometry.ValidArea(area))
             return;
         var busy = moving || ImGui.IsAnyMouseDown() || ImGui.IsAnyItemActive();
         var applied = ApplyPending(config, area, window.MinimumWindowSize, busy);
         if (!busy && !applied && (!observed || area != lastArea || scale != lastScale)) {
-            // Existing saved windows may intentionally be narrower than the interactive resize minimum.
-            // Preserve them on first observation; enforce the DPI minimum on subsequent transitions.
             var minimum = observed || settings.Presets.Count > 0 ? window.MinimumWindowSize : Vector2.One;
             var geometry = WindowPresetMath.Clamp(new(config.WindowPosition, config.WindowSize), area, minimum);
             applied = geometry.Position != config.WindowPosition || geometry.Size != config.WindowSize;
@@ -66,11 +63,6 @@ public sealed partial class WindowPresetController {
     private bool? dutyObserved;
     private WindowGeometry? beforeDuty;
 
-    /// <summary>
-    /// Switches geometry when the player enters or leaves a duty while the map is open. Entering queues the duty
-    /// preset; leaving queues the open-at preset, or puts the window back where it was before the duty. Returns true
-    /// when it restored geometry directly this frame.
-    /// </summary>
     private bool ObserveDuty(SystemConfig config, WindowPresetSettings settings, bool inDuty) {
         if (dutyObserved is not { } was) {
             dutyObserved = inDuty;
@@ -107,7 +99,6 @@ public sealed partial class WindowPresetController {
         return true;
     }
 
-    /// <summary>Resets the window to its default geometry on the game's main screen, where it can always be seen.</summary>
     public void ResetCurrent(SystemConfig config) {
         var viewport = ImGui.GetMainViewport();
         ResetGeometry(config, new(viewport.WorkPos, viewport.WorkPos + viewport.WorkSize),

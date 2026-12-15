@@ -2,11 +2,6 @@ using System.Numerics;
 
 namespace Gratis.Rendering;
 
-/// <summary>
-/// Lights the destination the aethernet window is pointing at on the Gratis map. A pan only: it never zooms and never
-/// includes the player. It lets go of the view the moment the pointer leaves the row, so hovering a list leaves no
-/// trace on the map.
-/// </summary>
 public sealed class AethernetSpotlight {
     private static readonly SpotlightOptions Options = new(Dim: .22f, Pulse: true, Seconds: 60, DistanceChip: false,
         GuideLine: false, MaxZoomMultiplier: 1);
@@ -30,7 +25,6 @@ public sealed class AethernetSpotlight {
             target = request.Target;
             return;
         }
-        // Another map, no position or the style cannot spotlight: let go of the previous one instead of leaving it lit.
         Release(frame, now);
     }
 
@@ -38,7 +32,6 @@ public sealed class AethernetSpotlight {
         if (active == 0)
             return;
         active = 0;
-        // Only end a spotlight this window began; a quest or search spotlight started since stays alone.
         if (frame.Spotlight.Active && frame.Spotlight.Request is { Source: SpotlightSource.Search } request
             && request.Target == target)
             frame.Spotlight.End(now, "aethernet: pointer left the row");

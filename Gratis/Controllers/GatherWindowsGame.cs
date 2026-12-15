@@ -4,10 +4,6 @@ using Lumina.Excel.Sheets;
 
 namespace Gratis.Controllers;
 
-/// <summary>
-/// Reads a node's timed windows from GatheringPointTransient. The sheet is 1:1 with GatheringPoint, so the join key
-/// is the object's BaseId (not GatheringPointBase). 65535 means no window. Game-only; the maths is GatherWindow.
-/// </summary>
 public static class GatherWindowsGame {
     public static GatherSlot[]? Load(uint gatheringPointId) {
         var transients = Service.DataManager.GetExcelSheet<GatheringPointTransient>();

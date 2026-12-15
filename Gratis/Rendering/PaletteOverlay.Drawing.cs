@@ -10,8 +10,6 @@ using Dalamud.Bindings.ImGui;
 namespace Gratis.Rendering;
 
 public sealed partial class PaletteOverlay {
-    // A pill only appears where it adds something the row does not already show. The kind of an ordinary place is
-    // carried by its icon.
     private static string PlaceStatus(PlaceResult result) {
         if (result.Place.Kind != PlaceKind.Aetheryte)
             return result.Place.Kind == PlaceKind.Action ? "Action" : "";
@@ -20,7 +18,6 @@ public sealed partial class PaletteOverlay {
     }
 
     private readonly PlaceTooltip placeTooltip = new();
-    // One height for Home and for search, so the panel's lower edge stays put while the player types.
     private const float PanelHeight = 740;
     private uint selectionMotionKey;
     public void Draw(MapDrawingConfig config) {
@@ -33,7 +30,6 @@ public sealed partial class PaletteOverlay {
         Search(config);
         var scale = GratisTheme.ChromeScale;
         var (min, max) = ChromeLayout.SafeBounds();
-        // The location card can be taller than the toolbar beside it: keep the panel below it instead of over it.
         var card = LocationMenuDrawing.CardBounds;
         var anchorBottom = FieldBounds.Z > FieldBounds.X ? FieldBounds.W : MapToolbarDrawing.LastBounds.W;
         if (card.Z > card.X && card.Y < anchorBottom && card.W > min.Y)
@@ -332,13 +328,11 @@ public sealed partial class PaletteOverlay {
         else
             DrawKindIcon(result.Place, list, start + new Vector2(21, 26) * scale, GratisTheme.IconSize * scale);
         var textMin = start + new Vector2(imageWidth > 0 ? imageWidth + 18 * scale : 40 * scale, 9 * scale);
-        // Aetheryte rows carry no expansion name or chevron: the status pill alone sits on the action's centre line.
         var aetheryte = result.Place.Kind == PlaceKind.Aetheryte;
         var textMax = start + new Vector2(rowWidth - buttonWidth - (buttonWidth == 0 ? 14 : 8) * scale, rowHeight);
         var text = rowNames.Text(result, results);
         var textWidth = MathF.Max(0, textMax.X - textMin.X);
         list.PushClipRect(textMin, Vector2.Max(textMin + Vector2.One, textMax), true);
-        // The expansion is named on a row only when the list mixes expansions; inside one expansion it is redundant.
         var showExpansion = !aetheryte && !browse && !rowNames.SharedExpansion(results);
         var nameCut = PaletteRowDrawing.TextPair(list, textMin, textWidth, text.Name,
             text.Distance.Length > 0 ? text.Distance : text.Identifier, scale, rowNames);
@@ -359,7 +353,6 @@ public sealed partial class PaletteOverlay {
                 rowNames.Fit(text.Coordinates, MathF.Max(0, pillMin.X - textMin.X - 12 * scale), secondary: true));
         }
         list.PopClipRect();
-        // Only text that was actually cut off needs the tooltip; everything else is already printed on the row.
         if (hovered && (nameCut || detailCut))
             placeTooltip.Show(nameCut ? text.Name : text.Detail, nameCut && detailCut ? text.Detail : "");
         if (buttonWidth > 0) {

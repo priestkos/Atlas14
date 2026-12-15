@@ -4,7 +4,6 @@ using System.Text;
 
 namespace Gratis.Rendering;
 
-/// <summary>Title case for place and NPC names the game stores in lowercase. Results are cached, so drawing allocates once.</summary>
 public static class QuestLogTitleCase {
     private static readonly HashSet<string> Small = new(StringComparer.OrdinalIgnoreCase)
         { "of", "the", "and", "in", "on", "at", "to", "for", "a", "an", "by", "de", "du", "la", "le" };
@@ -27,7 +26,6 @@ public static class QuestLogTitleCase {
         var i = 0;
         while (i < text.Length) {
             if (!char.IsLetter(text[i])) {
-                // A word starts after a space, a hyphen, an opening bracket or a slash, never after an apostrophe.
                 start = text[i] is ' ' or '-' or '(' or '/' or '"' or '“' or '\n';
                 result.Append(text[i++]);
                 continue;

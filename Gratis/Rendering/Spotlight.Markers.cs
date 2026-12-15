@@ -16,7 +16,6 @@ public sealed partial class Spotlight {
         || MarkerRelevance.IsProtected(marker) || PlayerDrawing.IsPlayerMarker(marker)
         ? 1 : 1 - (HideOthers ? float.Lerp(.6f, .94f, HideAmount) : .6f) * Opacity;
 
-    // Full for the first couple of seconds, then eases back to the ordinary dimmed level.
     private float HideAmount => Math.Clamp(1 - (Age - HideSeconds) / HideEase, 0, 1);
 
     public float MarkerBreath(MarkerInfo marker) => Matches(marker) && Pulse

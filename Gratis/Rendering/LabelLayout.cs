@@ -43,9 +43,6 @@ public static class LabelLayout {
         min.X < otherMax.X + margin && max.X > otherMin.X - margin
         && min.Y < otherMax.Y + margin && max.Y > otherMin.Y - margin;
 
-    // A label keeps the position it last used while that position still fits, so a label on the edge of an icon
-    // does not flip between positions every frame while the map scrolls under a moving character. It returns to
-    // its native anchor only after that anchor has been free for ReturnFrames in a row.
     private const int ReturnFrames = 30;
     private const int ForgetFrames = 8;
     private struct Memory { public int Index; public int NativeFree; public int LastFrame; }
@@ -65,8 +62,6 @@ public static class LabelLayout {
         Gratis.Classes.MapShape.ContainsSymbol(candidate + size / 2, size / 2 + Vector2.One)
         && !Collides(candidate - Vector2.One, candidate + size + Vector2.One);
 
-    // Try the remembered position, then the native anchor and nearby positions. With hiding disabled,
-    // retain the native position if every candidate is occupied. A key of 0 means no memory.
     public static bool Place(ref Vector2 position, Vector2 size, bool hideOverlapping, int key = 0) {
         EnsureFrame();
         var origin = position;

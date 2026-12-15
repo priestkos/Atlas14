@@ -47,7 +47,6 @@ public static partial class Configuration {
                 return dataObject;
             }
             catch (IOException e) {
-                // Locked or unreadable, not corrupt: run on defaults in memory and leave the file alone.
                 var localLog = pluginInterface.Create<LogWrapper>();
                 localLog?.Log.Error(e, $"Could not read file {filePath}, using defaults without overwriting it.");
                 return new T();
@@ -81,7 +80,6 @@ public static partial class Configuration {
             File.Copy(path, $"{path}.bad-{DateTime.Now:yyyyMMdd-HHmmss}", true);
         }
         catch {
-            // best effort; the caller carries on with defaults either way
         }
     }
 

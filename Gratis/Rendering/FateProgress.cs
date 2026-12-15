@@ -16,10 +16,8 @@ public readonly record struct FateSnapshot(FateProgressState State, int Progress
 public readonly record struct FateDisplay(FateProgressState State, float Fraction, string Text, bool HasBonus = false);
 
 public static class FateProgress {
-    // Called at snapshot refresh, never from the per-marker drawing loop.
     public static FateDisplay Evaluate(FateSnapshot snapshot) {
         var progress = Math.Clamp(snapshot.Progress, 0, 100);
-        // A bonus only matters while the FATE can still be joined or finished.
         var bonus = snapshot.HasBonus && snapshot.State is FateProgressState.Preparing or FateProgressState.Active;
         var text = snapshot.State switch {
             FateProgressState.Preparing => "Preparing",
@@ -44,7 +42,6 @@ public static class FateProgress {
     public static void Draw(MarkerInfo marker) {
         var context = MapDrawContext.Current;
         if (!context.Config.IsGratis) return;
-        // Flat markers draw their own badge with the hover-scaled radius; game icons get it here.
         if (!MarkerVisual.UseFlatMarker(marker))
             FateBonusBadge.DrawOnIcon(marker);
         if (!context.Config.Markers.ShowFateProgress
@@ -53,7 +50,6 @@ public static class FateProgress {
         var half = MarkerVisual.HalfSize(marker);
         var center = marker.Position + marker.Offset + ImGui.GetWindowPos();
         var scale = context.GlobalScale;
-        // Inside the existing protected marker footprint: no new collisions or hover target.
         var min = center + new Vector2(-half.X * .7f, half.Y - 3 * scale);
         var max = center + new Vector2(half.X * .7f, half.Y);
         if (!MapShape.ContainsSymbol(center, half)) return;

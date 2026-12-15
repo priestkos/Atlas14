@@ -10,10 +10,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Gratis.Windows;
 
-/// <summary>
-/// The "Import from Mappy" block under Settings > Profiles. The button reads the file once, on click; this shows what
-/// it found and asks for one confirming click. Nothing here runs unless the user pressed the button.
-/// </summary>
 internal static class MappyImportPanel {
     private const double NoticeSeconds = 6;
     private const string ConfirmKey = "mappy-import";
@@ -23,7 +19,6 @@ internal static class MappyImportPanel {
     private static double noticeUntil;
     private static int lastDrawnFrame = -10;
 
-    /// <summary>True while the preview is open, so the other import button steps aside.</summary>
     public static bool Open => found != null;
 
     public static void Reset() {
@@ -32,7 +27,6 @@ internal static class MappyImportPanel {
         confirm.Clear();
     }
 
-    /// <summary>The button was pressed: read the file now and show what came of it.</summary>
     public static void Scan(SystemConfig config) {
         Show(MappyImport.Scan(config));
     }
@@ -56,7 +50,6 @@ internal static class MappyImportPanel {
         }
     }
 
-    // Test hooks: where the buttons were last drawn, and the armed state.
     internal static Vector4 ButtonBounds, ImportBounds;
     internal static Vector4 ItemBounds() {
         var (min, max) = (ImGui.GetItemRectMin(), ImGui.GetItemRectMax());
@@ -73,10 +66,7 @@ internal static class MappyImportPanel {
 
     private static string Settings(int count) => count == 1 ? "1 setting" : $"{count} settings";
 
-    /// <summary>Draws the notice or the preview. Returns true when the import changed the settings.</summary>
     public static bool Draw(SystemConfig config, float half, float? scale, Action<string> say) {
-        // Leaving the page (another tab, a hidden group) closes the preview and its armed click, so coming back
-        // never finds a stale, one-click import waiting.
         var frame = ImGui.GetFrameCount();
         if (frame - lastDrawnFrame > 1 && found != null)
             Reset();

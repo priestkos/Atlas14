@@ -31,7 +31,6 @@ public static class FeedbackSender {
 
     public const int MaxContact = 40;
 
-    // Control characters and newlines are dropped, then the result is trimmed and cut to the relay's limit.
     public static string CleanContact(string? contact) {
         if (string.IsNullOrEmpty(contact))
             return "";

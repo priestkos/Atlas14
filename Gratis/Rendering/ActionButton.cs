@@ -27,7 +27,6 @@ public readonly record struct ActionProfile {
     public Vector4 HoverFill { get; init; }
     public Vector4 Border { get; init; }
     public Vector4 Ink { get; init; }
-    // The label colour while hovered; transparent (the default) keeps Ink.
     public Vector4 HoverInk { get; init; }
     public Vector4 IconInk { get; init; }
     public Vector4 TrailingInk { get; init; }
@@ -79,7 +78,6 @@ public static class ActionFaces {
         Fill = GratisTheme.Crystal with { W = .20f }, HoverFill = GratisTheme.Crystal with { W = .30f },
         Border = GratisTheme.Crystal with { W = .45f }, Ink = GratisTheme.Primary,
     };
-    // The quest summary's footer buttons rest as quiet grey; each takes the colour of what it does on hover.
     public static readonly ActionProfile QuestMap = new() {
         Height = GratisTheme.ControlHeight, Radius = GratisTheme.Radius.Control,
         Fill = new Vector4(1, 1, 1, .07f), HoverFill = GratisTheme.WarmAccent with { W = .24f },
@@ -136,8 +134,6 @@ public sealed class ActionLabelCache {
 public static class ActionButton {
     public static bool Draw(string id, string label, in ActionOptions options) {
         var face = options.Profile;
-        // IdSuffix is the caller's cached complete ID, including its suffix. Never concatenate here
-        // or push another ID scope: native focus and motion must keep their original keys.
         id = options.IdSuffix ?? id;
         var dim = !options.Enabled && face.Disabled == ActionDisabled.Dim;
         var disabled = face.DisabledScope || !options.Enabled && !dim;

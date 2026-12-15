@@ -90,7 +90,6 @@ public sealed class MapMotion {
                 || marker.IsFlag))
             return;
         var position = marker.Position / marker.Scale;
-        // A marker with an id is the same marker wherever it moves; only id-less ones (the flag) key on position.
         var id = marker.ObjectiveId ?? marker.DataId;
         var key = ((ulong)(id ?? 0) << 32) ^ ((ulong)marker.MarkerType << 56);
         if (id is null)
@@ -98,7 +97,6 @@ public sealed class MapMotion {
         var now = ImGui.GetTime();
         var found = observations.TryGetValue(key, out var previous);
         var pinged = found ? previous.Pinged : double.NegativeInfinity;
-        // One ping per marker per ping length: a marker whose state keeps changing must not stack rings every frame.
         if ((found ? previous.Icon != marker.IconId || previous.Revision != marker.MotionRevision
                 : ImGui.GetFrameCount() > firstFrame)
             && now - pinged >= MapDrawContext.Current.Config.Motion.PingSeconds) {

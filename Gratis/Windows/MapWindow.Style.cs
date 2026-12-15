@@ -19,7 +19,6 @@ public partial class MapWindow {
         Rendering.MapDrawContext.Current.Blur.BeginFrame(ImGui.GetFrameCount());
         if (System.SystemConfig.LockWindow || System.SystemConfig.IsGratis || System.SystemConfig.ClassicMoveHandle)
             Flags |= ImGuiWindowFlags.NoMove;
-        // The corners resize through the frame's own grab zones, which replace ImGui's grip and edge resizing.
         if (Rendering.MoveHandleInput.EdgesEnabled(System.SystemConfig))
             Flags |= ImGuiWindowFlags.NoResize;
         pushedGripColors = 0;
@@ -27,8 +26,6 @@ public partial class MapWindow {
         if (pushedChromeStyles) {
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0);
-            // ImGui sizes the corner resize zones from the window rounding. The frame is drawn by Gratis, so the
-            // rounding is only a hit-size knob here: raise it so the corners are easier to grab.
             ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding,
                 MathF.Max(System.SystemConfig.FlatCornerRadius, 26) * ImGuiHelpers.GlobalScale);
         }

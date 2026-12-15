@@ -51,7 +51,6 @@ public sealed partial class AethernetPanel {
     private void DrawGratisContents(ImDrawListPtr list, float s, double now) {
         var content = ImGui.GetContentRegionAvail().X;
         DrawTitle(list, content, s);
-        // The pane takes whatever the list column leaves; a window too narrow for both shows the list alone.
         var paneWidth = Map is not null && view.Total > 0 ? AethernetMapLayout.PaneWidth(content, ColumnWidth(s), s) : 0;
         var width = paneWidth > 0 ? ColumnWidth(s) : content;
         var top = ImGui.GetCursorScreenPos();
@@ -116,8 +115,6 @@ public sealed partial class AethernetPanel {
         CardBounds = ItemBounds();
     }
 
-    // The filter box: the settings page's search look (a glyph inside), with the clear button beside it while there is
-    // text. The button sits next to the box, not over it, so a click always reaches it.
     private void DrawFilter(float width, float s) {
         var start = ImGui.GetCursorScreenPos();
         var height = FieldHeight * s;
@@ -154,8 +151,6 @@ public sealed partial class AethernetPanel {
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarSize, 4 * s);
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarRounding, GratisTheme.Radius.Pill(new Vector2(4 * s)));
         using var dim = FrameScopes.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * .55f, Busy);
-        // The child is as wide as the card plus the scrollbar, which sits in the window's padding, so a row is exactly
-        // as wide as the card above it whether or not the list scrolls.
         UiMotion.Child("##aethernet-rows", new(size.X + 4 * s, size.Y),
             ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoScrollWithMouse);
         try {
@@ -167,7 +162,6 @@ public sealed partial class AethernetPanel {
                 return null;
             }
             var width = size.X;
-            // Indexed loops: enumerating an interface list allocates every frame.
             for (var g = 0; g < view.Groups.Count; g++) {
                 var group = view.Groups[g];
                 DrawHeading(group.Title, width, s);
@@ -207,13 +201,10 @@ public sealed partial class AethernetPanel {
             list.AddLine(line, new(start.X + width, line.Y), ImGui.GetColorU32(GratisTheme.Border), s);
     }
 
-    // Draws one row and returns its entry when the pointer is on a choosable one.
     private AethernetEntry? DrawRow(AethernetRow row, float width, float s, double now) {
         var context = MapDrawContext.Current;
         var start = ImGui.GetCursorScreenPos();
         var size = new Vector2(width, RowHeight * s);
-        // Keyed by the destination, not its slot in the game's list: when a refreshed list puts another entry in the
-        // slot a press started on, that press does not carry over to it.
         var id = row.Entry.AetheryteId;
         ImGui.PushID((int)id);
         var clicked = ChromeControls.Button("##aethernet-row", size);
@@ -223,7 +214,6 @@ public sealed partial class AethernetPanel {
         var pointed = ImGui.IsItemHovered();
         if (pointed)
             listPointed = row.Entry;
-        // A marker on the map pointed at counts as pointing at its row (as of the last frame: the map draws after the list).
         var hovered = pointed || row.Enabled && paneHoverId == row.Entry.AetheryteId;
         var pressed = ImGui.IsItemActive();
         var bounds = ItemBounds();
@@ -231,7 +221,6 @@ public sealed partial class AethernetPanel {
         if (bounds.W > bounds.Y)
             rows.Add((row, bounds));
         var selected = row.Enabled && hasSelection && selectedId == row.Entry.AetheryteId;
-        // A click is a press and a release on the same destination, and it must still be one that can be chosen.
         if (clicked && row.Enabled && rowPressedId == id)
             Choose(row, now);
         if (released && rowPressedId == id)
@@ -241,19 +230,14 @@ public sealed partial class AethernetPanel {
             scrollToSelected = false;
         }
         var guided = GuideId != 0 && id == GuideId;
-        // The next stop of a guided journey scrolls into view once per visit; it is never selected for the player.
         if (guided && guideScrolledFor != id) {
-            // A few frames at most: the list's own size is not known on the frame a window opens, so the first ask can
-            // fall short. It ends as soon as the row is in view, and the player's own scrolling is never fought.
             var top = ImGui.GetWindowPos().Y;
             var itemTop = ImGui.GetItemRectMin().Y;
             var itemBottom = ImGui.GetItemRectMax().Y;
-            // A window's first frame lays its items out empty; wait for a real row before judging.
             if (itemBottom - itemTop > 1) {
                 if (itemTop >= top - 1 && itemBottom <= top + ImGui.GetWindowHeight() + 1 || ++guideScrollTries > GuideScrollFrames)
                     guideScrolledFor = id;
                 else {
-                    // The list's scroll state is keyed outside the row's id scope, so ask from outside it.
                     ImGui.PopID();
                     UiMotion.ScrollToItem();
                     ImGui.PushID((int)id);
@@ -274,7 +258,6 @@ public sealed partial class AethernetPanel {
             DrawRowContents(list, row, start, size, s, live && (hovered || selected), guided);
             if (guided)
                 GuideRowBounds = new(start.X, start.Y, start.X + size.X, start.Y + size.Y);
-            // The "Next stop" chip explains itself; the rest of the row only explains a cut-off name.
             if (pointed && guided && guideChip.X < guideChip.Z && ImGui.IsMouseHoveringRect(new(guideChip.X, guideChip.Y),
                 new(guideChip.Z, guideChip.W)))
                 ChromeControls.Tooltip(GuideTip(row));
@@ -289,8 +272,6 @@ public sealed partial class AethernetPanel {
 
     private bool cutOff;
 
-    // The journey's next stop, in the guide's own colour (the crystal accent it uses for its travel step on the map): a
-    // soft fill and a breathing outline. Purely visual; what the row can do is still decided by its status.
     private static void DrawGuideRow(ImDrawListPtr list, Vector2 start, Vector2 size, float s, double now) {
         var pulse = .5f + .5f * MathF.Sin((float)now * 4);
         list.AddRectFilled(start, start + size, ImGui.GetColorU32(GratisTheme.Crystal with { W = .08f + .06f * pulse }),
@@ -350,7 +331,6 @@ public sealed partial class AethernetPanel {
             }
         if (guided)
             using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push()) {
-                // Left of the reason chip when there is one, so a disabled next stop keeps saying why.
                 var chip = Pill.Measure(NextStopText, PillFaces.PaletteRow, s);
                 var right = chipWidth > 0 ? size.X - chipWidth - 4 * s : size.X - 8 * s;
                 var at = start + new Vector2(right - chip.X, (size.Y - chip.Y) / 2);
@@ -374,7 +354,6 @@ public sealed partial class AethernetPanel {
         return message.Length > 0 && now - messageAt < MessageSeconds ? message : "";
     }
 
-    // One line under the list: "Travelling..." once a request is sent, or the reason the last action did not go.
     private static void DrawStrip(ImDrawListPtr list, string text, float width, float s) {
         var context = MapDrawContext.Current;
         ImGui.Dummy(new(0, 6 * s));
@@ -392,7 +371,6 @@ public sealed partial class AethernetPanel {
         ImGui.Dummy(size);
     }
 
-    // The game's crystal: a small cut diamond with a lighter upper facet.
     private static void Crystal(ImDrawListPtr list, Vector2 centre, float radius, Vector4 tint, bool filled) {
         var top = centre - new Vector2(0, radius * 1.3f);
         var right = centre + new Vector2(radius * .9f, 0);

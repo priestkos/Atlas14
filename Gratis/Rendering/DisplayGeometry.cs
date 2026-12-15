@@ -2,9 +2,7 @@ using System.Numerics;
 
 namespace Gratis.Rendering;
 
-/// <summary>Validation shared by monitor recovery and normalized window presets.</summary>
 public static class DisplayGeometry {
-    // Reject transient/minimized and corrupt host measurements before persisting geometry.
     public static bool ValidSize(Vector2 size) => WindowPresetMath.Finite(size)
         && size.X >= 1 && size.Y >= 1 && size.X <= 131072 && size.Y <= 131072;
 

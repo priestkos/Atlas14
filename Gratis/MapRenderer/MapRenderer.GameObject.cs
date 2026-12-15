@@ -36,7 +36,6 @@ public partial class MapRenderer {
         }
 
         var targetId = player.TargetObject?.EntityId;
-        // Same snapshot-then-reverse order as Enumerable.Reverse, into a buffer that is reused between frames.
         gameObjectBuffer.Clear();
         foreach (var tableObject in Service.ObjectTable)
             gameObjectBuffer.Add(tableObject);
@@ -55,7 +54,6 @@ public partial class MapRenderer {
             if (Vector3.Distance(obj.Position, player.Position) >= 150.0f)
                 continue;
 
-            // DrawMapMarker ignores icon 0, so such objects (most NPCs) no longer get a marker and closures built.
             var iconId = GetGameObjectIconId(obj);
             if (iconId is 0)
                 continue;
@@ -69,8 +67,6 @@ public partial class MapRenderer {
 
     private readonly List<IGameObject> gameObjectBuffer = [];
 
-    // Classic keeps its rule: every battle NPC except the hostile combatants the enemy pass draws. Gratis draws only
-    // your pet, party and alliance pets, and striking dummies; other combatants belong to the enemy markers.
     private unsafe bool ShowsBattleNpc(IGameObject obj, IPlayerCharacter player) {
         if (!System.SystemConfig.IsGratis)
             return !(System.SystemConfig.ShowEnemies && obj is IBattleNpc enemy
@@ -107,8 +103,6 @@ public partial class MapRenderer {
         _ => 0
     };
 
-    // Separate from the loop so the closure over obj is only allocated for objects that are drawn, not for every
-    // entry in the object table.
     private void DrawGameObjectMarker(IGameObject obj, uint iconId, uint? targetId, IPlayerCharacter player) {
         var owner = System.SystemConfig.IsGratis && obj.SubKind == (int)BattleNpcSubKind.Pet
             && obj.ObjectKind == ObjectKind.BattleNpc ? PetOwnerOf(obj, player.EntityId) : Rendering.PetOwner.None;
@@ -153,7 +147,6 @@ public partial class MapRenderer {
             ImGui.GetColorU32(System.SystemConfig.RadarOutlineColor));
     }
 
-    // Timed-window line for gathering nodes: Gratis only, off by default, cached per node and rebuilt at 1 Hz.
     private static string? GatherWindowText(IGameObject obj) =>
         System.SystemConfig.IsGratis && System.SystemConfig.Markers.ShowGatherWindows
         && obj.ObjectKind is ObjectKind.GatheringPoint

@@ -8,7 +8,6 @@ namespace Gratis.MapRenderer;
 
 public unsafe partial class MapRenderer {
     private void DrawGroupMembers() {
-        // Looked up once: each lookup per member used to allocate, and empty alliance slots were walked in full.
         var localId = Service.ObjectTable.LocalPlayer?.EntityId;
         var selectedTerritory = AgentMap.Instance()->SelectedTerritoryId;
         foreach (var partyMember in GroupManager.Instance(
@@ -38,7 +37,6 @@ public unsafe partial class MapRenderer {
             });
         }
 
-        // Alliance slots hold nothing outside an alliance, so they are not walked at all.
         if (!GroupManager.Instance()->MainGroup.IsAlliance)
             return;
         foreach (var allianceMember in GroupManager.Instance()->MainGroup.AllianceMembers) {

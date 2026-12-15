@@ -13,7 +13,6 @@ internal static unsafe class PinFlagGame {
         () => AgentMap.Instance() != null,
         (territory, map, world) => {
             var agent = AgentMap.Instance();
-            // Same call as the context menu's "Set flag here": clear the old flag, then place the new one.
             agent->FlagMarkerCount = 0;
             agent->SetFlagMapMarker(territory, map, world.X, world.Y);
         });

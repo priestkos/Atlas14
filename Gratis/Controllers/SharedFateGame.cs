@@ -7,13 +7,7 @@ using Gratis.Rendering;
 
 namespace Gratis.Controllers;
 
-/// <summary>
-/// The Shared FATE panel's data in the running game. It only reads: the agent's tab arrays are filled when the game
-/// itself asks the server for a tab (the game's Shared FATE window does that), and this never opens that window,
-/// requests a tab or hooks anything. Sampled once a second into a plain snapshot, and only while the panel asks.
-/// </summary>
 public sealed unsafe class SharedFateGame : ISharedFateSource {
-    // Bicolor Gemstone, the currency the game's window shows as "Gemstones 182/1,500".
     private const uint BicolorGemstone = 26807;
     private const int MaxTextBytes = 128;
 
@@ -51,7 +45,6 @@ public sealed unsafe class SharedFateGame : ISharedFateSource {
             snapshot = new(++revision, tabs, agent == null ? 0 : agent->TabIndex, gemstones, cap);
         }
         catch (global::System.Exception error) {
-            // Keep the last good snapshot rather than throwing from inside the draw.
             if (!failureLogged) {
                 failureLogged = true;
                 Service.Log.Warning(error, "[Gratis] Could not read the Shared FATE data.");
@@ -64,7 +57,6 @@ public sealed unsafe class SharedFateGame : ISharedFateSource {
         var slots = tab.Zones;
         for (var index = 0; index < slots.Length; index++) {
             ref var zone = ref slots[index];
-            // A slot the game has not filled (or that has nothing to show) has no territory.
             if (zone.TerritoryTypeId == 0)
                 continue;
             zones.Add(new(zone.TerritoryTypeId, zone.DisplayOrder, Text(zone.ZoneName), zone.CurrentRank,
@@ -73,7 +65,6 @@ public sealed unsafe class SharedFateGame : ISharedFateSource {
         return zones;
     }
 
-    // The game's strings are UTF-8 in its own buffers: bound the length and tolerate a null or half-written buffer.
     private static string Text(in Utf8String text) {
         var length = text.StringLength;
         var pointer = text.StringPtr.Value;

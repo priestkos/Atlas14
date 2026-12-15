@@ -8,12 +8,8 @@ public static class MarkerColors {
     public static bool IsCustomPath(string path) => path is
         "OtherPlayerMarkerColor" or "EnemyEngagedMarkerColor" or "EnemyIdleMarkerColor";
 
-    // Only warn for near-invisible alpha, which is unreadable regardless of terrain hue.
-    // Do not guess contrast from a swatch: actual terrain varies across each map.
     public static bool IsUnreadable(Vector4 color) => color.W <= .02f;
 
-    // Priority: need gold > engaged/idle custom fallback. Player party/alliance colours
-    // and explicit special tints win over other-player custom colour. Classic is unchanged.
     public static Vector4 Enemy(MapDrawingConfig config, bool needed, bool engaged) => needed
         ? GratisTheme.WarmAccent : !config.IsGratis ? new(1, 1, 1, .4f)
         : engaged ? config.EnemyEngagedMarkerColor : config.EnemyIdleMarkerColor;

@@ -12,11 +12,6 @@ namespace Gratis.Windows;
 
 public sealed record ProfileData(string Name, Dictionary<string, JsonElement> Values);
 
-/// <summary>
-/// A profile is the set of portable settings that differ from the defaults, shared as a GRATIS1: string.
-/// Only settings in the settings catalog travel, and every value is checked against the live setting's type
-/// and range when read, so a pasted string can never write anything else.
-/// </summary>
 public static class ProfileCodec {
     public const string Prefix = "GRATIS1:";
     private const int MaxJson = 65536, MaxValues = 1024;
@@ -33,7 +28,6 @@ public static class ProfileCodec {
         var entries = SettingsLayout.Entries.Where(e => !Excluded.Contains(e.Path) && !e.Path.StartsWith("Filters.", StringComparison.Ordinal)).GroupBy(e => e.Path)
             .Select(g => g.First()).Where(e => e.Value(defaults) is bool or int or float or string or Enum or Vector2
                 or Vector3 or Vector4).ToList();
-        // The marker options are drawn by the classic tab, not the catalog; they still travel with a profile.
         foreach (var extra in MarkerOptions)
             if (entries.All(e => e.Path != extra.Path))
                 entries.Add(extra);
@@ -159,10 +153,6 @@ public static class ProfileCodec {
         }
     }
 
-    /// <summary>
-    /// Profiles saved before the Reduce motion and Full opacity settings were retired still carry their keys. Reduce
-    /// motion on means Animations Off (the same mapping as a saved config); both retired keys are then dropped.
-    /// </summary>
     private static void MigrateRetired(Dictionary<string, JsonElement> values) {
         if (values.TryGetValue("ReduceMotion", out var reduce) && reduce.ValueKind == JsonValueKind.True)
             values["InterfaceAnimations"] = JsonSerializer.SerializeToElement((int)InterfaceAnimationMode.Off);
@@ -170,7 +160,6 @@ public static class ProfileCodec {
         values.Remove("RestoreOpacityOnHover");
     }
 
-    /// <summary>Reads one value as the setting's own type, or fails. Numbers are clamped to the slider range.</summary>
     internal static bool TryRead(SettingsEntry entry, object like, JsonElement element, out object value) {
         value = like;
         switch (like) {
@@ -180,7 +169,7 @@ public static class ProfileCodec {
             case float when element.ValueKind == JsonValueKind.Number && element.TryGetSingle(out var number)
                 && float.IsFinite(number):
                 value = entry.Path == "FlatMarkerSize"
-                    ? Math.Clamp(number, entry.Minimum / 6, entry.Maximum / .2f) // stored value is the displayed size divided by icon scale
+                    ? Math.Clamp(number, entry.Minimum / 6, entry.Maximum / .2f)
                     : Math.Clamp(number, entry.Minimum, entry.Maximum);
                 return true;
             case int when element.ValueKind == JsonValueKind.Number && element.TryGetInt32(out var whole):
@@ -232,14 +221,12 @@ public static class ProfileCodec {
         return Enum.IsDefined(type, value);
     }
 
-    /// <summary>How many of the profile's settings this build recognises and accepts.</summary>
     public static int Recognised(ProfileData data) {
         var defaults = new SystemConfig();
         return Portable.Count(e => data.Values.TryGetValue(e.Path, out var element)
             && TryRead(e, e.Value(defaults), element, out _));
     }
 
-    /// <summary>Makes the portable settings exactly defaults plus the profile. Returns how many changed.</summary>
     public static int Apply(SystemConfig config, ProfileData data) {
         var defaults = new SystemConfig();
         var changed = 0;
@@ -258,10 +245,6 @@ public static class ProfileCodec {
         return changed;
     }
 
-    /// <summary>
-    /// Sets only the settings the data names and leaves every other setting alone (unlike <see cref="Apply"/>, which
-    /// resets the rest to the defaults). With apply false it only reports. Returns how many settings change.
-    /// </summary>
     public static int Merge(SystemConfig config, ProfileData data, bool apply = true, List<string>? changedPaths = null) {
         var defaults = new SystemConfig();
         var changed = 0;

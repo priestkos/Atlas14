@@ -6,7 +6,6 @@ internal static class MapLayerBlend {
     private static bool Valid(MapLayerPixels layer) => layer.Width > 0 && layer.Height > 0
         && (long)layer.Width * layer.Height * 4 == layer.Rgba.LongLength;
 
-    // An incompatible background must not turn a usable foreground into a blank map.
     public static MapLayerPixels? BlendOrForeground(MapLayerPixels background, MapLayerPixels foreground) {
         if (!Valid(foreground))
             return null;

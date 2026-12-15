@@ -30,10 +30,6 @@ public sealed partial class SettingsLayout {
     public int SelectedSection;
     public static SettingsEntry[] Entries { get; } = CreateEntries();
 
-    /// <summary>
-    /// The Gratis settings page hides Advanced rows until Show advanced is on. A search always finds them, and Classic
-    /// settings show everything. Resets and Find ignore this: they act on every row.
-    /// </summary>
     public static bool HidesAdvanced(SystemConfig config, string search) =>
         config.IsGratis && !config.ShowAdvancedSettings && string.IsNullOrWhiteSpace(search);
 
@@ -55,7 +51,7 @@ public sealed partial class SettingsLayout {
         foreach (var entry in entries)
             entry.Reset(config, defaults);
         if (section == "Map")
-            config.PvpMapOnly = defaults.PvpMapOnly; // a policy with no row: reset still puts it back
+            config.PvpMapOnly = defaults.PvpMapOnly;
         if (section == "Filters" && config.IsGratis) {
             config.ResetFilterBar();
             MapDrawContext.Current?.Visibility.ResetFilters();

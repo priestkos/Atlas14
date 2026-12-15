@@ -6,18 +6,11 @@ using Gratis.Data;
 
 namespace Gratis.Windows;
 
-/// <summary>One checkbox of a multi-select: the catalog bool it flips, the label it shows, and the short form used in the summary.</summary>
 public sealed record SettingsMultiSelectItem(string Path, string Label, string? Summary = null);
 
-/// <summary>A multi-select as data. Every bool it covers becomes an Advanced row.</summary>
 public sealed record SettingsMultiSelectDefinition(string Id, string Section, string Group, string Label, string Tip,
     SettingsMultiSelectItem[] Items, string NoneLabel = "Never");
 
-/// <summary>
-/// A dropdown of checkboxes over raw catalog bools. Nothing is stored: each checkbox reads and writes its own setting
-/// through SettingsEntry.Set, so profiles, resets and Quick setup keep working on the raw rows. The summary shown on
-/// the closed dropdown is built once per combination, so drawing it allocates nothing.
-/// </summary>
 public sealed class SettingsMultiSelect {
     public const int MaxItems = 8;
     private readonly Func<SystemConfig, bool>[] readers;
@@ -32,7 +25,6 @@ public sealed class SettingsMultiSelect {
     public string Label { get; }
     public string Tooltip { get; }
     public string[] ItemLabels { get; }
-    /// <summary>The raw rows, in item order.</summary>
     public SettingsEntry[] Covered { get; }
 
     private SettingsMultiSelect(SettingsMultiSelectDefinition definition, SettingsEntry[] covered,
@@ -55,7 +47,6 @@ public sealed class SettingsMultiSelect {
 
     public bool IsOn(SystemConfig config, int item) => readers[item](config);
 
-    /// <summary>Bit i is set while item i is on.</summary>
     public int Mask(SystemConfig config) {
         var mask = 0;
         for (var i = 0; i < readers.Length; i++)
@@ -63,10 +54,8 @@ public sealed class SettingsMultiSelect {
         return mask;
     }
 
-    /// <summary>Flips one item by writing its raw bool and nothing else.</summary>
     public void Set(SystemConfig config, int item, bool on) => Covered[item].Set(config, on);
 
-    /// <summary>The closed dropdown's text for the current selection. Allocation free after the first call per combination.</summary>
     public string Summary(SystemConfig config) => Summary(Mask(config));
 
     public string Summary(int mask) => summaries[mask] ??= Build(mask);
@@ -87,7 +76,6 @@ public sealed class SettingsMultiSelect {
             || SettingsLayout.GroupLabel(Group).Contains(word, StringComparison.OrdinalIgnoreCase)
             || SettingsLayout.SectionLabel(Section).Contains(word, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Builds every multi-select; throws when one names a path that is not in the catalog or is not a bool.</summary>
     internal static SettingsMultiSelect[] CreateAll(IEnumerable<SettingsMultiSelectDefinition> definitions,
         IReadOnlyCollection<SettingsEntry> entries) => definitions.Select(d => Create(d, entries)).ToArray();
 

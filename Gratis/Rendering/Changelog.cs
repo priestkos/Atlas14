@@ -9,7 +9,6 @@ public sealed record ChangelogGroup(ChangeKind Kind, IReadOnlyList<string> Items
 
 public sealed record ChangelogRelease(string Version, string Date, string Headline, IReadOnlyList<ChangelogGroup> Groups);
 
-// Player-facing release notes, newest first. Keep each line short and about what it feels like, not how it works.
 public static class Changelog {
     public static string Label(ChangeKind kind) => kind switch {
         ChangeKind.New => "New",
@@ -17,8 +16,6 @@ public static class Changelog {
         _ => "Fixed",
     };
 
-    // A line can end with {setting:Path}, naming the settings row it talks about. The windows turn it into a link;
-    // Text is what is left once the marker is removed.
     public static (string Text, string? Setting) Split(string item) {
         if (Parsed.TryGetValue(item, out var cached))
             return cached;
@@ -27,7 +24,6 @@ public static class Changelog {
             : (item[..at], item[(at + " {setting:".Length)..^1]);
     }
 
-    // Parsed once per line, so drawing the changelog every frame allocates nothing.
     private static readonly Dictionary<string, (string Text, string? Setting)> Parsed = new(StringComparer.Ordinal);
 
     public static IReadOnlyList<ChangelogRelease> Releases { get; } = Array.AsReadOnly(new[] {

@@ -40,7 +40,6 @@ public static class WhatsNew {
 
     public static void Dismiss(MapDrawingConfig config) => config.LastSeenChangelogVersion = Changelog.Latest;
 
-    // Empty or malformed counts as older: an existing user with no record sees the window once.
     public static bool IsOlder(string seen, string latest) {
         if (string.IsNullOrEmpty(seen))
             return true;

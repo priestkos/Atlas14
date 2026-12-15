@@ -4,7 +4,6 @@ public enum MapAvailability { Ready, Loading, NoMap, NoFloor, TextureFailed, Pre
 public enum UnavailableAction { None, MissingCost, NotAttuned, TryOn, NoQuestDestination,
     NoUndo, ProfilesFull, PresetsFull, ToolUnavailable, EmptyFeedback, FeedbackCooldown }
 
-// Only describe observed state: a missing texture is not proof that a zone has no map.
 public static partial class UnavailableReason {
     public static string Map(MapAvailability state) => state switch {
         MapAvailability.Ready => "",

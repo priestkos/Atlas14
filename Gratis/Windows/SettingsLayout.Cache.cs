@@ -81,7 +81,6 @@ public sealed partial class SettingsLayout {
                 entryGroups[i].Visible.Add(entries[i]);
                 Count++;
             }
-            // Presets and multi-selects are Gratis controls and sit above the raw rows of their group.
             for (var i = 0; i < presets.Length; i++)
                 if (config.IsGratis && presetMatches[i])
                     presetGroups[i].VisiblePresets.Add(presets[i]);

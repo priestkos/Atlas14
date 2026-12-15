@@ -30,7 +30,6 @@ public sealed class PinStore {
     private readonly Action save;
     private readonly Func<uint, bool> validMap;
     private MapDrawingConfig bound = null!;
-    // Follows the live config so a reload that swaps the instance keeps pins saving to the current one.
     private MapDrawingConfig config {
         get {
             var current = source();

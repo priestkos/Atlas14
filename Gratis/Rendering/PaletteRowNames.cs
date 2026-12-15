@@ -51,7 +51,6 @@ internal sealed class PaletteRowNames {
         return names;
     }
 
-    // True when every row in the list sits in one expansion, so printing it on each row says nothing.
     public bool SharedExpansion(PlaceResult[] results) {
         var names = For(results);
         if (names.Shared is not { } shared) {

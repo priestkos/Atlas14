@@ -23,8 +23,6 @@ public partial class MapRenderer {
     private readonly Dictionary<ushort, string> enemyFates = new();
     private readonly HuntingLogNeeds huntingLog = new();
     private readonly HashSet<uint> enemyHunting = new();
-    // Object table slots, never the wrapper objects: an enemy that despawns between scans must not be read through a
-    // wrapper whose memory is gone, so every frame re-reads the slot and checks it still holds the same entity.
     private readonly List<(int Index, uint EntityId, bool Engaged)> enemyCandidates = new();
     private double nextEnemyNeeds, nextEnemyScan;
     private uint enemyNeedsMap;
@@ -44,7 +42,6 @@ public partial class MapRenderer {
         if (!enemies.Enabled || agent == null || agent->SelectedMapId != agent->CurrentMapId
             || Service.ObjectTable.LocalPlayer is not { } player)
             return;
-        // Names/needs refresh once a second, never a sheet walk per object or per frame.
         if (ImGui.GetTime() >= nextEnemyNeeds || enemyNeedsMap != agent->CurrentMapId) {
             nextEnemyNeeds = ImGui.GetTime() + 1;
             enemyNeedsMap = agent->CurrentMapId;
@@ -76,8 +73,6 @@ public partial class MapRenderer {
             foreach (var fate in Service.FateTable)
                 enemyFates[(ushort)fate.FateId] = fate.Name.TextValue;
         }
-        // Walking the whole object table builds a wrapper per slot, so it runs a few times a second; the frames in
-        // between draw (and re-check) only the hostile NPCs the last walk found.
         if (ImGui.GetTime() >= nextEnemyScan) {
             nextEnemyScan = ImGui.GetTime() + .25;
             enemyCandidates.Clear();
@@ -103,8 +98,6 @@ public partial class MapRenderer {
                 || !MapShape.ContainsSymbol(center, extent)) continue;
             var native = (GameObject*)npc.Address;
             enemyQuestTargets.TryGetValue(npc.BaseId, out var questName);
-            // Only attribute an explicit quest event handler belonging to an accepted quest.
-            // Never infer a kill objective from proximity to a quest's map circle.
             if (native->EventHandler != null && native->EventHandler->Info.EventId.ContentId == EventHandlerContent.Quest)
                 if (enemyQuests.TryGetValue(65536u + ((QuestEventHandler*)native->EventHandler)->QuestId, out var attachedQuest))
                     questName = attachedQuest;
@@ -140,7 +133,6 @@ public partial class MapRenderer {
                 EnemyMarkers.Details(npc.Level, hoveredQuest, hoveredFate, hoveredHunting), MarkerCategory.Poi);
             return;
         }
-        // A tooltip opened without the map's viewport lands on another viewport and never shows over the map.
         ImGui.SetNextWindowViewport(ImGui.GetWindowViewport().ID);
         ImGui.SetTooltip(EnemyMarkers.Tooltip(npc.Name.ToString(), npc.Level, hoveredQuest, hoveredFate, hoveredHunting));
         context.HoverCardFrame = ImGui.GetFrameCount();

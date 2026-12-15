@@ -7,7 +7,6 @@ using Dalamud.Bindings.ImGui;
 
 namespace Gratis.Rendering;
 
-/// <summary>One short-lived undo per settings window; later edits invalidate its snapshot.</summary>
 public sealed class UndoToast {
     private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<SystemConfig, UndoToast> Pending = new();
     public const double Duration = 8;

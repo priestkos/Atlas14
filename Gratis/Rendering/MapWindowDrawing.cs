@@ -207,7 +207,6 @@ public static class MapWindowDrawing {
 
     private static string? titleSource, titleTrimmed;
 
-    /// <summary>Splits a window title into its leading names and the place (the last part).</summary>
     internal static (string Secondary, string Primary) TitleParts(string title, MapDrawingConfig config) {
         var idIndex = title.IndexOf("###");
         if (idIndex >= 0)
@@ -230,7 +229,6 @@ public static class MapWindowDrawing {
             return;
         uint TitleColor(Vector4 color) => config.IsGratis ? ImGui.GetColorU32(color)
             : ImGui.ColorConvertFloat4ToU32(color);
-        // The window title always carries a "###id" suffix; trimming it allocated a substring every frame.
         if (!string.Equals(title, titleSource)) {
             var idIndex = title.IndexOf("###");
             titleSource = title;

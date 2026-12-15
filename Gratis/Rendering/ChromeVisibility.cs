@@ -23,7 +23,6 @@ public sealed class ChromeVisibility {
     public float ParentAlpha { get; private set; } = 1;
     public float Progress { get; private set; } = 1;
 
-    // Caller file and member are compile-time constants, so the diagnostic key is built once per call site.
     private static readonly Dictionary<(string File, string Member), (string Source, string Reason)> revealKeys = [];
 
     public void Reveal(double now, [CallerFilePath] string callerFile = "", [CallerMemberName] string caller = "") {

@@ -58,7 +58,6 @@ public sealed class WhatsNewPanel {
 
     public static void PopStyle() => ImGui.PopStyleVar(3);
 
-    // Draws inside an open window and returns false once the player has dismissed it.
     public bool Draw(MapDrawingConfig config) {
         var s = MapDrawContext.Current.GlobalScale;
         var release = Changelog.Releases[0];
@@ -178,11 +177,6 @@ public sealed class WhatsNewPanel {
         ImGui.EndChild();
     }
 
-    /// <summary>
-    /// A quiet link line naming where a setting lives. Returns true when it was clicked. Draws nothing when the
-    /// setting is not in the catalogue, so a stale marker never shows a dead link.
-    /// </summary>
-    // Link text and ids are built once per setting, so drawing a link allocates nothing.
     private static readonly global::System.Collections.Generic.Dictionary<string, (string? Text, string Id)> GratisLinks = [],
         ClassicLinks = [];
 

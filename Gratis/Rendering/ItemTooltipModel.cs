@@ -118,7 +118,6 @@ public static class ItemTooltipModel {
         return result;
     }
 
-    // Order follows the game's journal reward menu minus Item Comparison (no safe API): Try On, Search for Item, Link.
     public static IReadOnlyList<string> MenuEntries(bool canLink, bool canSearch, bool canTryOn = false) =>
         menus[(canTryOn ? 4 : 0) | (canSearch ? 2 : 0) | (canLink ? 1 : 0)];
 
