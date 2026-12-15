@@ -15,9 +15,7 @@ namespace Gratis.Controllers;
 internal sealed unsafe class CoordinateShareGame {
     [PluginService] private IChatGui Chat { get; set; } = null!;
     private static CoordinateShareGame? current;
-    private static Vector2 hovered;
-    private static uint hoveredMap, hoveredTerritory;
-    private static long hoverTick = long.MinValue;
+    private static LinkCursor hovered;
     public static void Register() {
         if (current != null)
             return;
@@ -29,15 +27,12 @@ internal sealed unsafe class CoordinateShareGame {
         });
     }
 
-    public static void Observe(Vector2 world, uint map, uint territory) {
-        hovered = world;
-        hoveredMap = map;
-        hoveredTerritory = territory;
-        hoverTick = Environment.TickCount64;
-    }
+    public static void Observe(Vector2 world, uint map, uint territory) =>
+        hovered = new(world, map, territory, Environment.TickCount64);
 
     public static string Text(uint mapId, Vector2 world) {
-        if (Service.DataManager.GetExcelSheet<Map>().GetRowOrDefault(mapId) is not { SizeFactor: > 0 } map)
+        if (!float.IsFinite(world.X) || !float.IsFinite(world.Y)
+            || Service.DataManager.GetExcelSheet<Map>().GetRowOrDefault(mapId) is not { SizeFactor: > 0 } map)
             return "";
         return CoordinateShare.Text(CoordinateShare.WorldToMap(world, new(map.OffsetX, map.OffsetY),
             map.SizeFactor / 100f),
@@ -46,9 +41,10 @@ internal sealed unsafe class CoordinateShareGame {
 
     public static void CopyPlayer() {
         var player = Service.ObjectTable.LocalPlayer;
-        if (!System.SystemConfig.IsGratis || player == null)
+        var agent = AgentMap.Instance();
+        if (!System.SystemConfig.IsGratis || player == null || agent == null)
             return;
-        var text = Text(AgentMap.Instance()->CurrentMapId, new(player.Position.X, player.Position.Z));
+        var text = Text(agent->CurrentMapId, new(player.Position.X, player.Position.Z));
         if (text.Length > 0)
             MapDrawContext.Current.ContextMenu.Copy(text);
     }
@@ -59,16 +55,22 @@ internal sealed unsafe class CoordinateShareGame {
             return;
         }
         var agent = AgentMap.Instance();
-        var useHover = args.Length == 0 || args[0].Equals("cursor", StringComparison.OrdinalIgnoreCase)
-            || args[0].Equals("hovered", StringComparison.OrdinalIgnoreCase);
-        useHover &= hoverTick != long.MinValue && Environment.TickCount64 - hoverTick < 250
-            && hoveredMap == agent->SelectedMapId;
+        if (agent == null || !Service.ClientState.IsLoggedIn) {
+            Chat.Print("[Gratis] No map position is available.");
+            return;
+        }
+        var sample = hovered;
+        var source = sample.Select(args, agent->SelectedMapId, agent->SelectedTerritoryId, Environment.TickCount64);
+        if (source == CoordinateLinkSource.Unavailable) {
+            Chat.Print("[Gratis] Hover the map and try the cursor link again.");
+            return;
+        }
         uint map, territory;
         Vector2 world;
-        if (useHover) {
-            map = hoveredMap;
-            territory = hoveredTerritory;
-            world = hovered;
+        if (source == CoordinateLinkSource.Cursor) {
+            map = sample.Map;
+            territory = sample.Territory;
+            world = sample.World;
         }
         else if (Service.ObjectTable.LocalPlayer is { } player) {
             map = agent->CurrentMapId;

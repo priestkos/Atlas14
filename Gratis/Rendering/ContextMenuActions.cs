@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Gratis.Classes;
+using Gratis.Controllers;
 
 namespace Gratis.Rendering;
 
@@ -11,8 +12,8 @@ public sealed record ContextMenuItem(string Label, char Icon, Action? Invoke = n
 public interface IContextMenuActions {
     string MapName { get; }
     Vector2 Coordinates(Vector2 world);
-    void SetFlag(Vector2 world);
-    bool HasFlag { get; }
+    bool TrySetFlag(uint mapId, Vector2 world);
+    ArrivalFlag? CurrentFlag { get; }
     void RemoveFlag();
     string MapLink(Vector2 world);
     IReadOnlyList<ContextMenuItem> RecentFlags { get; }
@@ -33,10 +34,43 @@ public sealed partial class ContextMenu {
     private readonly List<ContextMenuItem> items = [];
     private IReadOnlyList<ContextMenuItem> current = [];
 
+    internal static bool VerifyFlag(ArrivalFlag expected, ArrivalFlag? actual, ArrivalFlag? previous, Action<ArrivalFlag> restore) {
+        if (actual is { } placed)
+            return placed.Territory == expected.Territory && placed.Map == expected.Map
+                && MathF.Abs(placed.World.X - expected.World.X) <= .01f && MathF.Abs(placed.World.Y - expected.World.Y) <= .01f;
+        if (previous is { } original)
+            restore(original);
+        return false;
+    }
+
     private void Build(IMapWindowHost host) {
         items.Clear();
         var actions = Actions;
+        var flag = actions?.CurrentFlag;
+        var matchesMarker = Marker is not { IsFlag: true } || flag is { } currentFlag && currentFlag.Map == map
+            && Vector2.DistanceSquared(host.Renderer.WorldToScreen(currentFlag.World, Vector2.Zero),
+                Marker.Position + Marker.Offset) <= .01f;
         void Add(string label, char icon, Action invoke) => items.Add(new(label, icon, invoke));
+        bool FlagUnchanged() {
+            if (actions?.CurrentFlag == flag && matchesMarker)
+                return true;
+            Notify("Flag changed. Try again.");
+            return false;
+        }
+        void PlaceFlag(bool share) {
+            if (!FlagUnchanged()) return;
+            if (actions?.TrySetFlag(map, World) != true)
+                Notify("Flag not placed");
+            else if (share)
+                CopyFlagLink();
+        }
+        void UseFlag(bool share) {
+            if (!FlagUnchanged() || actions == null || flag == null) return;
+            if (share)
+                CopyFlagLink();
+            else
+                actions.RemoveFlag();
+        }
         void CopyCoordinates() =>
             Copy(CoordinateShare.Text(actions?.Coordinates(World) ?? World, ImGuiShift() ? actions?.MapName : null));
         void Spotlight() => host.Renderer.BeginSpotlight(new(World, host.Renderer.ViewedMapId, SpotlightSource.Search,
@@ -50,11 +84,11 @@ public sealed partial class ContextMenu {
                         SpotlightSource.Quest, Icon: marker.IconId),
                         host.Now));
             if (actions != null && marker.IsFlag)
-                Add("Remove flag", GratisIcons.Flag, actions.RemoveFlag);
+                Add("Remove flag", GratisIcons.Flag, () => UseFlag(false));
             else if (actions != null)
-                Add("Set flag here", GratisIcons.Flag, () => actions.SetFlag(World));
+                Add("Set flag here", GratisIcons.Flag, () => PlaceFlag(false));
             if (actions != null && marker.IsFlag)
-                Add("Copy flag link", GratisIcons.MessageSquare, CopyFlagLink);
+                Add("Copy flag link", GratisIcons.MessageSquare, () => UseFlag(true));
             else {
                 Add("Copy name", GratisIcons.Copy,
                     () => Copy(marker.PrimaryText?.Invoke() ?? FlatMarkerDrawing.Label(marker)));
@@ -74,17 +108,14 @@ public sealed partial class ContextMenu {
         }
         else {
             if (actions != null)
-                Add("Set flag here", GratisIcons.Flag, () => actions.SetFlag(World));
-            if (actions is { HasFlag: true })
-                Add("Remove flag", GratisIcons.Flag, actions.RemoveFlag);
+                Add("Set flag here", GratisIcons.Flag, () => PlaceFlag(false));
+            if (flag != null)
+                Add("Remove flag", GratisIcons.Flag, () => UseFlag(false));
             if (host.Config.Pins && MapDrawContext.Current.Assistance?.PinLayer is { } pins)
                 Add("Add pin here", GratisIcons.MapPin, () => pins.Edit(host.Renderer.ViewedMapId, World));
             Add("Copy coordinates", GratisIcons.Copy, CopyCoordinates);
             if (actions != null)
-                Add("Flag here and copy link", GratisIcons.MessageSquare, () => {
-                    actions.SetFlag(World);
-                    CopyFlagLink();
-                });
+                Add("Flag here and copy link", GratisIcons.MessageSquare, () => PlaceFlag(true));
             if (host.Config.TravelActions && MapDrawContext.Current.Assistance is { } assistance) {
                 Add("Show nearest aetheryte", GratisIcons.Compass, () => {
                     Spotlight();
@@ -94,8 +125,14 @@ public sealed partial class ContextMenu {
             }
             if (Measure != null)
                 Add("Measure from here", GratisIcons.Crosshair, () => Measure.Begin(host.Renderer.ViewedMapId, World));
-            if (actions?.RecentFlags is { Count: > 0 } flags)
-                items.Add(new("Recent flags", GratisIcons.Flag, Children: flags));
+            if (actions?.RecentFlags is { Count: > 0 } flags) {
+                var recent = new List<ContextMenuItem>(flags.Count);
+                foreach (var item in flags)
+                    recent.Add(item.Invoke is { } invoke ? item with { Invoke = () => {
+                        if (FlagUnchanged()) invoke();
+                    } } : item);
+                items.Add(new("Recent flags", GratisIcons.Flag, Children: recent));
+            }
             if (actions?.Layers is { Count: > 0 } layers)
                 items.Add(new("Layers", GratisIcons.Layers, Children: layers));
         }
@@ -107,6 +144,5 @@ public sealed partial class ContextMenu {
             items.Add(new("Window presets", GratisIcons.LayoutGrid, Children: presets));
         }
         current = items;
-        selected = -1;
     }
 }

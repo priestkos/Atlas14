@@ -6,6 +6,7 @@ using Dalamud.IoC;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Gratis.Compat.CommandManager;
+using Gratis.Controllers;
 using Lumina.Excel.Sheets;
 
 namespace Gratis.Rendering;
@@ -15,7 +16,7 @@ internal sealed unsafe class GameContextMenuActions : IContextMenuActions {
     public GameContextMenuActions() {
         Service.PluginInterface.Inject(this);
         Controllers.CoordinateShareGame.Register();
-        PinFlag.Shared = PinFlagGame.Create();
+        PinFlag.Shared = PinFlagGame.Create(this);
         System.CommandManager.RegisterCommand(new CommandHandler {
             ActivationPath = "/context", Delegate = _ => {
                 var ui = MapDrawContext.Current.ContextMenu;
@@ -35,23 +36,53 @@ internal sealed unsafe class GameContextMenuActions : IContextMenuActions {
         CoordinateShare.WorldToMap(world, new Vector2(-Agent->SelectedOffsetX, -Agent->SelectedOffsetY),
             Agent->SelectedMapSizeFactorFloat);
     public string MapLink(Vector2 world) => CoordinateShare.Text(Coordinates(world), MapName);
-    public void SetFlag(Vector2 world) {
-        Agent->FlagMarkerCount = 0;
-        Agent->SetFlagMapMarker(Agent->SelectedTerritoryId, Agent->SelectedMapId, world.X, world.Y);
+    public bool TrySetFlag(uint mapId, Vector2 world) {
+        var agent = Agent;
+        if (agent == null || mapId == 0 || agent->SelectedMapId != mapId || agent->SelectedTerritoryId == 0
+            || !float.IsFinite(world.X) || !float.IsFinite(world.Y))
+            return false;
+        if (!TryPlace(new(agent->SelectedTerritoryId, mapId, world)))
+            return false;
         var texture = (System.MapRenderer.Frame.WorldToScreen(world, Vector2.Zero) - System.MapRenderer.DrawPosition)
             / MapRenderer.MapRenderer.Scale;
         System.MapRenderer.PingTexturePosition(texture);
+        return true;
     }
 
-    public bool HasFlag => Agent->FlagMarkerCount != 0;
+    internal bool TryPlace(ArrivalFlag expected, uint? icon = null) {
+        var agent = Agent;
+        if (agent == null || !Service.ClientState.IsLoggedIn || Service.ObjectTable.LocalPlayer == null)
+            return false;
+        var previous = CurrentFlag;
+        if (agent->FlagMarkerCount != 0 && previous == null)
+            return false;
+        var oldIcon = previous == null ? 0 : agent->FlagMapMarkers[0].MapMarker.IconId;
+        agent->FlagMarkerCount = 0;
+        if (icon is { } id)
+            agent->SetFlagMapMarker(expected.Territory, expected.Map, expected.World.X, expected.World.Y, id);
+        else
+            agent->SetFlagMapMarker(expected.Territory, expected.Map, expected.World.X, expected.World.Y);
+        return ContextMenu.VerifyFlag(expected, CurrentFlag, previous, original => {
+            var current = Agent;
+            if (current != null && current->FlagMarkerCount == 0)
+                    System.FlagController.RestoreFlag(current, original, oldIcon);
+        });
+    }
+
+    public ArrivalFlag? CurrentFlag => Agent == null || Agent->FlagMarkerCount == 0
+        ? null : MapDrawContext.Current.FlagArrival.Source?.Read().Flag;
     public void RemoveFlag() => Agent->FlagMarkerCount = 0;
 
     public IReadOnlyList<ContextMenuItem> RecentFlags => System.FlagConfig.FlagHistory.Take(5).Select(flag => {
         var name = flag.GetMap().PlaceName.ValueNullable?.Name.ExtractText();
         var coordinates = CoordinateShare.WorldToMap(flag.GetCoordinate(),
             new Vector2(flag.GetMap().OffsetX, flag.GetMap().OffsetY), flag.GetMap().SizeFactor / 100f);
-        return new ContextMenuItem(name + " · " + CoordinateShare.Text(coordinates), GratisIcons.Flag,
-            flag.PlaceFlag);
+        return new ContextMenuItem(name + " · " + CoordinateShare.Text(coordinates), GratisIcons.Flag, () => {
+            if (!TryPlace(new(flag.Territory, flag.Map, flag.GetCoordinate()), flag.IconId))
+                MapDrawContext.Current.ContextMenu.Notify("Flag not placed");
+            else if (System.SystemConfig.CenterOnFlag)
+                flag.Focus();
+        });
     }).ToArray();
     public IReadOnlyList<ContextMenuItem> Layers {
         get {

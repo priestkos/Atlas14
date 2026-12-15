@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Numerics;
 
 namespace Gratis.Rendering;
@@ -7,7 +6,10 @@ namespace Gratis.Rendering;
 internal sealed class CoordinateTextCache {
     private int x, y;
     private string text = "--.- / --.-";
+    private string first = "", second = "";
+    private string? stacked;
     private bool hasValue;
+    public string Stacked => hasValue ? stacked ??= $"X {first}\nY {second}" : "X --.-\nY --.-";
 
     public string Format(Vector2? value) {
         if (value is not { } point) {
@@ -20,8 +22,10 @@ internal sealed class CoordinateTextCache {
             x = nextX;
             y = nextY;
             hasValue = true;
-            text = point.X.ToString("0.0", CultureInfo.InvariantCulture).PadLeft(4) + " / "
-                + point.Y.ToString("0.0", CultureInfo.InvariantCulture).PadRight(4);
+            first = CoordinateShare.Axis(point.X);
+            second = CoordinateShare.Axis(point.Y);
+            text = first.PadLeft(4) + " / " + second.PadRight(4);
+            stacked = null;
         }
         return text;
     }

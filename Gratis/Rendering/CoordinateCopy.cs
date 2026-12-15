@@ -34,7 +34,8 @@ public static class CoordinateCopy {
     }
     public static void Draw(Vector2? player, Vector2? cursor) {
         var context = MapDrawContext.Current;
-        if (!context.Config.IsGratis || context.ContextMenu.CapturesInput || context.QuickSetup.InputActive)
+        if (!context.Config.IsGratis || context.ContextMenu.CapturesInput || context.QuickSetup.InputActive
+            || ImGui.IsKeyDown(ImGuiKey.Escape))
             return;
         if (layoutFrame != ImGui.GetFrameCount() || !ReferenceEquals(layoutContext, context))
             return;

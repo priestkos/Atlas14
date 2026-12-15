@@ -15,7 +15,7 @@ public static class PinFlag {
     public const string Done = "Flag set";
 
     public static IPinFlag Shared { get; set; } = new PinFlagService(() => false, () => false, _ => 0, () => false,
-        (_, _, _) => { });
+        (_, _, _) => false);
 
     public static string Reason(PinFlagBlock block) => block switch {
         PinFlagBlock.NotLoggedIn => "Log in to a character to set a flag.",
@@ -27,21 +27,23 @@ public static class PinFlag {
 }
 
 public sealed class PinFlagService(Func<bool> loggedIn, Func<bool> pvp, Func<uint, uint> territoryOf,
-    Func<bool> mapReady, Action<uint, uint, Vector2> place) : IPinFlag {
-    public PinFlagBlock Check(UserPin pin) {
+    Func<bool> mapReady, Func<uint, uint, Vector2, bool> place) : IPinFlag {
+    public PinFlagBlock Check(UserPin pin) => Resolve(pin, out _);
+
+    private PinFlagBlock Resolve(UserPin pin, out uint territory) {
+        territory = 0;
         if (!loggedIn())
             return PinFlagBlock.NotLoggedIn;
         if (pvp())
             return PinFlagBlock.Pvp;
-        if (territoryOf(pin.MapId) == 0)
+        if (!PinStore.Valid(pin))
+            return PinFlagBlock.NoMapData;
+        territory = territoryOf(pin.MapId);
+        if (territory == 0)
             return PinFlagBlock.NoMapData;
         return mapReady() ? PinFlagBlock.None : PinFlagBlock.MapNotReady;
     }
 
-    public bool Place(UserPin pin) {
-        if (Check(pin) != PinFlagBlock.None)
-            return false;
-        place(territoryOf(pin.MapId), pin.MapId, pin.World);
-        return true;
-    }
+    public bool Place(UserPin pin) => Resolve(pin, out var territory) == PinFlagBlock.None
+        && place(territory, pin.MapId, pin.World);
 }
