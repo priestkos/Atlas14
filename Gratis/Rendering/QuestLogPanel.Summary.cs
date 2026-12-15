@@ -14,43 +14,98 @@ public sealed partial class QuestLogPanel {
     private readonly ItemTooltipDrawing itemTooltip = new();
     public IReadOnlyList<Vector4> RewardBounds => rewardBounds;
     public Vector4 RewardMenuBounds => itemTooltip.MenuBounds;
+    private const string AbandonLabel = "Abandon", ConfirmLabel = "Confirm abandon";
 
-    private void DrawDetailContent(QuestLogQuest quest, float s) {
+    private readonly record struct Footer(string MapLabel, bool ShowNote, float MapWidth, float AbandonWidth,
+        bool Stacked, float Height);
+
+    private Footer MeasureFooter(QuestLogQuest quest, float width, float s) {
+        const string unavailable = "No map destination";
+        var label = quest.Targets.Count > 0 ? "Show on map"
+            : quest.DestinationNote.Length > 0 ? quest.DestinationNote : unavailable;
+        var gap = 8 * s;
+        var inset = 2 * gap;
+        var showNote = quest.Targets.Count == 0 && quest.DestinationNote.Length > 0
+            && (label.Contains('\n') || TextDrawing.Measure(label).X + inset > width);
+        if (showNote) label = unavailable;
+        var height = 56 * s;
+        if (!quest.CanAbandon || source == null)
+            return new(label, showNote, width, 0, false, height);
+
+        var minimum = MathF.Max(TextDrawing.Measure(AbandonLabel).X, TextDrawing.Measure(ConfirmLabel).X) + inset;
+        var maximum = width - gap - TextDrawing.Measure(label).X - inset;
+        if (minimum > maximum)
+            return new(label, showNote, width, width, true, height + GratisTheme.ControlHeight * s + gap);
+        var abandon = Math.Clamp(MathF.Round(MathF.Min(width * .42f, 150 * s)), minimum, maximum);
+        return new(label, showNote, width - gap - abandon, abandon, false, height);
+    }
+
+    private void DrawDetailContent(QuestLogQuest quest, uint viewedMapId, float s) {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.QuestSummary);
         rewardBounds.Clear();
         if (DetailOpen) itemTooltip.Prepare(quest.RowId, quest.Rewards, source?.Items);
         var text = presentation.For(quest);
         var context = MapDrawContext.Current;
         var start = ImGui.GetCursorScreenPos();
-        var width = ImGui.GetContentRegionAvail().X;
-        ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, width - 30 * s), 0));
+        var area = ImGui.GetContentRegionAvail();
+        var width = area.X;
+        var footer = MeasureFooter(quest, width, s);
+        var target = QuestTargetSelection.Choose(quest.Targets, viewedMapId);
+        var titleWidth = MathF.Max(1, width - 36 * s);
+        float titleHeight;
+        using (context.GetChromeFont(24 * s, ChromeFontRole.Title)?.Push())
+            titleHeight = ImGui.CalcTextSize(quest.Name, false, titleWidth).Y;
+        var compact = area.Y < titleHeight + footer.Height + 152 * s;
+        var tiny = area.Y < 96 * s;
+        var close = (tiny ? 24 : 30) * s;
+        var bar = (tiny ? 24 : GratisTheme.ControlHeight) * s;
+        var gap = (tiny ? GratisTheme.Grid : GratisTheme.Gap) * s;
+        ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, width - close), compact ? (bar - close) / 2 : 0));
         if (ChromeControls.IconButton("##quest-detail-close", GratisIcons.X,
-            Layout.DetailOverlay ? "Back to Quest Log\nEsc" : "", new(30 * s)))
+            Layout.DetailOverlay ? "Back to Quest Log\nEsc" : "", new(close)))
             CloseDetail();
         DetailCloseBounds = ItemBounds();
         ImGui.SetCursorScreenPos(start);
-        using (context.GetChromeFont(24 * s, ChromeFontRole.Title)?.Push()) {
-            ImGui.PushTextWrapPos(ImGui.GetCursorPos().X + MathF.Max(1, width - 36 * s));
-            ImGui.TextWrapped(quest.Name);
-            ImGui.PopTextWrapPos();
+        if (compact) {
+            var mapWidth = MathF.Max(1, width - close - gap);
+            var label = footer.MapLabel;
+            if (TextDrawing.Measure(label).X + 8 * s > mapWidth)
+                label = target == null ? "No map" : "Show map";
+            DrawMapAction(quest, target, label, new(mapWidth, bar), s);
+            ImGui.SetCursorScreenPos(start + new Vector2(0, bar + gap));
         }
-        ImGui.Dummy(new(0, 4 * s));
-        DetailChips(quest, s);
-        DetailDivider(s);
+        else {
+            using (context.GetChromeFont(24 * s, ChromeFontRole.Title)?.Push()) {
+                ImGui.PushTextWrapPos(ImGui.GetCursorPos().X + titleWidth);
+                ImGui.TextWrapped(quest.Name);
+                ImGui.PopTextWrapPos();
+            }
+            ImGui.Dummy(new(0, 4 * s));
+            DetailChips(quest, s);
+            DetailDivider(s);
+        }
         var bodyTop = ImGui.GetCursorScreenPos().Y;
         var remaining = ImGui.GetContentRegionAvail();
-        var footerHeight = 56 * s;
-        if (remaining.Y < footerHeight + 40 * s) {
-            EmptyState.Draw("Enlarge the map to read this quest.", EmptyFaces.QuestHelper);
-            return;
-        }
+        var footerHeight = compact ? 0 : footer.Height;
         var footerY = bodyTop + remaining.Y - footerHeight;
-        UiMotion.Child(text.ChildId, new(remaining.X, remaining.Y - footerHeight - 8 * s),
-            ImGuiWindowFlags.NoBackground);
+        var bodyHeight = MathF.Max(1, remaining.Y - footerHeight - (compact ? 0 : 8 * s));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        UiMotion.Child(text.ChildId, new(remaining.X, bodyHeight), ImGuiWindowFlags.NoBackground);
         try {
             using var motion = new UiMotion.VisualScope(ImGui.GetWindowDrawList(), ImGui.GetWindowPos(), detailOpacity,
                 UiMotion.Full ? new Vector2((1 - detailOpacity) * 18 * s, 0) : Vector2.Zero);
-            UiMotion.Scroll();
+            var scroll = UiMotion.ScrollList(resetDetailScroll);
+            if (resetDetailScroll && ImGui.GetScrollY() > 0)
+                ImGui.SetScrollY(0);
+            resetDetailScroll = false;
+            if (compact) {
+                using (context.GetChromeFont(GratisTheme.TravelTitleSize * s, ChromeFontRole.Title)?.Push())
+                    ImGui.TextWrapped(quest.Name);
+                DetailChips(quest, s);
+                DetailDivider(s);
+            }
+            if (footer.ShowNote || compact && target == null && quest.DestinationNote.Length > 0)
+                ImGui.TextWrapped(quest.DestinationNote);
             if (quest.StartNpc.Length > 0) {
                 DetailHeading("WHERE", s);
                 ImGui.TextWrapped(QuestLogTitleCase.Of(quest.StartNpc));
@@ -77,27 +132,50 @@ public sealed partial class QuestLogPanel {
             }
             if (!accepted)
                 DrawObjectives(quest, context, s);
-            ImGui.Dummy(new(0, 8 * s));
+            if (compact && footer.AbandonWidth > 0) {
+                DetailDivider(s);
+                DrawAbandon(quest, text.Id, ImGui.GetContentRegionAvail().X, s, bar);
+                var tail = Math.Clamp(bodyHeight - bar - 2, 0, GratisTheme.Grid * s);
+                var bottom = ImGui.GetItemRectMax().Y + tail;
+                if (ImGui.GetScrollY() > 0 && ImGui.GetScrollY() >= ImGui.GetScrollMaxY()
+                    && ImGui.GetIO().MouseWheel <= 0 && bottom > ImGui.GetWindowDrawList().GetClipRectMax().Y + 1)
+                    UiMotion.ScrollToItem(scroll, tail);
+                ImGui.SetCursorScreenPos(new(ImGui.GetItemRectMin().X, bottom));
+                ImGui.Dummy(Vector2.Zero);
+            }
+            else
+                ImGui.Dummy(new(0, 8 * s));
         }
-        finally { ImGui.EndChild(); }
+        finally { ImGui.EndChild(); ImGui.PopStyleVar(); }
+        if (compact)
+            return;
         ImGui.SetCursorScreenPos(new(start.X, footerY));
         DetailDivider(s);
-        var label = quest.Targets.Count > 0 ? "Show on map"
-            : quest.DestinationNote.Length > 0 ? quest.DestinationNote : "No map destination";
-        var canAbandon = quest.CanAbandon && source != null;
-        var gap = 8 * s;
-        var abandonWidth = canAbandon ? MathF.Round(MathF.Min(width * .42f, 150 * s)) : 0;
-        var clicked = ActionButton.Draw("##quest-detail-map", label,
-            new(ActionFaces.QuestMap, Enabled: quest.Targets.Count > 0,
-                Size: new(width - (canAbandon ? abandonWidth + gap : 0), GratisTheme.ControlHeight * s)));
-        if (clicked || ImGui.IsItemClicked(ImGuiMouseButton.Right)) ShowOnMap(quest);
-        DetailMapBounds = ItemBounds();
-        if (quest.Targets.Count == 0)
-            UnavailableDrawing.Control(UnavailableReason.Action(UnavailableAction.NoQuestDestination), s);
-        if (canAbandon) {
-            ImGui.SameLine(0, gap);
-            DrawAbandon(quest, abandonWidth, s);
+        DrawMapAction(quest, target, footer.MapLabel, new(footer.MapWidth, bar), s);
+        if (footer.AbandonWidth > 0) {
+            if (footer.Stacked)
+                ImGui.SetCursorScreenPos(new(start.X, DetailMapBounds.W + 8 * s));
+            else ImGui.SameLine(0, 8 * s);
+            DrawAbandon(quest, text.Id, footer.AbandonWidth, s, bar);
         }
+    }
+
+    private void DrawMapAction(QuestLogQuest quest, Controllers.PlaceEntry? target, string label, Vector2 size, float s) {
+        ImGui.PushID(target?.InteractionId ?? 0);
+        var face = target == null
+            ? ActionFaces.QuestMap with { Ink = Vector4.Lerp(GratisTheme.Secondary, GratisTheme.Primary, .32f),
+                Fill = GratisTheme.Primary with { W = .04f } }
+            : ActionFaces.QuestMap with { HoverInk = Vector4.Lerp(GratisTheme.WarmAccent, GratisTheme.Primary, .25f) };
+        if (target == null) ImGui.PushStyleVar(ImGuiStyleVar.DisabledAlpha, 1);
+        var clicked = ActionButton.Draw("##quest-detail-map", label,
+            new(face, Enabled: target != null, Size: size));
+        if (target == null) ImGui.PopStyleVar();
+        if (target != null && (clicked || ImGui.IsItemClicked(ImGuiMouseButton.Right))) ShowOnMap(quest);
+        DetailMapBounds = ItemBounds();
+        ImGui.PopID();
+        if (target == null)
+            UnavailableDrawing.Control(quest.DestinationNote.Length > 0 ? quest.DestinationNote
+                : UnavailableReason.Action(UnavailableAction.NoQuestDestination), s);
     }
 
     private static void DrawObjectives(QuestLogQuest quest, MapDrawContext context, float s) {
@@ -117,16 +195,27 @@ public sealed partial class QuestLogPanel {
     }
 
     private readonly ArmedConfirm abandonConfirm = new();
+    private int abandonFrame;
     public Vector4 DetailAbandonBounds { get; private set; }
 
-    private void DrawAbandon(QuestLogQuest quest, float width, float s) {
-        var key = "abandon:" + quest.RowId;
+    private void DrawAbandon(QuestLogQuest quest, string key, float width, float s, float height) {
+        var list = ImGui.GetWindowDrawList();
+        var start = ImGui.GetCursorScreenPos();
+        var visible = start.Y >= list.GetClipRectMin().Y - 1 && start.Y + height <= list.GetClipRectMax().Y + 1
+            && start.X >= list.GetClipRectMin().X - 1 && start.X + width <= list.GetClipRectMax().X + 1;
+        var frame = ImGui.GetFrameCount();
+        if (!visible || abandonFrame < frame - 1)
+            abandonConfirm.Clear();
+        abandonFrame = frame;
+        using var small = TextDrawing.Measure(ConfirmLabel).X + 8 * s > width
+            ? MapDrawContext.Current.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push() : null;
         var confirming = abandonConfirm.IsArmed(key);
-        var clicked = ActionButton.Draw("##quest-detail-abandon", confirming ? "Confirm abandon" : "Abandon",
+        var clicked = ActionButton.Draw(confirming ? "##quest-detail-confirm" : "##quest-detail-abandon",
+            confirming ? ConfirmLabel : AbandonLabel,
             new(confirming ? ActionFaces.QuestAbandonConfirm : ActionFaces.QuestAbandon,
-                Size: new(width, GratisTheme.ControlHeight * s)));
-        DetailAbandonBounds = ItemBounds();
-        if (!clicked)
+                Enabled: visible, Size: new(width, height)));
+        DetailAbandonBounds = visible ? ItemBounds() : default;
+        if (!clicked || !DetailOpen || !visible)
             return;
         if (abandonConfirm.Click(key) && source?.Abandon(quest) == true)
             CloseDetail();

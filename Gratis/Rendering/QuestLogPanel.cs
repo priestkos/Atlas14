@@ -24,6 +24,12 @@ public sealed partial class QuestLogPanel {
     private ulong character;
     private uint selected;
     private bool searchOpen, rowKeyboard;
+    private bool shortcutFocus;
+    private bool searchActive, submitSearch;
+    private (int Frame, uint Row, string Query) searchChoice;
+    private (QuestLogTab Tab, string Query) listFilter;
+    private uint viewedMap;
+    private (int Frame, uint Row, int? Target) rowTarget, detailTarget;
     private float searchReveal;
     public bool SearchOpen => searchOpen;
     public Vector4 SearchToggleBounds { get; private set; }
@@ -48,9 +54,7 @@ public sealed partial class QuestLogPanel {
         Tab = snapshot.Quests.Any(q => q.RowId == rowId) ? QuestLogTab.Accepted
             : quest.Completed ? QuestLogTab.Completed : QuestLogTab.Unaccepted;
         selected = rowId;
-        source?.RequestDetail(rowId);
-        detailQuest = quest;
-        DetailOpen = true;
+        OpenDetail(quest);
         return true;
     }
     public void CloseFromJournal() {
@@ -67,7 +71,7 @@ public sealed partial class QuestLogPanel {
     public bool IsOpen { get; private set; }
     public bool PointerOver { get; private set; }
     public bool InputActive { get; private set; }
-    public bool CapturesKeyboard => MapDrawContext.Current.Config.IsGratis
+    public bool CapturesKeyboard => !suspended && MapDrawContext.Current.Config.IsGratis
         && !MapDrawContext.Current.IsPvP && (keyboard && (PointerOver || searchOpen) || swallowEscape);
     public QuestLogLayout Layout { get; private set; }
     public Vector4 Bounds => suspended ? Vector4.Zero : Layout.Panel;
@@ -135,6 +139,7 @@ public sealed partial class QuestLogPanel {
             return;
         }
         if (!ReferenceEquals(source, context.QuestLogSource)) {
+            abandonConfirm.Clear();
             source = context.QuestLogSource;
         }
         snapshot = source.Snapshot;
@@ -160,22 +165,16 @@ public sealed partial class QuestLogPanel {
                 if (detailQuest == null) CloseDetail();
             }
         }
-        suspended = host.Palette?.IsOpen == true;
-        var (min, max) = ChromeLayout.RawSafeBounds(position, size);
-        var s = GratisTheme.ChromeScale;
-        var top = min.Y;
-        if (host.Config.MoveHandle) {
-            var (shapeMin, shapeMax) = Gratis.Classes.MapShape.Bounds(position, size);
-            var handle = MoveHandleMath.Geometry(shapeMin, shapeMax, host.Config.MapCircle, context.GlobalScale);
-            top = MathF.Max(top, MathF.Ceiling(handle.HitMax.Y + GratisTheme.Gap * s));
-        }
-        Layout = QuestLogLayout.Resolve(min, max, top, host.Config.EffectiveQuestLogWidth, s);
+        suspended = host.Palette?.IsOpen == true || context.Assistance?.PinLayer?.CapturesInput == true;
+        Layout = QuestLogLayout.ForHost(host, position, size, host.Config.EffectiveQuestLogWidth, out _, out _);
         swallowEscape &= ImGui.IsKeyDown(ImGuiKey.Escape);
         var popup = ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
+        shortcutFocus = !suspended && !popup && IsOpen && host.MapFocused && !ImGui.IsKeyDown(ImGuiKey.Escape);
+        viewedMap = host.Renderer.ViewedMapId;
         if (!suspended && !popup && IsOpen && (host.MapFocused || keyboard || PointerOver)
             && escapeFrame != ImGui.GetFrameCount() && ImGui.IsKeyPressed(ImGuiKey.Escape, false)) {
             escapeFrame = ImGui.GetFrameCount();
-            if (searchOpen)
+            if (searchOpen && !(Layout.DetailOverlay && DetailOpen))
                 HideSearch();
             else if (DetailOpen)
                 CloseDetail();
@@ -219,7 +218,7 @@ public sealed partial class QuestLogPanel {
             return;
         var s = GratisTheme.ChromeScale;
         Layout = Layout.AvoidChrome(MapToolbarDrawing.LastBounds, MapWindowDrawing.TitleBounds,
-            MapWindowDrawing.CoordinateBounds, s);
+            MapWindowDrawing.CoordinateBounds, s, withDetail: true);
         var toggle = Layout.Toggle;
         var parent = ImGui.GetWindowDrawList();
         var alpha = context.Chrome.ControlsAlpha(host.Config);
@@ -252,7 +251,8 @@ public sealed partial class QuestLogPanel {
                 surfaceOpacity: 1);
         ImGui.SetCursorScreenPos(origin);
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12) * s);
+        var inset = extent.X < 188 * s || extent.Y < 120 * s ? 4 : 12;
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(inset) * s);
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(4, 6) * s);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, GratisTheme.Radius.Control * s);
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(10, 8) * s);
@@ -280,40 +280,86 @@ public sealed partial class QuestLogPanel {
         finally { ImGui.EndChild(); ImGui.PopStyleVar(6); ImGui.PopStyleColor(4); }
     }
 
-    private void DrawContent(float s) {
-        using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.QuestList);
+    private void DrawHeader(Vector2 start, float width, float s, bool inline) {
         var context = MapDrawContext.Current;
-        var start = ImGui.GetCursorScreenPos();
-        var width = ImGui.GetContentRegionAvail().X;
-        var list = ImGui.GetWindowDrawList();
-        DrawTabs(s, MathF.Max(0, width - 104 * s), start);
-        ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, width - 98 * s), 0));
+        var small = width < 204 * s || inline;
+        var button = (small ? 24 : 30) * s;
+        var step = button + GratisTheme.Grid * s;
+        if (inline && searchOpen) {
+            Array.Clear(TabBounds);
+            CloseBounds = default;
+            var field = FieldFaces.Quest with { Hint = "Search...", Padding = new(6, 0), CenterPadding = true };
+            DrawSearch(new(field, new(MathF.Max(1, width - step), button), s));
+            ImGui.SetCursorScreenPos(start + new Vector2(width - button, 0));
+            if (ChromeControls.IconButton("##quest-hide-search", GratisIcons.X, "Hide search\nEsc", new(button)))
+                HideSearch();
+            SearchToggleBounds = ItemBounds();
+            ImGui.SetCursorScreenPos(start + new Vector2(0, step));
+            return;
+        }
+        var separateClose = width >= 3 * step + button;
+        var end = separateClose ? width - step : width;
+        if (small)
+            DrawCompactTabs(start, end - 2 * step, button, s);
+        else
+            DrawTabs(s, width - 104 * s, start);
+        ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, end - button - step), 0));
         var pinned = context.Config.QuestLogPinned;
-        if (ChromeControls.IconButton("##quest-log-pin", GratisIcons.Pin, pinned ? "Unpin" : "Pin open", new(30 * s),
+        if (ChromeControls.IconButton("##quest-log-pin", GratisIcons.Pin, pinned ? "Unpin" : "Pin open", new(button),
             selected: pinned, iconColor: pinned ? GratisTheme.WarmAccent : GratisTheme.Secondary)) {
             context.Config.QuestLogPinned = !pinned;
             if (context.Config.QuestLogPinned)
                 IsOpen = true;
         }
         PinToggleBounds = ItemBounds();
-        ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, width - 64 * s), 0));
+        ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, end - button), 0));
         if (ChromeControls.IconButton("##quest-log-search-toggle", GratisIcons.Search,
-            searchOpen ? "Hide search\nEsc" : "Search quests\nCtrl+F", new(30 * s), selected: searchOpen)) {
+            searchOpen ? "Hide search\nEsc" : "Search quests\nCtrl+F", new(button), selected: searchOpen)) {
             if (searchOpen) HideSearch(); else ShowSearch();
         }
         SearchToggleBounds = ItemBounds();
-        ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, width - 30 * s), 0));
+        ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, width - button), 0));
         CloseBounds = Vector4.Zero;
-        if (!context.Config.QuestLogPinned) {
-            var close = ChromeControls.IconButton("##quest-log-close", GratisIcons.X, "", new(30 * s));
+        if (separateClose && !context.Config.QuestLogPinned) {
+            var close = ChromeControls.IconButton("##quest-log-close", GratisIcons.X, "", new(button));
             CloseBounds = ItemBounds();
             if (close) {
                 CloseLog();
                 gesture = ImGui.IsAnyMouseDown();
             }
         }
-        ImGui.SetCursorScreenPos(start + new Vector2(0, 38 * s));
-        if (ImGui.GetContentRegionAvail().Y < 56 * s) {
+        ImGui.SetCursorScreenPos(start + new Vector2(0, button + (small ? GratisTheme.Grid : GratisTheme.Gap) * s));
+    }
+
+    private void DrawSearch(FieldOptions options) {
+        if (focusSearch && searchOpen) {
+            ImGui.SetKeyboardFocusHere();
+            focusSearch = false;
+        }
+        ImGui.BeginDisabled(!searchOpen);
+        var fieldQuery = query;
+        TextField.Draw("##quest-log-search", ref fieldQuery, options);
+        var io = ImGui.GetIO();
+        searchActive = searchOpen && ImGui.IsItemActive();
+        submitSearch = searchOpen && shortcutFocus && (searchActive || ImGui.IsItemDeactivated())
+            && !io.KeyShift && !io.KeyAlt && !io.KeyCtrl && !io.KeySuper && !ImGui.IsItemEdited() && fieldQuery == query
+            && ImGui.IsKeyPressed(ImGuiKey.Enter, false);
+        if (searchOpen)
+            query = fieldQuery;
+        ImGui.EndDisabled();
+        SearchBounds = ItemBounds();
+    }
+
+    private void DrawContent(float s) {
+        using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.QuestList);
+        searchActive = submitSearch = false;
+        var context = MapDrawContext.Current;
+        var start = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        var list = ImGui.GetWindowDrawList();
+        var inline = ImGui.GetContentRegionAvail().Y < 108 * s;
+        DrawHeader(start, width, s, inline);
+        if (ImGui.GetContentRegionAvail().Y < 24 * s) {
             EmptyState.Draw("Enlarge the map to read quests.", EmptyFaces.QuestHelper);
             return;
         }
@@ -321,35 +367,25 @@ public sealed partial class QuestLogPanel {
         if (!shortPanel && Tab == QuestLogTab.Accepted)
             DrawScenario(s, width);
         searchReveal = UiMotion.Visibility(ImGui.GetID("##quest-log-search-reveal"), searchOpen);
-        if (searchOpen || searchReveal > .001f) {
+        if (!inline && (searchOpen || searchReveal > .001f)) {
             var searchStart = ImGui.GetCursorScreenPos();
             var searchHeight = ImGui.GetFrameHeight() + 6 * s;
             list.PushClipRect(searchStart, searchStart + new Vector2(width, searchHeight * searchReveal), true);
-            using (var reveal = new UiMotion.VisualScope(list, searchStart, searchReveal, Vector2.Zero)) {
-                if (focusSearch && searchOpen) {
-                    ImGui.SetKeyboardFocusHere();
-                    focusSearch = false;
-                }
-                ImGui.BeginDisabled(!searchOpen);
-                var fieldQuery = query;
-                TextField.Draw("##quest-log-search", ref fieldQuery, new(FieldFaces.Quest));
-                if (searchOpen)
-                    query = fieldQuery;
-                ImGui.EndDisabled();
-                SearchBounds = ItemBounds();
-            }
+            using (var reveal = new UiMotion.VisualScope(list, searchStart, searchReveal, Vector2.Zero))
+                DrawSearch(new(FieldFaces.Quest));
             list.PopClipRect();
             ImGui.SetCursorScreenPos(searchStart + new Vector2(0, searchHeight * searchReveal));
         }
         presentation.Filter(ActiveQuery, Tab, context.Config.QuestLogShowLocked);
         filtered = presentation.Filtered;
-        if (Tab == QuestLogTab.Completed && snapshot.HistoryLoading)
-            EmptyState.Draw("Checking completion history...", EmptyFaces.QuestHelper);
-        if (Tab == QuestLogTab.Completed && snapshot.HistoryCapped || Tab == QuestLogTab.Unaccepted && snapshot.UnacceptedCapped)
-            EmptyState.Draw("Showing the first 500 quests by name.", EmptyFaces.QuestHelper);
+        var scrollNotices = ImGui.GetContentRegionAvail().Y < 160 * s;
+        if (!scrollNotices)
+            DrawNotices();
         var remaining = ImGui.GetContentRegionAvail();
-        if (remaining.Y < 8 * s)
+        if (remaining.Y < 8 * s) {
+            ImGui.Dummy(Vector2.Zero);
             return;
+        }
         remaining.X = MathF.Max(1, remaining.X - 4 * s);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, Vector2.Zero);
@@ -361,26 +397,68 @@ public sealed partial class QuestLogPanel {
             var min = ImGui.GetWindowPos();
             var max = min + ImGui.GetWindowSize();
             ListBounds = new(min.X, min.Y, max.X, max.Y);
-            UiMotion.Scroll();
+            var filter = (Tab, ActiveQuery);
+            UiMotion.ScrollList(reset: listFilter != filter);
+            listFilter = filter;
             if (snapshot.Status != QuestLogStatus.Ready) {
                 EmptyState.Draw(snapshot.Status == QuestLogStatus.Loading ? "Loading accepted quests..."
                     : "Quest data is unavailable. Try again when the character has loaded.", EmptyFaces.Quest);
                 return;
             }
             if (filtered.Length == 0) {
-                EmptyState.Draw(ActiveQuery.Length > 0 ? "No quests match your search." : QuestLogText.EmptyTab(Tab), EmptyFaces.Quest);
+                if (scrollNotices) DrawNotices();
+                if (Tab != QuestLogTab.Completed || !snapshot.HistoryLoading)
+                    EmptyState.Draw(ActiveQuery.Length > 0 ? "No quests match your search." : QuestLogText.EmptyTab(Tab), EmptyFaces.Quest);
                 return;
             }
             var top = ImGui.GetCursorScreenPos().Y + ImGui.GetScrollY();
-            foreach (var group in presentation.Groups)
-                DrawSection(group.Bucket, group.Quests, top, s);
+            if (remaining.Y < 96 * s) {
+                var widthAvailable = MathF.Max(1, ImGui.GetContentRegionAvail().X - 4 * s);
+                var count = 0;
+                foreach (var group in presentation.Groups)
+                    foreach (var quest in group.Quests)
+                        DrawRow(quest, widthAvailable, top, s, trailingGap: ++count < filtered.Length);
+            }
+            else
+                foreach (var group in presentation.Groups)
+                    DrawSection(group.Bucket, group.Quests, top, s);
+            if (scrollNotices) DrawNotices();
         }
         finally { ImGui.EndChild(); ImGui.PopStyleVar(2); }
+    }
+
+    private void DrawNotices() {
+        if (Tab == QuestLogTab.Completed && snapshot.HistoryLoading)
+            EmptyState.Draw("Checking completion history...", EmptyFaces.QuestHelper);
+        if (Tab == QuestLogTab.Completed && snapshot.HistoryCapped || Tab == QuestLogTab.Unaccepted && snapshot.UnacceptedCapped)
+            EmptyState.Draw("Showing the first 500 quests by name.", EmptyFaces.QuestHelper);
     }
 
     private readonly string[] tabIds = ["##quest-tab-0", "##quest-tab-1", "##quest-tab-2"];
 
     private readonly float[] tabText = new float[3];
+
+    private void DrawCompactTabs(Vector2 start, float available, float size, float s) {
+        Array.Clear(TabBounds);
+        var gap = GratisTheme.Grid * s;
+        var cycle = available < 3 * size + 2 * gap;
+        var current = (int)Tab;
+        for (var i = 0; i < (cycle ? 1 : 3); i++) {
+            var index = cycle ? current : i;
+            var action = cycle ? (index + 1) % 3 : index;
+            var label = QuestLogText.TabLabel((QuestLogTab)index);
+            if (cycle) label += "\nShow " + QuestLogText.TabLabel((QuestLogTab)action);
+            var icon = index switch { 0 => GratisIcons.BookOpen, 1 => GratisIcons.Check, _ => GratisIcons.Plus };
+            ImGui.SetCursorScreenPos(start + new Vector2(i * (size + gap), 0));
+            if (ChromeControls.IconButton(tabIds[index], icon, label, new(size), selected: current == index,
+                    iconColor: current == index ? GratisTheme.WarmAccent : GratisTheme.Secondary)) {
+                Tab = (QuestLogTab)action;
+                selected = 0;
+                CloseDetail();
+            }
+            TabBounds[index] = ItemBounds();
+        }
+    }
 
     private void DrawTabs(float s, float available, Vector2 start) {
         using var font = MapDrawContext.Current.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push();
@@ -390,13 +468,16 @@ public sealed partial class QuestLogPanel {
         for (var i = 0; i < 3; i++)
             text += tabText[i] = TextDrawing.Measure(QuestLogText.TabLabel((QuestLogTab)i)).X;
         var room = MathF.Max(0, available - 2 * gap);
+        if (room + .1f < text + 6 * minInset) {
+            DrawCompactTabs(start, available, 30 * s, s);
+            return;
+        }
         var inset = Math.Clamp((room - text) / 6, minInset, 8 * s);
-        var squeeze = MathF.Min(1, room / (text + 6 * inset));
         var height = TabFaces.QuestLog.Height * s;
         ImGui.SetCursorScreenPos(start);
         for (var i = 0; i < 3; i++) {
             if (i > 0) ImGui.SameLine(0, gap);
-            var width = MathF.Max(1, (tabText[i] + 2 * inset) * squeeze);
+            var width = tabText[i] + 2 * inset;
             var tab = new TabStrip(tabIds[i], TabFaces.QuestLog, new Vector2(width, height), s);
             if (tab.Clicked) {
                 Tab = (QuestLogTab)i;
@@ -405,7 +486,7 @@ public sealed partial class QuestLogPanel {
             }
             TabBounds[i] = ItemBounds();
             var label = QuestLogText.TabLabel((QuestLogTab)i);
-            tab.Draw(squeeze < 1 ? ChromeControls.FitLabel(label, width - 2 * minInset) : label, Tab == (QuestLogTab)i);
+            tab.Draw(label, Tab == (QuestLogTab)i);
         }
     }
 
@@ -484,45 +565,68 @@ public sealed partial class QuestLogPanel {
 
     private static float RowHeight(float s) => 52 * s;
 
-    private void DrawRow(QuestLogQuest quest, float width, float clipTop, float s) {
+    private bool MapShortcut => shortcutFocus && !ImGui.GetIO().WantTextInput
+        && (ImGui.IsKeyPressed(ImGuiKey.M, false) || ImGui.GetIO().KeyShift && ImGui.IsKeyPressed(ImGuiKey.Enter, false));
+
+    private bool SameTarget(ref (int Frame, uint Row, int? Target) previous, QuestLogQuest quest) {
+        var frame = ImGui.GetFrameCount();
+        var target = QuestTargetSelection.Choose(quest.Targets, viewedMap)?.InteractionId;
+        var matches = target != null && previous == (frame - 1, quest.RowId, target);
+        previous = (frame, quest.RowId, target);
+        return matches;
+    }
+
+    private void DrawRow(QuestLogQuest quest, float width, float clipTop, float s, bool trailingGap = true) {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.QuestRow);
         var start = ImGui.GetCursorScreenPos();
-        var height = RowHeight(s);
+        var height = MathF.Min(RowHeight(s), ImGui.GetWindowHeight());
         var size = new Vector2(width, height);
+        var clip = ImGui.GetWindowDrawList();
+        var readable = start.Y >= clip.GetClipRectMin().Y - 1 && start.Y + MathF.Min(height, 24 * s) <= clip.GetClipRectMax().Y + 1
+            && start.X >= clip.GetClipRectMin().X - 1 && start.X + width <= clip.GetClipRectMax().X + 1;
+        var actionable = IsOpen && readable && !ImGui.IsKeyDown(ImGuiKey.Escape);
         ImGui.PushID(presentation.For(quest).Id);
-        var clicked = ChromeControls.Button("##quest", size);
-        var hovered = ImGui.IsItemHovered() && ImGui.GetMousePos().Y >= clipTop;
+        var clicked = ChromeControls.Button(actionable ? "##quest" : "##quest-inactive", size);
+        var hovered = actionable && ImGui.IsItemHovered() && ImGui.GetMousePos().Y >= clipTop;
         var b = ItemBounds();
         b.Y = MathF.Max(b.Y, clipTop);
         b.W = MathF.Min(b.W, ImGui.GetWindowPos().Y + ImGui.GetWindowHeight());
         if (b.W > b.Y)
             rows.Add((quest.RowId, b));
         var focused = ImGui.IsItemFocused() || !ImGui.GetIO().NavVisible && rowKeyboard && selected == quest.RowId;
-        var mapKey = focused && !searchOpen && (ImGui.IsKeyPressed(ImGuiKey.M, false)
-            || ImGui.GetIO().KeyShift && ImGui.IsKeyPressed(ImGuiKey.Enter, false));
-        if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right) || mapKey) {
+        var mapKey = focused && readable && !searchOpen && SameTarget(ref rowTarget, quest) && MapShortcut;
+        var unique = shortcutFocus && readable && searchOpen && filtered.Length == 1 && !string.IsNullOrWhiteSpace(query);
+        var match = unique && searchActive;
+        if (unique && submitSearch && searchChoice == (ImGui.GetFrameCount() - 1, quest.RowId, query)) {
+            selected = quest.RowId;
+            rowKeyboard = true;
+            OpenDetail(quest);
+        }
+        else if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Right) || mapKey) {
             rowKeyboard = true;
             selected = quest.RowId;
             ShowOnMap(quest);
         }
-        else if (focused && !searchOpen && ImGui.IsKeyPressed(ImGuiKey.Enter, false)
-            || clicked && (ImGui.GetIO().NavVisible || ImGui.GetMousePos().Y >= clipTop)) {
+        else if (focused && readable && shortcutFocus && !searchOpen && !ImGui.GetIO().KeyShift && ImGui.IsKeyPressed(ImGuiKey.Enter, false)
+            || actionable && clicked && (ImGui.GetIO().NavVisible || ImGui.GetMousePos().Y >= clipTop)) {
             rowKeyboard = true;
             selected = quest.RowId;
             if (DetailOpen && detailQuest?.RowId == quest.RowId)
                 CloseDetail();
-            else {
-                source?.RequestDetail(quest.RowId);
-                detailQuest = quest;
-                DetailOpen = true;
-            }
+            else
+                OpenDetail(quest);
         }
         if (ImGui.IsItemVisible()) {
             var context = MapDrawContext.Current;
             var list = ImGui.GetWindowDrawList();
+            if (match && Opacity >= .99f)
+                searchChoice = (ImGui.GetFrameCount(), quest.RowId, query);
             PaletteRowDrawing.Background(list, start, size, context.Config.AccentColor, selected == quest.RowId,
                 hovered, s);
             ChromeControls.Feedback(list, start, start + size, selected == quest.RowId, fill: false);
+            if (match)
+                list.AddRect(start + new Vector2(s), start + size - new Vector2(s), ImGui.GetColorU32(GratisTheme.Crystal),
+                    GratisTheme.Radius.Control * s, ImDrawFlags.None, s);
             if (quest.RowId == CurrentScenarioQuestId) {
                 ScenarioRimQuestId = quest.RowId;
                 ScenarioRimOpacity = ScenarioRimAlpha(ImGui.GetTime(), UiMotion.Full);
@@ -532,17 +636,21 @@ public sealed partial class QuestLogPanel {
                 FrameMaterialDrawing.DrawStroke(list, start, start + size, radius, s, color);
             }
 
+            var compact = width < 190 * s || height < 46 * s;
+            var single = height < 44 * s;
             var icon = RowIcon(quest);
-            if (icon.Handle != default) {
+            if (!single && icon.Handle != default) {
                 var iconSize = icon.Size * (24 * s / MathF.Max(1, MathF.Max(icon.Size.X, icon.Size.Y)));
                 var iconMin = start + new Vector2(18, 25) * s - iconSize / 2;
                 list.AddImage(icon.Handle, iconMin, iconMin + iconSize);
             }
-            var text = start + new Vector2(38, 8) * s;
-            var textWidth = MathF.Max(1, width - 46 * s);
-            var muted = Vector4.Lerp(GratisTheme.Secondary, GratisTheme.Primary, .22f);
-            float levelWidth, priorityWidth = 0;
-            using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push()) {
+            var text = single ? start + new Vector2(6 * s, (height - ImGui.GetFontSize()) / 2)
+                : start + new Vector2(38, 8) * s;
+            var textWidth = MathF.Max(1, width - (single ? 12 : 46) * s);
+            var muted = Vector4.Lerp(GratisTheme.Secondary, GratisTheme.Primary, .32f);
+            float levelWidth = 0, priorityWidth = 0;
+            if (!compact) {
+                using var font = context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push();
                 var level = presentation.For(quest).Level;
                 levelWidth = TextDrawing.Measure(level).X + 12 * s;
                 PaletteRowDrawing.Pill(list, start + new Vector2(width - levelWidth - 8 * s, 8 * s),
@@ -555,21 +663,23 @@ public sealed partial class QuestLogPanel {
                 }
             }
             var shownName = ChromeControls.FitLabel(quest.Name,
-                MathF.Max(1, textWidth - levelWidth - priorityWidth - 8 * s));
-            var rowCut = shownName != quest.Name;
+                MathF.Max(1, textWidth - levelWidth - priorityWidth - (compact ? 0 : 8 * s)));
+            var rowCut = compact || shownName != quest.Name;
             TextDrawing.Draw(list, text, ImGui.GetColorU32(GratisTheme.Primary), shownName);
-            using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push()) {
-                var dutyWidth = quest.Duty.Length > 0 ? TextDrawing.Measure("Duty").X + 12 * s : 0;
+            var objective = Tab == QuestLogTab.Unaccepted ? QuestLogTitleCase.Of(quest.StartNpc)
+                : Tab == QuestLogTab.Completed ? ""
+                : quest.Objective.Length > 0 ? quest.Objective
+                : QuestLogFlags.ObjectiveFallback(quest);
+            if (!single) {
+                using var font = context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push();
+                var dutyWidth = !compact && quest.Duty.Length > 0 ? TextDrawing.Measure("Duty").X + 12 * s : 0;
                 var progress = Tab == QuestLogTab.Unaccepted ? "" : quest.ObjectiveProgress;
                 var progressWidth = progress.Length > 0 ? TextDrawing.Measure(progress).X : 0;
-                var hiddenWidth = QuestLogFlags.ShowHidden(quest, Tab)
+                if (progressWidth > textWidth - 30 * s) progressWidth = 0;
+                var hiddenWidth = !compact && QuestLogFlags.ShowHidden(quest, Tab)
                     ? TextDrawing.Measure(QuestLogFlags.HiddenLabel).X + 12 * s : 0;
                 var dutyInset = dutyWidth > 0 ? dutyWidth + 8 * s : 0;
                 var pillInset = dutyInset + (hiddenWidth > 0 ? hiddenWidth + (dutyWidth > 0 ? 6 : 8) * s : 0);
-                var objective = Tab == QuestLogTab.Unaccepted ? QuestLogTitleCase.Of(quest.StartNpc)
-                    : Tab == QuestLogTab.Completed ? ""
-                    : quest.Objective.Length > 0 ? quest.Objective
-                    : QuestLogFlags.ObjectiveFallback(quest);
                 var shownObjective = ChromeControls.FitLabel(objective,
                     MathF.Max(1, textWidth - pillInset - (progressWidth > 0 ? progressWidth + 8 * s : 0)));
                 rowCut |= shownObjective != objective;
@@ -584,15 +694,20 @@ public sealed partial class QuestLogPanel {
                     PaletteRowDrawing.Pill(list, start + new Vector2(width - dutyInset - (dutyWidth > 0 ? 6 : 8) * s
                         - hiddenWidth, 28 * s), QuestLogFlags.HiddenLabel, muted, s);
             }
-            if (hovered && rowCut)
-                ChromeControls.Tooltip(quest.Name + (quest.Objective.Length > 0 ? "\n" + quest.Objective : "")
+            if (rowCut && (hovered || focused && ImGui.GetIO().NavVisible && b.W > b.Y))
+                ChromeControls.Tooltip(quest.Name + (compact ? "\n" + presentation.For(quest).Level : "")
+                    + (compact && QuestLogFlags.ShowPriority(quest, Tab) ? " · " + QuestLogFlags.PriorityLabel : "")
+                    + (compact && QuestLogFlags.ShowHidden(quest, Tab) ? " · " + QuestLogFlags.HiddenChip : "")
+                    + (objective.Length > 0 ? "\n" + objective : "")
                     + (quest.ObjectiveProgress.Length > 0 ? "\n" + quest.ObjectiveProgress : "")
                     + (quest.Duty.Length > 0 ? "\n" + quest.Duty : "")
                     + (quest.DestinationNote.Length > 0 ? "\n" + quest.DestinationNote
                         : quest.Targets.Count == 0 ? "\nNo map destination is currently available." : ""));
         }
-        ImGui.SetCursorScreenPos(start + new Vector2(0, height));
-        ImGui.Dummy(new(0, GratisTheme.Gap * s));
+        if (trailingGap) {
+            ImGui.SetCursorScreenPos(start + new Vector2(0, height));
+            ImGui.Dummy(new(0, GratisTheme.Gap * s));
+        }
         ImGui.PopID();
     }
 

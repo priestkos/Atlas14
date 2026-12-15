@@ -44,6 +44,7 @@ public sealed record PlaceEntry(string Id, PlaceKind Kind, string Name, string S
     public uint QuestRowId { get; init; }
     public QuestBucket QuestBucket { get; init; }
     public uint AethernetNameId { get; init; }
+    internal int InteractionId => HashCode.Combine(Id, MapId, TerritoryId, World, AetheryteId, HubId, QuestRowId);
     public string SearchName { get; } = PlaceSearch.Normalize(Name);
     public string SearchAliases { get; } = PlaceSearch.Normalize(Aliases);
     public string SearchContext { get; init; } = PlaceSearch.Normalize(Subtitle);

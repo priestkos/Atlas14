@@ -11,6 +11,11 @@ using Dalamud.Bindings.ImGui;
 namespace Gratis.Windows;
 
 public sealed partial class SettingsLayout {
+#if GRATIS_PREVIEW
+    internal string TestSearchHint = "";
+    internal int TestSelectedNav = -1;
+#endif
+
     private bool DrawGratis(SystemConfig config, Func<string, string, bool>? drawExtension,
         Action<string>? resetExtension) {
         config.MapColour ??= new MapColourSettings();
@@ -21,15 +26,19 @@ public sealed partial class SettingsLayout {
         var list = ImGui.GetWindowDrawList();
         var start = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
-        if (TextField.Draw("##settings-search", ref Search, new(FieldFaces.Settings, Scale: scale)).Cleared)
+        var filterTweaks = SelectedTab == TweaksTab;
+        var searchFace = filterTweaks ? FieldFaces.Tweaks : FieldFaces.Settings;
+        if (TextField.Draw("##settings-search", ref Search, new(searchFace, Scale: scale)).Cleared)
             Search = "";
         ImGui.Spacing();
         var available = ImGui.GetContentRegionAvail();
         var compactNav = width < 640 * scale;
         var navWidth = (compactNav ? 44 : 168) * scale;
         var navStart = ImGui.GetCursorScreenPos();
-        var searchingNav = !string.IsNullOrWhiteSpace(Search);
+        var searchingNav = !filterTweaks && !string.IsNullOrWhiteSpace(Search);
 #if GRATIS_PREVIEW
+        TestSearchHint = searchFace.Hint;
+        TestSelectedNav = -1;
         TestRows.Clear(); TestPresetChips.Clear(); TestPresetRows.Clear(); TestMultiRows.Clear(); TestMultiItems.Clear(); TestNavigation = new(navStart.X, navStart.Y, navStart.X + navWidth, navStart.Y + available.Y);
         TestSubTabs.Clear(); TestGroups.Clear(); TestShownTab = TestShownSubTab = -1; TestSearchResults = false;
 #endif
@@ -52,6 +61,8 @@ public sealed partial class SettingsLayout {
                     Search = "";
                 }
 #if GRATIS_PREVIEW
+                if (current)
+                    TestSelectedNav = index;
                 TestTabs[index] = new(tab.Min.X, tab.Min.Y, tab.Min.X + tab.Size.X, tab.Min.Y + tab.Size.Y);
 #endif
                 tab.Draw(Tabs[index], current, TabIcons[index]);

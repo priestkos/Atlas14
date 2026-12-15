@@ -47,6 +47,7 @@ public sealed class SharedFatePanel {
     public IReadOnlyList<(uint Id, Vector4 Bounds)> Cards => cards;
     public IReadOnlyList<SharedFateZone> Results => ordered[Math.Clamp(Tab, 0, SharedFateList.TabCount - 1)];
     public bool CapturesKeyboard => MapDrawContext.Current.Config.IsGratis && swallowEscape;
+    internal bool ReservePanel => !suspended && (IsOpen || Opacity > .001f) && corner.ReservePanel;
 
     public void Toggle() {
         if (IsOpen)
@@ -106,27 +107,16 @@ public sealed class SharedFatePanel {
             return;
         }
         source = context.SharedFateSource;
-        suspended = host.Palette?.IsOpen == true;
-        var (min, max) = ChromeLayout.RawSafeBounds(position, size);
-        minimumX = min.X;
-        if (!ChromeLayout.SharedFateButtonFits(context, max.X - min.X)) {
+        suspended = host.Palette?.IsOpen == true || context.Assistance?.PinLayer?.CapturesInput == true;
+        corner = QuestLogLayout.ForHost(host, position, size, PanelWidth, out minimumX, out var safeWidth);
+        if (!ChromeLayout.SharedFateButtonFits(context, safeWidth)) {
             OnClose();
             Reason = "";
             return;
         }
         var s = GratisTheme.ChromeScale;
-        var top = min.Y;
-        if (host.Config.MoveHandle) {
-            var (shapeMin, shapeMax) = Gratis.Classes.MapShape.Bounds(position, size);
-            var handle = MoveHandleMath.Geometry(shapeMin, shapeMax, host.Config.MapCircle, context.GlobalScale);
-            top = MathF.Max(top, MathF.Ceiling(handle.HitMax.Y + GratisTheme.Gap * s));
-        }
-        corner = QuestLogLayout.Resolve(min, max, top, PanelWidth, s);
         cornerValid = true;
-        var button = GratisTheme.ToolbarHeight * s;
-        var shift = (ChromeLayout.CornerButtons(context, max.X - min.X) - 1) * (button + GratisTheme.Gap * s);
-        var x = MathF.Max(min.X, corner.Toggle.X - shift);
-        toggle = new(x, corner.Toggle.Y, x + button, corner.Toggle.W);
+        toggle = corner.ToggleAt(ChromeLayout.CornerButtons(context, safeWidth) - 1);
         panel = Place(corner, context, host.Config, s, out var room);
         Reason = SharedFateList.Reason(context.IsPvP, source);
         if (Reason.Length == 0 && !room)
@@ -190,7 +180,7 @@ public sealed class SharedFatePanel {
         if (alpha * ImGui.GetStyle().Alpha >= .05f)
             DrawToggle(parent, host, alpha, s);
         Opacity = UiMotion.Visibility(ImGui.GetID("##shared-fate-panel-visibility-" + motionEpoch), IsOpen);
-        var avoided = corner.AvoidChrome(MapToolbarDrawing.LastBounds, MapWindowDrawing.TitleBounds,
+        var avoided = (corner with { Panel = panel }).AvoidChrome(MapToolbarDrawing.LastBounds, MapWindowDrawing.TitleBounds,
             MapWindowDrawing.CoordinateBounds, s);
         panel = panel with { Y = avoided.Panel.Y, W = avoided.Panel.W };
         var bounds = panel;

@@ -72,6 +72,9 @@ public static class ActionFaces {
         Fill = GratisTheme.Crystal with { W = .38f }, HoverFill = GratisTheme.Crystal with { W = .5f },
         Border = GratisTheme.Crystal with { W = .85f },
     };
+    public static readonly ActionProfile GuardedConfirmTravel = ConfirmTravel with {
+        Fill = GratisTheme.Border with { W = .07f }, Border = GratisTheme.Border,
+    };
     public static readonly ActionProfile Update = new() {
         Height = GratisTheme.ControlHeight, HeightInset = 8, WidthPadding = 24,
         Radius = GratisTheme.Radius.Card, RadiusInset = 4, TextInset = 12,
@@ -85,12 +88,12 @@ public static class ActionFaces {
         Control = true, DisabledScope = true,
     };
     public static readonly ActionProfile QuestAbandon = QuestMap with {
-        HoverFill = GratisTheme.Danger with { W = .24f }, Ink = GratisTheme.Secondary,
-        HoverInk = GratisTheme.Danger,
+        HoverFill = GratisTheme.Danger with { W = .24f }, Ink = Vector4.Lerp(GratisTheme.Secondary, GratisTheme.Primary, .32f),
+        HoverInk = Vector4.Lerp(GratisTheme.Danger, GratisTheme.Primary, .55f),
     };
     public static readonly ActionProfile QuestAbandonConfirm = QuestAbandon with {
         Fill = GratisTheme.Danger with { W = .16f }, HoverFill = GratisTheme.Danger with { W = .32f },
-        Border = GratisTheme.Danger with { W = .6f }, Ink = GratisTheme.Danger,
+        Border = GratisTheme.Danger with { W = .6f }, Ink = QuestAbandon.HoverInk,
     };
     public static readonly ActionProfile NativeText = new() {
         Radius = GratisTheme.Radius.Control, Label = ActionLabel.Native,
@@ -172,9 +175,9 @@ public static class ActionButton {
                     ? (options.LabelCache ?? throw new ArgumentException("Travel faces need a fitted-label cache."))
                         .Fit(label, size.X - 2 * face.TextInset * s - costWidth) : label;
                 var y = (size.Y - ImGui.GetFontSize()) / 2;
-                list.AddText(pos + new Vector2(face.TextInset * s, y), ImGui.GetColorU32(ink), displayed);
+                DrawLabel(list, pos + new Vector2(face.TextInset * s, y), ImGui.GetColorU32(ink), displayed);
                 if (trailing.Length > 0)
-                    list.AddText(pos + new Vector2(size.X - face.TrailingInset * s - ImGui.CalcTextSize(trailing).X, y),
+                    DrawLabel(list, pos + new Vector2(size.X - face.TrailingInset * s - ImGui.CalcTextSize(trailing).X, y),
                         ImGui.GetColorU32(face.TrailingInk), trailing);
             }
             if (face.Tooltip is { } tooltip)
@@ -186,6 +189,16 @@ public static class ActionButton {
             if (disabled) ImGui.EndDisabled();
             if (dim) ImGui.PopStyleVar();
         }
+    }
+
+    private static void DrawLabel(ImDrawListPtr list, Vector2 at, uint color, string text) {
+#if GRATIS_PREVIEW
+        var first = list.VtxBuffer.Size;
+#endif
+        list.AddText(at, color, text);
+#if GRATIS_PREVIEW
+        TextDrawing.PreviewAfterDraw?.Invoke(list, text, first);
+#endif
     }
 
     private static void DrawIcon(ImDrawListPtr list, Vector2 pos, Vector2 size, float s,

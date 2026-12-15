@@ -16,15 +16,93 @@ public sealed partial class QuestLogGame {
     private Dictionary<uint, List<(uint Range, Vector2 Texture, uint Icon)>>? entranceMarkers;
     private Dictionary<uint, SheetMap[]>? mapsByRange;
 
+    private readonly unsafe struct TargetSource(QuestLogGame game, uint id, Metadata? data, AgentMap* agent) : IQuestTargetSource {
+        public IReadOnlyList<(uint MapId, Vector2 World)> Positions =>
+            data == null ? NoPlaces : game.AuthoredPlaces(id, data).Positions;
+        public PlaceEntry[] EventTargets() => QuestLogGame.EventTargets(id, data, agent);
+        public QuestDestination FromQuestData(PlaceEntry? sample) => data == null ? new([], QuestDestinationSource.None)
+            : game.FromQuestData(id, data, sample ?? Sample(id, data), agent == null ? 0 : agent->CurrentTerritoryId);
+    }
+
     private unsafe QuestDestination ResolveDestination(uint id, Metadata? data, PlaceEntry[] raw) {
-        if (raw.Length == 0)
-            return new(raw, QuestDestinationSource.None);
         var agent = AgentMap.Instance();
-        var current = agent == null ? 0 : agent->CurrentMapId;
+        var current = raw.Length == 0 || agent == null ? 0 : agent->CurrentMapId;
+        var source = new TargetSource(this, id, data, agent);
+        if (QuestTargetSelection.SelectTargets(raw, source, out var markers) is { } fallback)
+            return fallback;
+        if (raw.Length == 0 && agent != null)
+            current = agent->CurrentMapId;
+        raw = markers;
         QuestMapAccess Access(PlaceEntry t) => t.MapId == current ? QuestMapAccess.Reachable : AccessOf(t.MapId);
         return QuestTargetSelection.Resolve(raw, Access, t => Entrance(id, t), () => Giver(id, data, raw[0]),
             () => TrackedObjective(id, raw[0]),
             () => raw.Select(t => Door(id, t)).FirstOrDefault(t => t != null) ?? ScriptEntryNpc(id, data, raw[0]));
+    }
+
+    private static unsafe PlaceEntry[] EventTargets(uint id, Metadata? data, AgentMap* agent) {
+        if (agent == null || id <= 65536u)
+            return [];
+        List<PlaceEntry>? found = null;
+        foreach (ref readonly var marker in agent->EventMarkers.AsSpan()) {
+            if (!QuestTargetSelection.IsQuestEvent(id, marker.ObjectiveId, marker.Flags, marker.MapId,
+                    marker.Position.X, marker.Position.Z))
+                continue;
+            found ??= [];
+            found.Add(new($"quest-log:{id}:event:{found.Count}", PlaceKind.Quest, data?.Name ?? "", "", marker.MapId,
+                marker.TerritoryTypeId, new Vector2(marker.Position.X, marker.Position.Z)) {
+                QuestRowId = id, Icon = marker.IconId,
+            });
+        }
+        return found?.ToArray() ?? [];
+    }
+
+    private static PlaceEntry Sample(uint id, Metadata data) =>
+        new($"quest-log:{id}:sample", PlaceKind.Quest, data.Name, "", 0, 0, Vector2.Zero) { QuestRowId = id, Icon = data.Icon };
+
+    private static readonly (uint MapId, Vector2 World)[] NoPlaces = [];
+    private sealed record Authored((byte Seq, PlaceEntry Place)[] Steps, (uint MapId, Vector2 World)[] Positions);
+    private readonly Dictionary<uint, Authored> authoredPlaces = [];
+
+    private Authored AuthoredPlaces(uint id, Metadata data) {
+        if (authoredPlaces.TryGetValue(id, out var found))
+            return found;
+        var levels = Service.DataManager.GetExcelSheet<Level>();
+        var steps = new List<(byte, PlaceEntry)>();
+        var positions = new List<(uint, Vector2)>();
+        PlaceEntry? Place(uint rowId) {
+            if (rowId == 0 || levels.GetRowOrDefault(rowId) is not { } level || level.Map.ValueNullable is not { } map
+                || AccessOf(map.RowId) != QuestMapAccess.Reachable || !float.IsFinite(level.X) || !float.IsFinite(level.Z))
+                return null;
+            return new($"quest-log:{id}:level:{rowId}", PlaceKind.Quest, data.Name, "", map.RowId, map.TerritoryType.RowId,
+                new Vector2(level.X, level.Z)) { QuestRowId = id, Icon = data.Icon };
+        }
+        foreach (var todo in data.Row.TodoParams)
+            foreach (var location in todo.ToDoLocation)
+                if (Place(location.RowId) is { } place) {
+                    steps.Add((todo.ToDoCompleteSeq, place));
+                    positions.Add((place.MapId, place.World!.Value));
+                }
+        if (Place(data.Row.IssuerLocation.RowId) is { } issuer)
+            positions.Add((issuer.MapId, issuer.World!.Value));
+        return authoredPlaces[id] = new([.. steps], [.. positions]);
+    }
+
+    private QuestDestination FromQuestData(uint id, Metadata data, PlaceEntry sample, uint playerTerritory) {
+        var step = QuestTargetSelection.CurrentStep(QuestSequence(id), AuthoredPlaces(id, data).Steps);
+        var giver = Giver(id, data, sample with { Icon = data.Icon });
+        var player = Service.ObjectTable.LocalPlayer?.Position;
+        return QuestTargetSelection.ResolveAuthored(step, giver, playerTerritory,
+            player is { } at ? new Vector2(at.X, at.Z) : null);
+    }
+
+    private static unsafe byte? QuestSequence(uint id) {
+        var manager = FFXIVClientStructs.FFXIV.Client.Game.QuestManager.Instance();
+        if (manager == null)
+            return null;
+        foreach (var work in manager->NormalQuests)
+            if (work.QuestId != 0 && 65536u + work.QuestId == id)
+                return work.Sequence;
+        return null;
     }
 
     private QuestMapAccess AccessOf(uint mapId) {

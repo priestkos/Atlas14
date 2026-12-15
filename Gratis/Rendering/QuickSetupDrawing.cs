@@ -282,60 +282,58 @@ public sealed partial class QuickSetup {
                 Next(config);
         }
     }
+    private int lookColumns, iconColumns, arrowColumns;
+
     private void Looks(SystemConfig config) {
-        var looks = QuickSetupLooks.All;
-        var gap = Gap * fs;
-        var width = (fw - gap * (looks.Count - 1)) / looks.Count;
-        var height = (GratisTheme.ControlHeight - 4) * fs;
-        var current = QuickSetupLooks.Current(config);
-        for (var i = 0; draw && i < looks.Count; i++) {
-            var min = new Vector2(fx + i * (width + gap), fy);
-            ImGui.SetCursorScreenPos(min);
-            ImGui.PushID(slots);
-            var clicked = SegmentedChip.Draw("##look", looks[i].Name, i == current,
-                new(ChipFaces.Regular, GratisTheme.WarmAccent, new Vector2(width, height), fs, Centered: true));
-            ImGui.PopID();
-            if (Slot(looks[i].Name, min, min + new Vector2(width, height), clicked))
-                ChooseLook(config, i);
-        }
-        fy += height + Gap * fs;
+        var choice = Choices("##look", QuickSetupLooks.All.Count, static i => QuickSetupLooks.All[i].Name,
+            QuickSetupLooks.Current(config), ref lookColumns);
+        if (choice >= 0)
+            ChooseLook(config, choice);
     }
 
     private void Icons(SystemConfig config) {
-        var width = (fw - Gap * fs) / 2;
-        var height = (GratisTheme.ControlHeight - 4) * fs;
-        for (var i = 0; draw && i < 2; i++) {
-            var game = i == 0;
-            var style = game ? MarkerIconStyle.Game : MarkerIconStyle.Icons;
-            var label = game ? "Game icons" : "Gratis icons";
-            var min = new Vector2(fx + i * (width + Gap * fs), fy);
-            ImGui.SetCursorScreenPos(min);
-            ImGui.PushID(slots);
-            var clicked = SegmentedChip.Draw("##icons", label, config.Markers.IconStyle == style,
-                new(ChipFaces.Regular, GratisTheme.WarmAccent, new Vector2(width, height), fs, Centered: true));
-            ImGui.PopID();
-            if (Slot(label, min, min + new Vector2(width, height), clicked))
-                ChooseIcons(config, style);
-        }
-        fy += (GratisTheme.ControlHeight - 4) * fs + Gap * fs;
+        var selected = config.Markers.IconStyle switch { MarkerIconStyle.Game => 0, MarkerIconStyle.Icons => 1, _ => -1 };
+        var choice = Choices("##icons", 2, static i => i == 0 ? "Game icons" : "Gratis icons", selected, ref iconColumns);
+        if (choice >= 0)
+            ChooseIcons(config, choice == 0 ? MarkerIconStyle.Game : MarkerIconStyle.Icons);
     }
 
     private void ArrowChoice(SystemConfig config) {
-        var width = (fw - Gap * fs) / 2;
+        var selected = config.ArrowPoints switch {
+            PlayerArrowDirection.Camera => 0, PlayerArrowDirection.Character => 1, _ => -1,
+        };
+        var choice = Choices("##arrow", 2, static i => i == 0 ? "Camera" : "Character", selected, ref arrowColumns);
+        if (choice >= 0)
+            ChooseArrow(config, choice == 0 ? PlayerArrowDirection.Camera : PlayerArrowDirection.Character);
+    }
+
+    private int Choices(string id, int count, Func<int, string> labelAt, int selected, ref int columns) {
+        var gap = Gap * fs;
         var height = (GratisTheme.ControlHeight - 4) * fs;
-        for (var i = 0; draw && i < 2; i++) {
-            var direction = i == 0 ? PlayerArrowDirection.Camera : PlayerArrowDirection.Character;
-            var label = i == 0 ? "Camera" : "Character";
-            var min = new Vector2(fx + i * (width + Gap * fs), fy);
+        if (!draw) {
+            var longest = 0f;
+            for (var i = 0; i < count; i++)
+                longest = MathF.Max(longest, TextDrawing.Measure(labelAt(i)).X);
+            var minWidth = longest + 2 * gap;
+            columns = Math.Clamp((int)((fw + gap) / (minWidth + gap)), 1, count);
+        }
+        var width = (fw - gap * (columns - 1)) / columns;
+        var size = new Vector2(width, height);
+        var choice = -1;
+        for (var i = 0; draw && i < count; i++) {
+            var min = new Vector2(fx + i % columns * (width + gap), fy + i / columns * (height + gap));
+            var label = labelAt(i);
             ImGui.SetCursorScreenPos(min);
             ImGui.PushID(slots);
-            var clicked = SegmentedChip.Draw("##arrow", label, config.ArrowPoints == direction,
-                new(ChipFaces.Regular, GratisTheme.WarmAccent, new Vector2(width, height), fs, Centered: true));
+            var clicked = SegmentedChip.Draw(id, label, i == selected,
+                new(ChipFaces.Regular, GratisTheme.WarmAccent, size, fs, Centered: true));
             ImGui.PopID();
-            if (Slot(label, min, min + new Vector2(width, height), clicked))
-                ChooseArrow(config, direction);
+            if (Slot(label, min, min + size, clicked))
+                choice = i;
         }
-        fy += height + Gap * fs;
+        var rows = (count + columns - 1) / columns;
+        fy += rows * (height + gap);
+        return choice;
     }
 
     private void Toggles(SystemConfig config, int index) {

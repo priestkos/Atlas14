@@ -11,6 +11,7 @@ public sealed partial class QuestLogPanel {
     private QuestLogQuest? detailQuest;
     private float detailOpacity;
     private bool detailKeyboard;
+    private bool resetDetailScroll;
     public bool DetailOpen { get; private set; }
     public uint DetailQuestId => DetailOpen ? detailQuest?.RowId ?? 0 : 0;
     public Vector4 DetailBounds => !suspended && (DetailOpen || detailOpacity > .001f) ? Layout.Detail : Vector4.Zero;
@@ -18,18 +19,34 @@ public sealed partial class QuestLogPanel {
     public Vector4 DetailCloseBounds { get; private set; }
 
     private void ShowSearch() {
+        abandonConfirm.Clear();
+        rowKeyboard = false;
+        searchChoice = default;
         if (Layout.DetailOverlay)
             CloseDetail();
         searchOpen = focusSearch = true;
     }
 
     private void HideSearch() {
+        abandonConfirm.Clear();
+        searchChoice = default;
         searchOpen = focusSearch = false;
         if (!MapDrawContext.Current.Config.QuestLogRememberSearch)
             query = "";
     }
 
+    private void OpenDetail(QuestLogQuest quest) {
+        abandonConfirm.Clear();
+        resetDetailScroll = true;
+        source?.RequestDetail(quest.RowId);
+        detailQuest = quest;
+        DetailOpen = true;
+    }
+
     private void CloseDetail() {
+        abandonConfirm.Clear();
+        if (DetailOpen && Layout.DetailOverlay && searchOpen)
+            focusSearch = true;
         DetailOpen = false;
         itemTooltip.Reset();
     }
@@ -77,7 +94,8 @@ public sealed partial class QuestLogPanel {
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.Text, GratisTheme.Primary);
         ImGui.PushStyleColor(ImGuiCol.TextDisabled, GratisTheme.Secondary);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16) * s);
+        var inset = size.Y < 120 * s ? 4 : size.X < 200 * s || size.Y < 244 * s ? 12 : 16;
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(inset) * s);
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(8, 6) * s);
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(12, 8) * s);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, GratisTheme.Radius.Control * s);
@@ -90,18 +108,18 @@ public sealed partial class QuestLogPanel {
                 return;
             using var motion = new UiMotion.VisualScope(ImGui.GetWindowDrawList(), origin, detailOpacity, slide);
             ImGui.BeginDisabled(!DetailOpen);
+            ImGui.PushID(presentation.For(detailQuest).Id);
             try {
-                DrawDetailContent(detailQuest, s);
+                DrawDetailContent(detailQuest, host.Renderer.ViewedMapId, s);
                 detailKeyboard = ImGui.IsWindowFocused(ImGuiFocusedFlags.ChildWindows);
-                if (Layout.DetailOverlay) {
+                if (Layout.DetailOverlay)
                     keyboard = rowKeyboard || detailKeyboard;
-                    if (DetailOpen && !searchOpen && keyboard && (ImGui.IsKeyPressed(ImGuiKey.M, false)
-                        || ImGui.GetIO().KeyShift && ImGui.IsKeyPressed(ImGuiKey.Enter, false)))
-                        ShowOnMap(detailQuest);
-                }
+                var focused = Layout.DetailOverlay ? keyboard : searchOpen && rowKeyboard && selected == detailQuest.RowId;
+                if (DetailOpen && focused && SameTarget(ref detailTarget, detailQuest) && MapShortcut)
+                    ShowOnMap(detailQuest);
                 if (PointerOver) MapDrawContext.Current.Chrome.Reveal(host.Now);
             }
-            finally { ImGui.EndDisabled(); }
+            finally { ImGui.PopID(); ImGui.EndDisabled(); }
         }
         finally { ImGui.EndChild(); ImGui.PopStyleVar(6); ImGui.PopStyleColor(3); }
     }

@@ -34,6 +34,7 @@ public static class FilterBarDrawing {
     public static Vector4 SettingsBounds { get; private set; }
     public static Vector4 DeclutterBounds { get; private set; }
     public static Vector4 PopoverBounds { get; private set; }
+    public static Vector4 LegendBounds { get; private set; }
     public static Vector4[] ChipBounds { get; } = new Vector4[MarkerVisibility.GroupCount];
     public static bool Hovered { get; private set; }
     public static bool InputActive { get; private set; }
@@ -68,7 +69,7 @@ public static class FilterBarDrawing {
     private static void Tooltip(string title, string? meta = null) {
         LastTooltip = title;
         LastTooltipMeta = meta;
-        ChromeControls.Tooltip(title, windowBounds: MapToolbarDrawing.WindowBounds, meta: meta);
+        ChromeControls.Tooltip(title, windowBounds: MapToolbarDrawing.WindowBounds, meta: meta, avoid: PopoverBounds);
     }
 
     private static bool ShowGroup(MarkerGroup group) => MapDrawContext.Current.Config.FilterOptions.Contains(group)
@@ -83,7 +84,7 @@ public static class FilterBarDrawing {
         }
         drawnContext = context;
         LensDrawing.BeginDraw();
-        LastBounds = OverflowBounds = SettingsBounds = DeclutterBounds = PopoverBounds = Vector4.Zero;
+        LastBounds = OverflowBounds = SettingsBounds = DeclutterBounds = PopoverBounds = LegendBounds = Vector4.Zero;
         Array.Clear(ChipBounds);
         Hovered = InputActive = PopoverOpen = false;
         LastTooltip = TriggerLabel = "";
@@ -210,12 +211,13 @@ public static class FilterBarDrawing {
         }
         var legendTop = origin.Y + rows * stride + 4 * s;
         var width = ImGui.GetContentRegionAvail().X;
+        LegendBounds = new(origin.X, legendTop + 8 * s, origin.X + width, legendTop + 8 * s + legend);
         ImGui.GetWindowDrawList().AddLine(new(origin.X, legendTop), new(origin.X + width, legendTop),
             ImGui.GetColorU32(GratisTheme.Secondary with { W = .18f }), s);
         using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push())
-            HintCard.DrawRows(ImGui.GetWindowDrawList(), origin.X, legendTop + 8 * s, width, Legend, s);
+            HintCard.DrawRows(ImGui.GetWindowDrawList(), origin.X, LegendBounds.Y, width, Legend, s);
         ImGui.SetCursorScreenPos(origin);
-        ImGui.Dummy(new Vector2(width, legendTop + 8 * s + legend - origin.Y));
+        ImGui.Dummy(new Vector2(width, LegendBounds.W - origin.Y));
     }
 
     private static void DrawChip(MarkerGroup group, Vector2 pos, Vector2 size) {

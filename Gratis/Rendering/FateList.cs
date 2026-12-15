@@ -17,6 +17,7 @@ public sealed record FateListSnapshot(int Revision, IReadOnlyList<FateListEntry>
 
 public interface IFateListSource {
     FateListSnapshot Snapshot { get; }
+    FateListSnapshot Refresh() => Snapshot;
 
     string Unavailable { get; }
 
@@ -30,6 +31,17 @@ public static class FateList {
     public const string EmptyText = "No active FATEs in this zone.";
 
     private const float DistanceBand = 10;
+
+    internal static bool TryLocate(IFateListSource source, FateListEntry selected, uint territoryId, long now) {
+        var current = source.Refresh();
+        if (current.TerritoryId != territoryId)
+            return false;
+        foreach (var fate in current.Fates)
+            if (fate.Id == selected.Id && fate.World == selected.World && fate.EndsAt == selected.EndsAt
+                && fate.State == selected.State && (fate.State != FateListState.Running || RemainingSeconds(fate, now) != 0))
+                return source.Locate(fate);
+        return false;
+    }
 
     public static FateListEntry[] Sort(IEnumerable<FateListEntry> fates) => fates
         .OrderBy(f => f.State == FateListState.Ending ? 1 : 0)

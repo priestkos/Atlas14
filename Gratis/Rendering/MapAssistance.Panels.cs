@@ -9,6 +9,8 @@ using Dalamud.Bindings.ImGui;
 namespace Gratis.Rendering;
 
 public sealed partial class MapAssistance {
+    private const float PanelPadding = 12;
+
     internal static Vector2 ConstrainPanel(Vector2 position, Vector2 size) {
         var (min, max) = Classes.MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
         if (MapDrawContext.Current.Config.MapCircle) {
@@ -21,8 +23,9 @@ public sealed partial class MapAssistance {
     }
 
     internal void Panel(string id, Vector2 pos, Vector2 size, Action content, bool scroll = false,
-        bool interactive = true, Vector2? pivot = null) {
-        if (interactive)
+        bool interactive = true, Vector2? pivot = null, bool mousePassthrough = false,
+        float padding = PanelPadding, bool resetScroll = false, bool fadeScrollbar = true, bool flattenNavigation = false) {
+        if (interactive && !mousePassthrough)
             panelBounds.Add((pos, pos + size));
         var alpha = UiMotion.Visibility(ImGui.GetID(id), interactive);
         var s = GratisTheme.ChromeScale;
@@ -34,7 +37,7 @@ public sealed partial class MapAssistance {
             MapWindowDrawing.DrawSurface(ImGui.GetWindowDrawList(), pos, pos + size, GratisTheme.Radius.Card * s,
                 surfaceOpacity: 1);
         ImGui.SetCursorScreenPos(pos);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12) * s);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(padding) * s);
         ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, GratisTheme.Radius.Card * s);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, GratisTheme.Radius.Control * s);
         ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarRounding, GratisTheme.Radius.Pill(new(ImGui.GetStyle().ScrollbarSize)));
@@ -47,11 +50,15 @@ public sealed partial class MapAssistance {
             var flags = ImGuiWindowFlags.NoBackground
                 | ImGuiWindowFlags.NoScrollWithMouse
                 | (scroll ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoScrollbar)
-                | (interactive ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoInputs);
-            var bar = UiMotion.ScrollbarBegin(id, flags);
+                | (interactive ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoInputs)
+                | (mousePassthrough ? ImGuiWindowFlags.NoMouseInputs : ImGuiWindowFlags.None);
+            var bar = fadeScrollbar ? UiMotion.ScrollbarBegin(id, flags) : 0;
 #if GRATIS_PREVIEW
-            var visible = ImGui.BeginChild(id, size, ImGuiChildFlags.AlwaysUseWindowPadding, flags);
+            var child = ImGuiChildFlags.AlwaysUseWindowPadding;
+            if (flattenNavigation) child |= ImGuiChildFlags.NavFlattened;
+            var visible = ImGui.BeginChild(id, size, child, flags);
 #else
+            if (flattenNavigation) flags |= ImGuiWindowFlags.NavFlattened;
             var visible = ImGui.BeginChild(id, size, false, flags | ImGuiWindowFlags.AlwaysUseWindowPadding);
 #endif
             UiMotion.ScrollbarEnd(bar, visible);
@@ -59,12 +66,16 @@ public sealed partial class MapAssistance {
                 using var motion = new UiMotion.VisualScope(ImGui.GetWindowDrawList(), pivot ?? pos, alpha,
                     UiMotion.Full ? new Vector2(0, (1 - alpha) * 6 * s) : Vector2.Zero,
                     UiMotion.Full ? .97f + .03f * alpha : 1);
-                if (scroll)
-                    UiMotion.Scroll();
+                if (scroll) {
+                    UiMotion.ScrollList(resetScroll);
+                    if (resetScroll && ImGui.GetScrollY() > 0)
+                        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + ImGui.GetScrollY());
+                }
                 ImGui.BeginDisabled(!interactive);
                 content();
                 ImGui.EndDisabled();
-                if (interactive && (ImGui.IsWindowHovered() || ImGui.IsWindowFocused() && ImGui.IsAnyItemActive())) {
+                if (interactive && !mousePassthrough
+                    && (ImGui.IsWindowHovered() || ImGui.IsWindowFocused() && ImGui.IsAnyItemActive())) {
                     InputActive = true;
                     MapDrawContext.Current.Chrome.Reveal(ImGui.GetTime());
                 }

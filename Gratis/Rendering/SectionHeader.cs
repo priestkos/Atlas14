@@ -91,6 +91,10 @@ public sealed class SectionHeaderCache {
 }
 
 public static class SectionHeader {
+#if GRATIS_PREVIEW
+    internal static System.Action<string, int>? PreviewAfterHeading;
+#endif
+
     public static bool Settings(string id, string label, char icon, bool defaultOpen, float scale) {
         var face = SectionFaces.SettingsGroup;
         using var font = MapDrawContext.Current.GetChromeFont(face.FontSize * scale, face.FontRole)?.Push();
@@ -126,7 +130,8 @@ public static class SectionHeader {
         return clicked;
     }
 
-    public static void Draw(string label, in SectionProfile face, float scale, char icon = '\0', float width = 0) {
+    public static void Draw(string label, in SectionProfile face, float scale, char icon = '\0', float width = 0,
+        string? shortLabel = null) {
         if (face.Spacing) ImGui.Spacing();
         if (face.Before != 0)
             ImGui.SetCursorScreenPos(ImGui.GetCursorScreenPos() + new Vector2(0, face.Before * scale));
@@ -135,14 +140,26 @@ public static class SectionHeader {
             ImGui.GetWindowDrawList().AddLine(p, p + new Vector2(width, 0), ImGui.GetColorU32(face.Border), scale);
             ImGui.SetCursorScreenPos(p + new Vector2(0, face.AfterLine * scale));
         }
+#if GRATIS_PREVIEW
+        var firstVertex = PreviewAfterHeading != null ? ImGui.GetWindowDrawList().VtxBuffer.Size : 0;
+#endif
         if (face.IconSize != 0) {
             var p = ImGui.GetCursorScreenPos();
             GratisIcons.Draw(ImGui.GetWindowDrawList(), p + face.IconOffset * scale, icon, face.IconInk, face.IconSize * scale);
             ImGui.SetCursorScreenPos(p + face.TextOffset * scale);
         }
         using var font = MapDrawContext.Current.GetChromeFont(face.FontSize * scale, face.FontRole)?.Push();
+        if (shortLabel != null) {
+            var available = ImGui.GetContentRegionAvail().X;
+            if (ImGui.CalcTextSize(label).X > available)
+                label = ChromeControls.FitLabel(shortLabel, available);
+        }
         if (face.Colored) ImGui.TextColored(face.Ink, label);
         else ImGui.TextUnformatted(label);
+#if GRATIS_PREVIEW
+        if (shortLabel != null)
+            PreviewAfterHeading?.Invoke(label, firstVertex);
+#endif
     }
 
     public static void Travel(SectionHeaderCache cache, string label, string name, string detail, string subtitle, float s) {

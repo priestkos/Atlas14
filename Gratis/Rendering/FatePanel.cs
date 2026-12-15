@@ -20,10 +20,9 @@ public sealed class FatePanel {
     private readonly List<(uint Id, Vector4 Bounds)> rows = [];
     private IFateListSource? source;
     private FateListEntry[] sorted = [];
-    private int revision = -1;
+    private FateListSnapshot? lastSnapshot;
     private bool swallowEscape, gesture, suspended, requestedOpen, initialized, questWasOpen;
     private int motionEpoch, escapeFrame = -1;
-    private uint selected;
     private float minimumX;
     private QuestLogLayout corner;
     private bool cornerValid;
@@ -41,6 +40,7 @@ public sealed class FatePanel {
     public IReadOnlyList<(uint Id, Vector4 Bounds)> Rows => rows;
     public IReadOnlyList<FateListEntry> Results => sorted;
     public bool ReservesSpace => !suspended && (IsOpen || Opacity > .001f);
+    internal bool ReservePanel => ReservesSpace && corner.ReservePanel;
     public bool CapturesKeyboard => MapDrawContext.Current.Config.IsGratis && swallowEscape;
 
     public bool RequestOpen() {
@@ -68,7 +68,6 @@ public sealed class FatePanel {
 
     public void Close() {
         IsOpen = requestedOpen = false;
-        selected = 0;
     }
 
     public void OnOpen() {
@@ -83,8 +82,7 @@ public sealed class FatePanel {
             motionEpoch++;
         IsOpen = requestedOpen = swallowEscape = gesture = InputActive = PointerOver = false;
         Opacity = 0;
-        selected = 0;
-        revision = -1;
+        lastSnapshot = null;
         sorted = [];
         rows.Clear();
         cornerValid = false;
@@ -106,22 +104,11 @@ public sealed class FatePanel {
         }
         source = context.FateSource;
         var pvp = context.IsPvP;
-        suspended = host.Palette?.IsOpen == true;
-        var (min, max) = ChromeLayout.RawSafeBounds(position, size);
-        minimumX = min.X;
+        suspended = host.Palette?.IsOpen == true || context.Assistance?.PinLayer?.CapturesInput == true;
         var s = GratisTheme.ChromeScale;
-        var top = min.Y;
-        if (host.Config.MoveHandle) {
-            var (shapeMin, shapeMax) = Gratis.Classes.MapShape.Bounds(position, size);
-            var handle = MoveHandleMath.Geometry(shapeMin, shapeMax, host.Config.MapCircle, context.GlobalScale);
-            top = MathF.Max(top, MathF.Ceiling(handle.HitMax.Y + GratisTheme.Gap * s));
-        }
-        corner = QuestLogLayout.Resolve(min, max, top, PanelWidth, s);
+        corner = QuestLogLayout.ForHost(host, position, size, PanelWidth, out minimumX, out _);
         cornerValid = true;
-        var button = GratisTheme.ToolbarHeight * s;
-        var shift = ChromeLayout.QuestButtonsShown(context) ? button + GratisTheme.Gap * s : 0;
-        var x = MathF.Max(min.X, corner.Toggle.X - shift);
-        toggle = new(x, corner.Toggle.Y, x + button, corner.Toggle.W);
+        toggle = corner.ToggleAt(ChromeLayout.QuestButtonsShown(context) ? 1 : 0);
         panel = Place(corner, context, host.Config, s, out var room);
         Reason = FateList.Reason(pvp, source);
         if (Reason.Length == 0 && !room)
@@ -182,7 +169,7 @@ public sealed class FatePanel {
         if (alpha * ImGui.GetStyle().Alpha >= .05f)
             DrawToggle(parent, host, alpha, s);
         Opacity = UiMotion.Visibility(ImGui.GetID("##fate-panel-visibility-" + motionEpoch), IsOpen);
-        var avoided = corner.AvoidChrome(MapToolbarDrawing.LastBounds, MapWindowDrawing.TitleBounds,
+        var avoided = (corner with { Panel = panel }).AvoidChrome(MapToolbarDrawing.LastBounds, MapWindowDrawing.TitleBounds,
             MapWindowDrawing.CoordinateBounds, s);
         panel = panel with { Y = avoided.Panel.Y, W = avoided.Panel.W };
         var bounds = panel;
@@ -196,7 +183,8 @@ public sealed class FatePanel {
             MapWindowDrawing.DrawSurface(parent, origin, origin + extent, GratisTheme.Radius.Popup * s, surfaceOpacity: 1);
         ImGui.SetCursorScreenPos(origin);
         ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12) * s);
+        var inset = extent.X < 188 * s || extent.Y < 120 * s ? GratisTheme.Grid : 12;
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(inset) * s);
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(4, 6) * s);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, GratisTheme.Radius.Control * s);
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(10, 8) * s);
@@ -247,13 +235,21 @@ public sealed class FatePanel {
         var width = ImGui.GetContentRegionAvail().X;
         var list = ImGui.GetWindowDrawList();
         var snapshot = source!.Snapshot;
-        if (snapshot.Revision != revision || sorted.Length != snapshot.Fates.Count) {
-            revision = snapshot.Revision;
+        var territory = host.Renderer.ViewedTerritoryId;
+        var stale = snapshot.TerritoryId != 0 && snapshot.TerritoryId != territory;
+        if (stale) {
+            lastSnapshot = null;
+            sorted = [];
+        }
+        else if (!ReferenceEquals(snapshot, lastSnapshot)) {
+            lastSnapshot = snapshot;
             sorted = FateList.Sort(snapshot.Fates);
         }
-        DrawHeader(list, start, width, s);
-        ImGui.SetCursorScreenPos(start + new Vector2(0, 38 * s));
-        if (ImGui.GetContentRegionAvail().Y < 56 * s) {
+        if (ImGui.GetContentRegionAvail().Y >= 96 * s && width >= 90 * s) {
+            DrawHeader(list, start, width, s);
+            ImGui.SetCursorScreenPos(start + new Vector2(0, 38 * s));
+        }
+        if (ImGui.GetContentRegionAvail().Y < 40 * s) {
             EmptyState.Draw("Enlarge the map to read FATEs.", EmptyFaces.QuestHelper);
             return;
         }
@@ -271,13 +267,20 @@ public sealed class FatePanel {
             ListBounds = new(min.X, min.Y, max.X, max.Y);
             UiMotion.Scroll();
             if (sorted.Length == 0) {
-                EmptyState.Draw(FateList.EmptyText, EmptyFaces.Quest);
+                EmptyState.Draw(stale ? FateList.OtherMapReason : FateList.EmptyText, EmptyFaces.Quest);
                 return;
             }
-            var rowWidth = MathF.Max(1, ImGui.GetContentRegionAvail().X - 6 * s);
+            var size = new Vector2(MathF.Max(1, ImGui.GetContentRegionAvail().X - GratisTheme.Grid * s),
+                MathF.Min(58 * s, ImGui.GetWindowHeight()));
             var now = context.UnixTimeSeconds;
-            foreach (var fate in sorted)
-                DrawRow(fate, rowWidth, now, s);
+            var placeFlag = host.Config.SetFlagOnFateClick;
+            var action = HashCode.Combine(source, territory, host.Renderer.ViewedMapId, placeFlag,
+                placeFlag ? context.ContextMenu.Actions?.CurrentFlag : null);
+            for (var i = 0; i < sorted.Length; i++) {
+                if (i > 0)
+                    ImGui.Dummy(new(0, GratisTheme.Gap * s));
+                DrawRow(sorted[i], size, now, s, action);
+            }
         }
         finally { ImGui.EndChild(); ImGui.PopStyleVar(2); }
     }
@@ -290,7 +293,7 @@ public sealed class FatePanel {
             titleWidth = TextDrawing.Measure(title).X;
             TextDrawing.Draw(list, start + new Vector2(2 * s, 7 * s), ImGui.GetColorU32(GratisTheme.Primary), title);
         }
-        if (sorted.Length > 0)
+        if (sorted.Length > 0 && width >= titleWidth + 80 * s)
             using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Chip)?.Push())
                 PaletteRowDrawing.Pill(list, start + new Vector2(titleWidth + 12 * s, 6 * s),
                     sorted.Length.ToString(global::System.Globalization.CultureInfo.InvariantCulture),
@@ -304,46 +307,88 @@ public sealed class FatePanel {
         }
     }
 
-    private static float RowHeight(float s) => 58 * s;
-
-    private void DrawRow(FateListEntry fate, float width, long now, float s) {
+    private void DrawRow(FateListEntry fate, Vector2 size, long now, float s, int action) {
         var context = MapDrawContext.Current;
         var start = ImGui.GetCursorScreenPos();
-        var size = new Vector2(width, RowHeight(s));
-        ImGui.PushID((int)fate.Id);
+        var list = ImGui.GetWindowDrawList();
+        var min = list.GetClipRectMin();
+        var max = list.GetClipRectMax();
+        var visible = start.X >= min.X - 1 && start.X + size.X <= max.X + 1
+            && start.Y >= min.Y - 1 && start.Y + 24 * s <= max.Y + 1;
+        ImGui.PushID(HashCode.Combine(action, fate.Id, fate.World, fate.EndsAt, fate.State, visible));
         var clicked = ChromeControls.Button("##fate", size);
         var hovered = ImGui.IsItemHovered();
         var b = ItemBounds();
-        b.W = MathF.Min(b.W, ImGui.GetWindowPos().Y + ImGui.GetWindowHeight());
-        if (b.W > b.Y)
+        b.W = MathF.Min(b.W, max.Y);
+        if (visible)
             rows.Add((fate.Id, b));
         var focused = ImGui.IsItemFocused();
-        if (clicked || focused && ImGui.IsKeyPressed(ImGuiKey.Enter, false)) {
-            selected = fate.Id;
-            if (source?.Locate(fate) == true)
+        if (visible && IsOpen && !ImGui.IsKeyDown(ImGuiKey.Escape)
+            && (clicked || focused && ImGui.IsKeyPressed(ImGuiKey.Enter, false))) {
+            if (source != null && lastSnapshot != null && FateList.TryLocate(source, fate, lastSnapshot.TerritoryId, now))
                 Close();
             else
                 context.ContextMenu.Notify("That FATE could not be shown on this map.");
         }
         if (ImGui.IsItemVisible()) {
-            var list = ImGui.GetWindowDrawList();
-            PaletteRowDrawing.Background(list, start, size, context.Config.AccentColor, selected == fate.Id, hovered, s);
-            ChromeControls.Feedback(list, start, start + size, selected == fate.Id, fill: false);
-            var icon = context.GetIcon(fate.IconId);
-            if (icon.Handle != default) {
-                var iconSize = icon.Size * (24 * s / MathF.Max(1, MathF.Max(icon.Size.X, icon.Size.Y)));
-                var iconMin = start + new Vector2(18, 22) * s - iconSize / 2;
-                list.AddImage(icon.Handle, iconMin, iconMin + iconSize);
+            PaletteRowDrawing.Background(list, start, size, context.Config.AccentColor, false, hovered, s);
+            ChromeControls.Feedback(list, start, start + size, fill: false);
+            if (ImGui.IsItemActive() && hovered && visible)
+                list.AddRect(start + new Vector2(s), start + size - new Vector2(s), ImGui.GetColorU32(GratisTheme.WarmAccent),
+                    GratisTheme.Radius.Control * s, ImDrawFlags.None, 2 * s);
+            if (size.X < 224 * s || size.Y < 58 * s)
+                DrawCompactText(list, fate, start, size, now, s);
+            else {
+                var icon = context.GetIcon(fate.IconId);
+                if (icon.Handle != default) {
+                    var iconSize = icon.Size * (24 * s / MathF.Max(1, MathF.Max(icon.Size.X, icon.Size.Y)));
+                    var iconMin = start + new Vector2(18, 22) * s - iconSize / 2;
+                    list.AddImage(icon.Handle, iconMin, iconMin + iconSize);
+                }
+                DrawText(list, fate, start, size.X, now, s);
             }
-            DrawText(list, fate, start, width, now, s, hovered);
         }
-        ImGui.SetCursorScreenPos(start + new Vector2(0, size.Y));
-        ImGui.Dummy(new(0, GratisTheme.Gap * s));
         ImGui.PopID();
     }
 
-    private static void DrawText(ImDrawListPtr list, FateListEntry fate, Vector2 start, float width, long now, float s,
-        bool hovered) {
+    private static void DrawCompactText(ImDrawListPtr list, FateListEntry fate, Vector2 start, Vector2 size, long now, float s) {
+        var pad = (size.X < 100 * s ? GratisTheme.Grid : GratisTheme.Gap) * s;
+        var width = MathF.Max(1, size.X - 2 * pad);
+        var name = ChromeControls.FitLabel(fate.Name, width);
+        TextDrawing.Draw(list, start + new Vector2(pad, 4 * s), ImGui.GetColorU32(GratisTheme.Primary), name);
+        var accent = Accent(fate);
+        var state = FateList.StateText(fate);
+        var trailing = FateList.Trailing(fate, now);
+        var left = FateList.RemainingSeconds(fate, now);
+        var timed = fate.State == FateListState.Running && left >= 0;
+        using (MapDrawContext.Current.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push()) {
+            var line = start + new Vector2(pad, 23 * s);
+            var label = fate.Bonus ? "Bonus" : state;
+            var gap = GratisTheme.Grid * s;
+            var available = width - TextDrawing.Measure(label).X - gap;
+            var right = trailing;
+            if (TextDrawing.Measure(right).X > available)
+                right = timed ? FateProgress.FormatTime(left) : "";
+            var rightWidth = TextDrawing.Measure(right).X;
+            if (rightWidth > 0 && rightWidth + gap < width) {
+                TextDrawing.Draw(list, line + new Vector2(width - rightWidth, 0),
+                    ImGui.GetColorU32(timed && left <= 60 ? GratisTheme.Objective : GratisTheme.Primary), right);
+                width -= rightWidth + gap;
+            }
+            if (fate.Bonus && TextDrawing.Measure(label + " · " + state).X <= width)
+                label += " · " + state;
+            TextDrawing.Draw(list, line, ImGui.GetColorU32(accent), ChromeControls.FitLabel(label, width));
+        }
+        if (size.Y >= 47 * s)
+            DrawProgress(list, fate, start + new Vector2(pad, size.Y - 9 * s), size.X - 2 * pad, accent, s);
+        if (ImGui.IsItemHovered() || ImGui.IsItemFocused())
+            ChromeControls.Tooltip(fate.Name, meta: $"Lv {fate.Level} · {(fate.Bonus ? "Bonus · " : "")}{state}  {trailing}");
+    }
+
+    private static Vector4 Accent(FateListEntry fate) => fate.Bonus ? GratisTheme.WarmAccent
+        : fate.State == FateListState.Ending ? GratisTheme.Party : GratisTheme.Crystal;
+
+    private static void DrawText(ImDrawListPtr list, FateListEntry fate, Vector2 start, float width, long now, float s) {
         var context = MapDrawContext.Current;
         var textX = 38 * s;
         var textWidth = MathF.Max(1, width - textX - 8 * s);
@@ -362,14 +407,15 @@ public sealed class FatePanel {
         }
         var name = ChromeControls.FitLabel(fate.Name, MathF.Max(1, textWidth - chips - 6 * s));
         TextDrawing.Draw(list, start + new Vector2(textX, 8 * s), ImGui.GetColorU32(GratisTheme.Primary), name);
-        var accent = fate.Bonus ? GratisTheme.WarmAccent
-            : fate.State == FateListState.Ending ? GratisTheme.Party : GratisTheme.Crystal;
+        var accent = Accent(fate);
+        var fullState = FateList.StateText(fate);
+        string state;
         using (context.GetChromeFont(GratisTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push()) {
             var trailing = FateList.Trailing(fate, now);
             var trailingWidth = trailing.Length > 0 ? TextDrawing.Measure(trailing).X : 0;
             var remaining = FateList.RemainingSeconds(fate, now);
             var urgent = fate.State == FateListState.Running && remaining is >= 0 and <= 60;
-            var state = ChromeControls.FitLabel(FateList.StateText(fate),
+            state = ChromeControls.FitLabel(fullState,
                 MathF.Max(1, textWidth - (trailingWidth > 0 ? trailingWidth + 10 * s : 0)));
             TextDrawing.Draw(list, start + new Vector2(textX, 28 * s), ImGui.GetColorU32(
                 fate.State == FateListState.Running ? accent : muted), state);
@@ -377,10 +423,17 @@ public sealed class FatePanel {
                 TextDrawing.Draw(list, start + new Vector2(width - 8 * s - trailingWidth, 28 * s),
                     ImGui.GetColorU32(urgent ? GratisTheme.Objective : muted), trailing);
         }
-        if (fate.State == FateListState.Preparing)
+        var nameCut = name != fate.Name;
+        var stateCut = state != fullState;
+        if (nameCut || stateCut)
+            ChromeControls.Tooltip(nameCut ? fate.Name : fullState, meta: nameCut && stateCut ? fullState : null);
+        DrawProgress(list, fate, start + new Vector2(textX, 47 * s), textWidth, accent, s);
+    }
+
+    private static void DrawProgress(ImDrawListPtr list, FateListEntry fate, Vector2 bar, float width, Vector4 accent, float s) {
+        if (fate.State == FateListState.Preparing || width <= 0)
             return;
-        var bar = start + new Vector2(textX, 47 * s);
-        var barSize = new Vector2(textWidth, 4 * s);
+        var barSize = new Vector2(width, 4 * s);
         list.AddRectFilled(bar, bar + barSize, ImGui.GetColorU32(accent with { W = .14f }),
             GratisTheme.Radius.Pill(barSize));
         var fill = barSize with { X = barSize.X * FateList.Fraction(fate) };

@@ -28,12 +28,13 @@ public readonly record struct RowProfile {
     public bool Control { get; init; }
     public bool DisabledScope { get; init; }
     public bool TruncatedTooltip { get; init; }
+    public bool OutlineSelection { get; init; }
 }
 
 public static class RowFaces {
     public static readonly RowProfile Location = new() {
         Height = GratisTheme.ControlHeight, MinimumWidth = 1, TextInset = 8, TrailingInset = 8,
-        Ink = GratisTheme.Primary, Fit = true,
+        Ink = GratisTheme.Primary, Fit = true, TextDrawing = true, TruncatedTooltip = true, OutlineSelection = true,
     };
     public static readonly RowProfile Navigation = new() {
         Height = GratisTheme.ControlHeight, MinimumWidth = 200, TextInset = 36,
@@ -48,12 +49,12 @@ public static class RowFaces {
         ChildReserve = 24, ChildInset = 16, ChildHalfSize = new(2, 4),
         SecondaryInk = GratisTheme.Secondary, SelectionFill = GratisTheme.WarmAccent with { W = .08f },
         SelectionKey = "##context-highlight", ClampFit = true, Control = true, DisabledScope = true,
-        TruncatedTooltip = true,
+        OutlineSelection = false,
     };
 }
 
 public readonly record struct RowOptions(RowProfile Profile, float Scale, float Width = 0,
-    char Icon = '\0', bool Enabled = true, bool Children = false);
+    char Icon = '\0', bool Enabled = true, bool Children = false, float WrappedHeight = 0);
 
 public sealed class MenuRowCache(string id) {
     public string Id { get; } = id;
@@ -61,6 +62,9 @@ public sealed class MenuRowCache(string id) {
 }
 
 public readonly struct MenuRow {
+#if GRATIS_PREVIEW
+    internal static Action<string, Vector2, Vector2>? PreviewSelection;
+#endif
     private readonly MenuRowCache cache;
     private readonly RowOptions options;
     public Vector2 Min { get; }
@@ -82,30 +86,41 @@ public readonly struct MenuRow {
         Hovered = ImGui.IsItemHovered();
     }
 
-    public void Draw(string label, bool selected = false) {
+    public bool Draw(string label, bool selected = false, Vector4? avoid = null) {
         var face = options.Profile;
         var s = options.Scale;
         var list = ImGui.GetWindowDrawList();
         using var control = face.Control ? UiMotion.Control(list, Min, Min + Size) : (UiMotion.VisualScope?)null;
         selected &= options.Enabled;
+        var aligned = selected;
         if (selected && face.SelectionKey is { } key) {
             var highlight = UiMotion.Selection(key, Min);
+            aligned = MathF.Abs(highlight.X - Min.X) <= Size.X / 4 && MathF.Abs(highlight.Y - Min.Y) <= Size.Y / 4;
+#if GRATIS_PREVIEW
+            PreviewSelection?.Invoke(label, highlight, Size);
+#endif
             list.AddRectFilled(highlight, highlight + Size, ImGui.GetColorU32(face.SelectionFill),
                 GratisTheme.Radius.Control * s);
         }
-        ChromeControls.Feedback(list, Min, Min + Size, selected);
+        ChromeControls.Feedback(list, Min, Min + Size, selected && !face.OutlineSelection);
+        if (selected && face.OutlineSelection && !(ImGui.IsItemFocused() && ImGui.GetIO().NavVisible))
+            list.AddRect(Min + new Vector2(s), Min + Size - new Vector2(s), ImGui.GetColorU32(GratisTheme.Crystal),
+                GratisTheme.Radius.Control * s, ImDrawFlags.None, s);
         if (face.IconSize > 0)
             GratisIcons.Draw(list, Min + new Vector2(face.IconInset * s, Size.Y / 2), options.Icon,
                 face.SecondaryInk, face.IconSize * s);
-        var reserve = options.Children ? face.ChildReserve * s : face.TrailingInset * s;
-        var displayed = face.Fit ? cache.Label.Fit(label, face.ClampFit
-            ? MathF.Max(0, Size.X - face.TextInset * s - reserve)
+        var labelWidth = Size.X - (face.TextInset + (options.Children ? face.ChildReserve : face.TrailingInset)) * s;
+        var wrapped = options.WrappedHeight > 0;
+        var displayed = face.Fit && !wrapped ? cache.Label.Fit(label, face.ClampFit
+            ? MathF.Max(0, labelWidth)
             : Size.X - (face.TextInset + face.TrailingInset) * s) : label;
-        var position = Min + new Vector2(face.TextInset * s,
-            (Size.Y - (face.TextDrawing ? ImGui.GetTextLineHeight() : ImGui.GetFontSize())) / 2);
+        var height = wrapped ? options.WrappedHeight : face.TextDrawing ? ImGui.GetTextLineHeight() : ImGui.GetFontSize();
+        var position = Min + new Vector2(face.TextInset * s, (Size.Y - height) / 2);
         var ink = ImGui.GetColorU32(options.Enabled ? face.Ink : face.SecondaryInk);
-        if (face.TextDrawing) TextDrawing.Draw(list, position, ink, displayed);
-        else list.AddText(position, ink, displayed);
+        if (face.TextDrawing)
+            TextDrawing.Draw(list, position, ink, displayed, wrapped ? labelWidth : 0);
+        else
+            list.AddText(position, ink, displayed);
         if (options.Children) {
             var center = Min + new Vector2(Size.X - face.ChildInset * s, Size.Y / 2);
             var half = face.ChildHalfSize;
@@ -114,7 +129,10 @@ public readonly struct MenuRow {
             list.AddLine(center + new Vector2(half.X, 0) * s, center + new Vector2(-half.X, half.Y) * s,
                 ImGui.GetColorU32(face.SecondaryInk), s);
         }
-        if (face.TruncatedTooltip && displayed != label)
-            ChromeControls.Tooltip(label);
+        if (face.TruncatedTooltip && displayed != label) {
+            var pointerInList = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
+            ChromeControls.Tooltip(label, keyboardFocus: selected && !pointerInList, avoid: avoid);
+        }
+        return aligned;
     }
 }

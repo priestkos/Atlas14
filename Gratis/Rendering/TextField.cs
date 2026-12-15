@@ -8,7 +8,7 @@ using Dalamud.Bindings.ImGui;
 
 namespace Gratis.Rendering;
 
-public enum FieldClear { None, Adjacent, Overlay }
+public enum FieldClear { None, Adjacent, Fixed }
 
 public readonly record struct FieldProfile {
     public string Hint { get; init; }
@@ -24,7 +24,6 @@ public readonly record struct FieldProfile {
     public FieldClear Clear { get; init; }
     public float ClearSize { get; init; }
     public float ClearWidthDivisor { get; init; }
-    public bool ClearOnlyWhenFilled { get; init; }
 }
 
 public static class FieldFaces {
@@ -32,7 +31,7 @@ public static class FieldFaces {
         Hint = "Search places...", Capacity = 256, Padding = new(8, 0), CenterPadding = true,
         Radius = GratisTheme.Radius.Inner(GratisTheme.Radius.Card, 4),
         Fill = new(1, 1, 1, .055f), Ink = GratisTheme.Primary,
-        Clear = FieldClear.Adjacent, ClearWidthDivisor = 3, ClearOnlyWhenFilled = true,
+        Clear = FieldClear.Adjacent, ClearWidthDivisor = 3,
     };
     public static readonly FieldProfile Quest = new() { Hint = "Search quests...", Capacity = 256 };
     public static readonly FieldProfile Location = new() {
@@ -40,8 +39,9 @@ public static class FieldFaces {
     };
     public static readonly FieldProfile Settings = new() {
         Hint = "Search settings...", Capacity = 128, Padding = new(32, 11),
-        IconPosition = new(16, 18), IconSize = 14, Clear = FieldClear.Overlay, ClearSize = 36,
+        IconPosition = new(16, 18), IconSize = 14, Clear = FieldClear.Fixed, ClearSize = 36,
     };
+    public static readonly FieldProfile Tweaks = Settings with { Hint = "Search tweaks..." };
     public static readonly FieldProfile ClassicSettings = new() { Hint = "Search settings", Capacity = 128 };
 }
 
@@ -60,7 +60,7 @@ public static class TextField {
         var width = options.Size == default ? ImGui.GetContentRegionAvail().X : options.Size.X;
         var clearSize = face.Clear == FieldClear.Adjacent
             ? MathF.Min(options.Size.Y, width / face.ClearWidthDivisor) : face.ClearSize * s;
-        var showClear = !face.ClearOnlyWhenFilled || text.Length > 0;
+        var showClear = face.Clear != FieldClear.None && text.Length > 0;
         var vars = 0;
         var colors = 0;
         var radius = face.Radius * s;
@@ -78,8 +78,8 @@ public static class TextField {
         if (face.Ink is { } ink) { ImGui.PushStyleColor(ImGuiCol.Text, ink); colors++; }
         bool changed;
         try {
-            ImGui.SetNextItemWidth(face.Clear == FieldClear.Adjacent && showClear
-                ? MathF.Max(1, width - clearSize) : -1);
+            ImGui.SetNextItemWidth(showClear ? MathF.Max(1, width - clearSize)
+                : options.Size == default ? -1 : width);
 #if GRATIS_PREVIEW
             changed = ImGui.InputTextWithHint(id, face.Hint, ref text, (uint)face.Capacity, face.Flags);
             PreviewAfterInput?.Invoke(id);
@@ -96,7 +96,7 @@ public static class TextField {
                 GratisIcons.Search, GratisTheme.Secondary, face.IconSize * s);
         var cleared = false;
         var clearBounds = Vector4.Zero;
-        if (face.Clear == FieldClear.Adjacent && showClear || face.Clear == FieldClear.Overlay && text.Length > 0) {
+        if (showClear) {
             var next = ImGui.GetCursorPos();
             var clearPos = start + new Vector2(width - clearSize, 0);
             var size = new Vector2(clearSize, face.Clear == FieldClear.Adjacent ? options.Size.Y : clearSize);
@@ -106,7 +106,7 @@ public static class TextField {
                 ? ChromeControls.IconButton("##clear-search", GratisIcons.X, "Clear search", size,
                     windowBounds: MapToolbarDrawing.WindowBounds, radius: radius)
                 : ChromeControls.IconButton("##clear-search", GratisIcons.X, "Clear search", size, s);
-            if (face.Clear == FieldClear.Overlay) {
+            if (face.Clear == FieldClear.Fixed) {
                 ImGui.SetCursorPos(next);
                 ImGui.Dummy(Vector2.Zero);
             }

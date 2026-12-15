@@ -29,10 +29,15 @@ public sealed unsafe class FateGame : IFateListSource {
         }
     }
 
-    private void Sample() {
+    public FateListSnapshot Refresh() {
+        Sample(true);
+        return snapshot;
+    }
+
+    private void Sample(bool force = false) {
         var now = global::System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var current = Service.ClientState.TerritoryType;
-        if (now == second && current == territory)
+        if (!force && now == second && current == territory)
             return;
         second = now;
         territory = current;
@@ -61,6 +66,7 @@ public sealed unsafe class FateGame : IFateListSource {
             snapshot = new(++revision, fates, current);
         }
         catch (global::System.Exception error) {
+            snapshot = FateListSnapshot.Empty;
             if (!failureLogged) {
                 failureLogged = true;
                 Service.Log.Warning(error, "[Gratis] Could not sample the FATE table.");
@@ -72,7 +78,9 @@ public sealed unsafe class FateGame : IFateListSource {
         if (!System.SystemConfig.IsGratis || Service.ClientState.IsPvP)
             return false;
         var agent = AgentMap.Instance();
-        if (agent == null || agent->SelectedMapId != agent->CurrentMapId)
+        if (agent == null || agent->SelectedMapId != agent->CurrentMapId || snapshot.TerritoryId == 0
+            || snapshot.TerritoryId != Service.ClientState.TerritoryType || snapshot.TerritoryId != agent->CurrentTerritoryId
+            || !float.IsFinite(fate.World.X) || !float.IsFinite(fate.World.Y))
             return false;
         System.ZoneSwitchController?.NotifyUserAction();
         var request = new SpotlightRequest(fate.World, agent->CurrentMapId, SpotlightSource.Search, Icon: fate.IconId,
@@ -82,8 +90,14 @@ public sealed unsafe class FateGame : IFateListSource {
             System.MapRenderer.CenterOnCoordinate(fate.World);
         }
         System.MapWindow.ProcessingCommand = true;
-        if (System.SystemConfig.SetFlagOnFateClick)
-            PlaceFlag(agent, fate);
+        if (System.SystemConfig.SetFlagOnFateClick) {
+            var menu = MapDrawContext.Current.ContextMenu;
+            if (menu.Actions is not GameContextMenuActions actions
+                || !actions.TryPlace(new(agent->CurrentTerritoryId, agent->CurrentMapId, fate.World)))
+                menu.Notify("Flag not placed");
+            else if (AgentChatLog.Instance() != null)
+                AgentChatLog.Instance()->InsertTextCommandParam(1048, false);
+        }
         return true;
     }
 
