@@ -71,7 +71,18 @@ internal sealed class ProbeCommand : IDisposable {
             return state + ". The travel buttons would stay hidden.";
         try {
             var busy = Service.PluginInterface.GetIpcSubscriber<bool>(LifestreamBusy).InvokeFunc();
-            return $"{state}. {LifestreamBusy} answered {busy}: the IPC prefix is confirmed.";
+            // read-only queries only: these move nothing
+            var canChange = Controllers.LifestreamIpc.CanChangeInstance();
+            var canError = Controllers.LifestreamIpc.LastError;
+            var instances = Controllers.LifestreamIpc.Instances();
+            var countError = Controllers.LifestreamIpc.LastError;
+            var current = Controllers.LifestreamIpc.CurrentInstance();
+            var currentError = Controllers.LifestreamIpc.LastError;
+            string Answer(object value, string error) => error.Length > 0 ? $"no answer ({error})" : value.ToString()!;
+            return $"{state}. {LifestreamBusy} answered {busy}: the IPC prefix is confirmed. CanChangeInstance "
+                + $"{Answer(canChange, canError)}, GetNumberOfInstances {Answer(instances, countError)}, "
+                + $"GetCurrentInstance {Answer(current, currentError)}. Buttons setting: "
+                + $"{(System.SystemConfig.LifestreamButtons ? "on" : "off")}.";
         }
         catch (Exception error) {
             return $"{state}. {LifestreamBusy} did not answer ({error.GetType().Name}): the IPC prefix is not confirmed.";

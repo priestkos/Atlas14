@@ -105,6 +105,10 @@ public sealed partial class SettingsLayout {
         Add("MapVignette", "Darken the map edge");
 
         Group("Map", "Travel", Atlas14);
+        Add("LifestreamButtons", "Lifestream buttons",
+            tip: "When Lifestream is loaded, Atlas14 adds buttons that ask Lifestream to make a trip for you: the "
+                + "aethernet step of a guide, the world of a pin, and the instance in the right-click menu. "
+                + "Nothing happens until you press one.");
         Add("TravelActions", "Travel actions",
             tip: "Offers a teleport to the nearest aetheryte for quests and objectives. It uses the game's "
                     + "Teleport. For aethernet places, Atlas14 shows the nearest aetheryte and the place to "
@@ -227,8 +231,9 @@ public sealed partial class SettingsLayout {
         Group("Markers", "Pins and notes", Atlas14);
         Add("Pins", "User pins");
         Add("PinLabels", "Pin labels", choices: "On hover|Always|Never");
-        Add("PinData", "Pins from other plugins",
-            tip: "Copies your WukLamark and Gratis pins into Atlas14 once. Those plugins are not changed.");
+        Add("PinData", "Your pins",
+            tip: "How many pins you have, your pins on other worlds, and a one-time copy of your WukLamark and "
+                + "Gratis pins. Those plugins are not changed.");
         Group("Markers", "Icon settings");
         Add("IconOverrides", "One icon at a time",
             tip: "Hide, resize or tint one kind of map icon, or turn off its tooltip or clicks.");

@@ -9,6 +9,32 @@ namespace Atlas14.Rendering;
 public sealed record ContextMenuItem(string Label, char Icon, Action? Invoke = null,
     IReadOnlyList<ContextMenuItem>? Children = null, bool KeepOpen = false, UnavailableAction Unavailable = UnavailableAction.None);
 
+internal static class LifestreamMenu {
+    /// <summary>Right-click menu: change instance, or stop a Lifestream trip that is running. Button-only.</summary>
+    public static void Add(List<ContextMenuItem> items) {
+        if (!Controllers.LifestreamIpc.Available)
+            return;
+        if (Controllers.LifestreamIpc.IsBusy()) {
+            items.Add(new("Stop Lifestream", AtlasIcons.X, () => Controllers.LifestreamIpc.Abort()));
+            return;
+        }
+        if (!Controllers.LifestreamIpc.CanChangeInstance())
+            return;
+        var count = Controllers.LifestreamIpc.Instances();
+        if (count is < 2 or > 9)
+            return;
+        var current = Controllers.LifestreamIpc.CurrentInstance();
+        var children = new List<ContextMenuItem>(count);
+        for (var i = 1; i <= count; i++) {
+            var number = i;
+            children.Add(number == current
+                ? new($"Instance {number} (you are here)", AtlasIcons.Check)
+                : new($"Instance {number}", AtlasIcons.Repeat, () => Controllers.LifestreamIpc.ChangeInstance(number)));
+        }
+        items.Add(new("Change instance with Lifestream", AtlasIcons.Repeat, Children: children));
+    }
+}
+
 public interface IContextMenuActions {
     string MapName { get; }
     Vector2 Coordinates(Vector2 world);
@@ -135,6 +161,7 @@ public sealed partial class ContextMenu {
             }
             if (actions?.Layers is { Count: > 0 } layers)
                 items.Add(new("Layers", AtlasIcons.Layers, Children: layers));
+            LifestreamMenu.Add(items);
         }
         if (Marker == null) {
             var presets = new List<ContextMenuItem>();

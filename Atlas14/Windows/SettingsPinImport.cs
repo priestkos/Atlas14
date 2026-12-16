@@ -20,6 +20,7 @@ namespace Atlas14.Windows;
 internal static class PinImportPanel {
     private static ImportFound? wuk, gratis;
     private static int fresh;
+    private static Guid armed;
     private static string status = "";
 
     public static bool Draw(SystemConfig config) {
@@ -33,8 +34,9 @@ internal static class PinImportPanel {
         if (store.LoadProblems.Count > 0)
             ImGui.TextColored(AtlasTheme.WarmAccent, $"{store.LoadProblems.Count} pin files could not be read: "
                 + string.Join(", ", store.LoadProblems.Take(3)));
+        DrawOtherWorlds(store);
         if (wuk == null || gratis == null) {
-            if (ImGui.Button("Look for pins to import")) {
+            if (ImGui.Button("Look for WukLamark and Gratis pins")) {
                 var configs = Service.PluginInterface.ConfigDirectory.Parent?.FullName;
                 if (configs == null)
                     status = "The plugin config folder was not found.";
@@ -70,6 +72,41 @@ internal static class PinImportPanel {
             + "does not come back.");
         ImGui.PopTextWrapPos();
         return false;
+    }
+
+    /// <summary>Your This world pins on other worlds, with a Lifestream button (two clicks) to go there.</summary>
+    private static void DrawOtherWorlds(PinStore store) {
+        var here = store.Place;
+        if (here.WorldId == 0)
+            return;
+        var away = store.All.Where(p => p.WorldScope == PinWorldScope.ThisWorld && p.WorldId != 0 && p.WorldId != here.WorldId
+            && (p.Owner == PinOwner.Everyone || p.OwnerHash == here.CharacterHash)).OrderBy(p => p.WorldId).ThenBy(p => p.Title)
+            .Take(50).ToList();
+        if (away.Count == 0)
+            return;
+        ImGui.TextUnformatted(away.Count == 1 ? "1 pin is on another world:" : $"{away.Count} pins are on other worlds:");
+        var lifestream = LifestreamIpc.Available;
+        foreach (var pin in away) {
+            ImGui.PushID(pin.Id.GetHashCode());
+            ImGui.BulletText($"{pin.Title} ({store.WorldName(pin.WorldId)})");
+            if (lifestream) {
+                ImGui.SameLine();
+                if (ImGui.SmallButton(armed == pin.Id ? "Click again to travel" : $"Go to {store.WorldName(pin.WorldId)}")) {
+                    if (armed != pin.Id)
+                        armed = pin.Id;
+                    else {
+                        armed = Guid.Empty;
+                        status = LifestreamIpc.ChangeWorld(pin.WorldId)
+                            ? $"Lifestream is taking you to {store.WorldName(pin.WorldId)}."
+                            : LifestreamIpc.LastError.Length > 0 ? $"Lifestream did not answer ({LifestreamIpc.LastError})."
+                            : "Lifestream is busy or cannot go to that world.";
+                    }
+                }
+            }
+            ImGui.PopID();
+        }
+        if (!lifestream)
+            ImGui.TextDisabled("Install and load Lifestream to get a button that takes you to that world.");
     }
 
     private static string Found(ImportFound found) => !found.Present ? "not installed"

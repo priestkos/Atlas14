@@ -175,8 +175,13 @@ public sealed partial class MapAssistance {
             title = ImGui.CalcTextSize(DestinationName, false, TitleWrap(width, s)).Y;
         using (context.GetChromeFont(AtlasTheme.TextSize * s, ChromeFontRole.Body)?.Push())
             note = ImGui.CalcTextSize(GuideLine, false, width - 24 * s).Y;
-        return new(width, MathF.Ceiling(24 * s + MathF.Max(title, CloseSize * s) + 4 * s + note));
+        var button = LifestreamStep != null ? ImGui.GetFrameHeightWithSpacing() + 4 * s : 0;
+        return new(width, MathF.Ceiling(24 * s + MathF.Max(title, CloseSize * s) + 4 * s + note + button));
     }
+
+    /// <summary>The aethernet destination Lifestream can take you to now: you stand at the aetheryte, it is loaded.</summary>
+    private uint? LifestreamStep => guide is { AetheryteId: > 0 } target && guideStage == GuideStage.Use
+        && GuideCrystal != null && Controllers.LifestreamIpc.Available ? target.AetheryteId : null;
 
     private void DrawGuidePanel(IMapWindowHost host) {
         var open = guide != null;
@@ -217,6 +222,15 @@ public sealed partial class MapAssistance {
                 ImGui.PushTextWrapPos(ImGui.GetCursorPos().X + width);
                 ImGui.TextColored(AtlasTheme.Primary, GuideLine);
                 ImGui.PopTextWrapPos();
+                // Lifestream does the aethernet step, but only when you press the button and stand at the aetheryte
+                if (LifestreamStep is { } step && ImGui.Button("Let Lifestream take me there")) {
+                    if (Controllers.LifestreamIpc.AethernetTeleport(step))
+                        Message = "Lifestream is taking you there.";
+                    else
+                        Message = Controllers.LifestreamIpc.LastError.Length > 0
+                            ? $"Lifestream did not answer ({Controllers.LifestreamIpc.LastError})."
+                            : "Lifestream is busy or cannot make this trip from here.";
+                }
             }
         }, interactive: open);
     }

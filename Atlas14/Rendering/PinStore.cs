@@ -34,6 +34,7 @@ public sealed class PinStore {
     public IReadOnlyList<string> LoadProblems { get; }
     public string? LastError { get; private set; }
     public int Count => pins.Count;
+    public IEnumerable<UserPin> All => pins.Values;
     public PinPlace Place => place();
 
     public PinStore(PinFiles files, Func<PinPlace> place, Func<MapDrawingConfig> source, Action saveConfig,
