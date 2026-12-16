@@ -27,7 +27,7 @@ internal sealed class TravelIntegration {
     private TravelIntegration() {
         MapAssistance? ui = null;
         var provider = new GuidedTravelProvider(() => !Service.ClientState.IsPvP, () => ui?.ClearGuide());
-        Ui = ui = new MapAssistance(provider, new TravelPlacesAdapter(), GameTeleportService.CanTeleport, SystemConfig.Save,
+        Ui = ui = new MapAssistance(provider, new TravelPlacesAdapter(), GameTeleportService.CanTeleport,
             GameTeleportService.BlockedReason);
         var files = new Pins.PinFiles(global::System.IO.Path.Combine(Service.PluginInterface.ConfigDirectory.FullName, "pins"));
         Ui.PinLayer = new PinOverlay(new PinStore(files, PinPlaceReader.Current, () => System.SystemConfig, SystemConfig.Save,

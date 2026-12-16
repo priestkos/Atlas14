@@ -12,7 +12,7 @@ using Dalamud.Bindings.ImGui;
 namespace Atlas14.Rendering;
 
 public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlaces places, Func<bool> canTravel,
-    Action save, Func<string>? blockedReason = null) {
+    Func<string>? blockedReason = null) {
     public ITravelProvider Provider => available ? provider : NullTravelProvider.Instance;
 
     public ITravelPlaces Places => places;

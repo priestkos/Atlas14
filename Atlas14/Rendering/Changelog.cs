@@ -31,10 +31,18 @@ public static class Changelog {
         // (kept out of the in-app text by the user's decision, 2026-12-17).
         new ChangelogRelease("0.1.0.0", "17 Dec 2026", "Atlas14", [
             new(ChangeKind.New, [
-                "A flat map in place of the game's: search, lenses, travel cards, the Quest Log and FATEs.",
+                "A flat map in place of the game's: search, filters, travel cards, the Quest Log and FATEs.",
+                "World pins: as many as you like, each for all worlds or one world, and for every character or one.",
+                "Copy your WukLamark and Gratis pins in once (Markers > Your pins).",
+                "Icon settings: hide, resize or tint one kind of map icon (Markers > Icon settings).",
+                "Lifestream buttons for aethernet trips, pins on other worlds and instances. Nothing happens until you press one.",
+                "Eight more filters: hunts, fishing, duty entrances, aether currents, landmarks, bells and market, Gold Saucer, leves.",
+                "Shift-click a filter to show only it.",
                 "Chrome colours from the KosLib family look.",
                 "Text size setting (Appearance). Menus and settings now use larger text by default."]),
             new(ChangeKind.Improved, [
+                "Plainer filter words: Hide, Focus, Highlight and Dim. Lenses are now called presets.",
+                "Plainer text in settings and tweaks.",
                 "No network use and no first-launch setup screen.",
                 "Easier window resizing: the corner grab area is twice as large."]),
         ]),

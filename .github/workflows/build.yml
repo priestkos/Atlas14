@@ -1,0 +1,62 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true # KosLib source-included
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install the Dalamud development distribution
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:APPDATA 'XIVLauncher\addon\Hooks\dev'
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          # The reviewed pin follows the KosLib submodule; its release monitor proposes updates.
+          $sdk = Get-Content -Raw -LiteralPath 'KosLib/dalamud-sdk.json' | ConvertFrom-Json
+          if ($sdk.commit -notmatch '^[0-9a-f]{40}$' -or $sdk.sha256 -notmatch '^[0-9a-f]{64}$') { throw 'Invalid Dalamud SDK pin' }
+          $uri = "https://raw.githubusercontent.com/goatcorp/dalamud-distrib/$($sdk.commit)/latest.zip"
+          Invoke-WebRequest -UseBasicParsing -Uri $uri -OutFile dalamud.zip
+          $actual = (Get-FileHash dalamud.zip -Algorithm SHA256).Hash
+          if ($actual -ne $sdk.sha256) { throw "Dalamud SDK digest mismatch: expected $($sdk.sha256) got $actual" }
+          Expand-Archive -Path dalamud.zip -DestinationPath $dest -Force
+
+      - name: Build Atlas14
+        run: dotnet build Atlas14/Atlas14.csproj -c Release
+
+      - name: Upload the plugin package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin
+          path: '**/bin/Release/**/latest.zip'
+          if-no-files-found: error
+
+  tests:
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true # the tests compile KosLib's colour maths
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run the unit tests
+        run: dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release

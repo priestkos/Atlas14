@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A9A90"/><stop offset="1" stop-color="#215C56"/></linearGradient>
+<radialGradient id="sheen" cx=".5" cy=".18" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<filter id="drop" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#000" flood-opacity=".32"/></filter>
+</defs>
+<rect width="512" height="512" rx="104" fill="url(#bg)"/>
+<rect width="512" height="512" rx="104" fill="url(#sheen)"/>
+<rect x="5" y="5" width="502" height="502" rx="99" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="4"/>
+<g filter="url(#drop)">
+  <polygon points="96,150 196,118 196,398 96,430" fill="#F4EBDA"/>
+  <polygon points="196,118 316,150 316,430 196,398" fill="#E2D6BE"/>
+  <polygon points="316,150 416,118 416,398 316,430" fill="#F4EBDA"/>
+  <path d="M128 360 C 170 330, 210 350, 250 318 S 330 300, 370 262" fill="none" stroke="#1F2B44" stroke-width="10" stroke-linecap="round" stroke-dasharray="2 22"/>
+  <path d="M120 230 C 150 214, 168 246, 200 232" fill="none" stroke="#4A8FC9" stroke-width="9" stroke-linecap="round" opacity=".8"/>
+  <path d="M332 372 C 352 356, 380 382, 404 362" fill="none" stroke="#4A8FC9" stroke-width="9" stroke-linecap="round" opacity=".8"/>
+  <path d="M330 92 C 288 92, 262 124, 262 162 C 262 212, 330 270, 330 270 C 330 270, 398 212, 398 162 C 398 124, 372 92, 330 92 Z" fill="#E8AE45" stroke="#B9801F" stroke-width="6"/>
+  <circle cx="330" cy="160" r="24" fill="#1F2B44"/>
+</g>
+</svg>

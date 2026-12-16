@@ -6,9 +6,10 @@
         <RootNamespace>Atlas14</RootNamespace>
         <Author>PriestKos (remake of Gratis by t3sco, based on Mappy by MidoriKami and harbingerftw)</Author>
         <Version>0.1.0.0</Version>
-        <Punchline>A flat, minimal map with search, lenses, travel cards and world pins.</Punchline>
-        <Description>Replaces the in-game map with a flat ImGui map: search, lenses, filters, travel cards, window presets and many small QoL tweaks. A remake of Gratis by t3sco, which is based on Mappy by MidoriKami and harbingerftw. Open with /atlas.</Description>
+        <Punchline>A flat, minimal map with search, filters, travel cards, world pins and Lifestream buttons.</Punchline>
+        <Description>Replaces the in-game map with a flat ImGui map: search, filters and presets, travel cards, world pins, per-icon settings, Lifestream buttons, window presets and many small QoL tweaks. A remake of Gratis by t3sco, which is based on Mappy by MidoriKami and harbingerftw. Open with /atlas.</Description>
         <RepoUrl>https://github.com/priestkos/Atlas14</RepoUrl>
+        <IconUrl>https://raw.githubusercontent.com/priestkos/Atlas14/main/images/icon.png</IconUrl>
         <Tags>map;mapping;overlay;utility</Tags>
         <CategoryTags>ui</CategoryTags>
     </PropertyGroup>
