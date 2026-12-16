@@ -27,16 +27,16 @@ public static class Changelog {
     private static readonly Dictionary<string, (string Text, string? Setting)> Parsed = new(StringComparer.Ordinal);
 
     public static IReadOnlyList<ChangelogRelease> Releases { get; } = Array.AsReadOnly(new[] {
-        // Atlas14's own history starts here. Gratis's release notes up to 0.1.4.0 stay in the git history
-        // (Rendering/Changelog.cs before the Atlas14 rename) and in its repository, github.com/t3sco/Gratis.
-        new ChangelogRelease("0.1.0.0", "16 Dec 2026", "Hello, Atlas14", [
+        // Atlas14's own history starts here. Credits for the code it builds on are in README.md and NOTICE.md
+        // (kept out of the in-app text by the user's decision, 2026-12-17).
+        new ChangelogRelease("0.1.0.0", "17 Dec 2026", "Atlas14", [
             new(ChangeKind.New, [
-                "Atlas14 is a remake of Gratis 0.1.4.0 by t3sco (itself based on Mappy by MidoriKami and harbingerftw): every map, search, lens, travel and Quest Log feature it had is here.",
-                "The KosLib family look: chrome colours come from MaterialKos in KosMos colours.",
-                "/atlas probe prints what Atlas14 can see of Lifestream and what a WukLamark or Gratis pin import would find. It changes nothing."]),
+                "A flat map in place of the game's: search, lenses, travel cards, the Quest Log and FATEs.",
+                "Chrome colours from the KosLib family look.",
+                "Text size setting (Appearance). Menus and settings now use larger text by default."]),
             new(ChangeKind.Improved, [
-                "No network use: the feedback button (which posted to the Gratis author's server) and the five-minute update check are gone. Dalamud's installer still shows updates.",
-                "Settings profiles copied from Gratis (GRATIS1: codes) can be pasted in."]),
+                "No network use and no first-launch setup screen.",
+                "Easier window resizing: the corner grab area is twice as large."]),
         ]),
     });
 

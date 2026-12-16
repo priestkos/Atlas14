@@ -80,10 +80,8 @@ public sealed partial class MapWindowFrame {
         MapDrawContext.Current.Assistance?.Prepare(host);
         host.Palette?.Prepare(host.Config, ImGui.IsWindowFocused(ImGuiFocusedFlags.ChildWindows));
         var paletteInput = host.Palette?.CapturesInput == true;
-        MapDrawContext.Current.QuickSetup.Prepare(host);
         var questInput = host.Config.IsAtlas && (MapDrawContext.Current.QuestLog.InputActive
-            || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive)
-            || MapDrawContext.Current.QuickSetup.InputActive;
+            || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive);
         MapDrawContext.Current.ContextMenu.Prepare(host.Config);
         var assistanceInput = MapDrawContext.Current.Assistance?.BlocksMapInput(isDragStarted) == true
             || MapDrawContext.Current.ContextMenu.CapturesInput;
@@ -201,7 +199,6 @@ public sealed partial class MapWindowFrame {
             if (!MapDrawContext.Current.Measure.InputActive && !questInput)
                 MapDrawContext.Current.ContextMenu.Draw(host, MapDrawOffset);
             host.Palette?.Draw(host.Config);
-            MapDrawContext.Current.QuickSetup.Draw(host);
             DrawGhostHint(host);
             HoverCardDrawing.DrawTail();
             UiMotion.DrawTooltipTail();
@@ -285,7 +282,7 @@ public sealed partial class MapWindowFrame {
     }
 
     private void ProcessInputs(IMapWindowHost host, bool panelInput) {
-        if (panelInput || host.Config.IsAtlas && !host.Renderer.ViewportReady || MapDrawContext.Current.QuickSetup.InputActive
+        if (panelInput || host.Config.IsAtlas && !host.Renderer.ViewportReady
             || host.Config.IsAtlas && (MapDrawContext.Current.QuestLog.InputActive
                 || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive)) {
             isDragStarted = false;

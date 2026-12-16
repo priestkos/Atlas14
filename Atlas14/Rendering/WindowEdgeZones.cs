@@ -7,9 +7,11 @@ public enum WindowEdgeZone {
     None, MoveNorth, MoveEast, MoveSouth, MoveWest, CornerNW, CornerNE, CornerSE, CornerSW
 }
 
-public static class WindowEdgeZones {
+public static partial class WindowEdgeZones {
     public const float BandWidth = 6;
-    public const float CornerSize = 14;
+    // Corner grab size. Gratis used 14 px, which the user found hard to hit (2026-12-17); 28 matches the size of the
+    // corner cue better. RevealCorner stays larger so the cue still appears before the pointer is in the zone.
+    public const float CornerSize = 28;
     public const float RevealBand = 24;
     public const float RevealCorner = 36;
 
@@ -107,38 +109,6 @@ public static class WindowEdgeZones {
             _ => (Vector2.Zero, Vector2.Zero),
         };
     }
-
-    public static (Vector2 Position, Vector2 Size) Resize(WindowEdgeZone corner, Vector2 startPosition,
-        Vector2 startSize, Vector2 delta, Vector2 minimum, MoveWorkArea area, bool keepAspect) {
-        var direction = Direction(corner);
-        if (direction == Vector2.Zero || !Finite(startPosition) || !Finite(startSize) || !Finite(delta)
-            || startSize.X <= 0 || startSize.Y <= 0)
-            return (startPosition, startSize);
-        area = DisplayGeometry.SafeArea(area);
-        minimum = DisplayGeometry.Minimum(minimum);
-        var fixedEdge = new Vector2(direction.X > 0 ? startPosition.X : startPosition.X + startSize.X,
-            direction.Y > 0 ? startPosition.Y : startPosition.Y + startSize.Y);
-        var low = Vector2.Min(minimum, startSize);
-        var high = new Vector2(Limit(fixedEdge.X, direction.X, startSize.X, area.Min.X, area.Max.X),
-            Limit(fixedEdge.Y, direction.Y, startSize.Y, area.Min.Y, area.Max.Y));
-        high = Vector2.Max(high, low);
-        var wanted = startSize + direction * delta;
-        Vector2 size;
-        if (keepAspect) {
-            var factor = (wanted.X / startSize.X + wanted.Y / startSize.Y) / 2;
-            var smallest = MathF.Max(low.X / startSize.X, low.Y / startSize.Y);
-            var largest = MathF.Min(high.X / startSize.X, high.Y / startSize.Y);
-            var scaled = startSize * Math.Clamp(factor, smallest, MathF.Max(smallest, largest));
-            size = new(MathF.Round(scaled.X), MathF.Round(scaled.Y));
-        }
-        else
-            size = Vector2.Clamp(wanted, low, high);
-        return (new(direction.X > 0 ? fixedEdge.X : fixedEdge.X - size.X,
-            direction.Y > 0 ? fixedEdge.Y : fixedEdge.Y - size.Y), size);
-    }
-
-    private static float Limit(float fixedEdge, float direction, float start, float areaMin, float areaMax) =>
-        MathF.Max(start, MathF.Min(areaMax - areaMin, direction > 0 ? areaMax - fixedEdge : fixedEdge - areaMin));
 
     private static bool Finite(Vector2 v) => float.IsFinite(v.X) && float.IsFinite(v.Y);
 }

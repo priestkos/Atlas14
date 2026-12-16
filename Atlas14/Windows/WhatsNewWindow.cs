@@ -73,7 +73,6 @@ public sealed class WhatsNewWindow : Window {
                 || condition[ConditionFlag.BoundByDuty95],
             condition[ConditionFlag.WatchingCutscene] || condition[ConditionFlag.WatchingCutscene78]
                 || condition[ConditionFlag.OccupiedInCutSceneEvent],
-            condition[ConditionFlag.InCombat], Service.ClientState.IsPvP,
-            MapDrawContext.Current.QuickSetup.IsOpen);
+            condition[ConditionFlag.InCombat], Service.ClientState.IsPvP);
     }
 }

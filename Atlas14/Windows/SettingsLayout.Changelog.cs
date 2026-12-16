@@ -59,5 +59,14 @@ public sealed partial class SettingsLayout {
             ImGui.Spacing();
             ImGui.Separator();
         }
+        // AGPL-3.0 section 5(d): keep the licence notice reachable from the interface. Names and credits live in
+        // README.md and NOTICE.md (user decision 2026-12-17: no attribution in the app's own text).
+        ImGui.Spacing();
+        using (SettingsTheme.Font(12)) {
+            ImGui.PushTextWrapPos(0);
+            ImGui.TextColored(AtlasTheme.Secondary, "Atlas14 is free software under the GNU Affero General Public "
+                + "License v3 or later, with no warranty. Source, credits and licences are in its repository.");
+            ImGui.PopTextWrapPos();
+        }
     }
 }

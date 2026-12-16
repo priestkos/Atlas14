@@ -81,9 +81,6 @@ public sealed partial class SettingsLayout {
             ImGui.Spacing();
         }
         ImGui.Spacing();
-        if (ChromeControls.TextButton("Run Quick setup again", scale: scale))
-            SettingsQuickSetupDrawing.Run(config);
-        ImGui.SameLine();
         if (ChromeControls.TextButton("Manage profiles", scale: scale))
             SelectTab(AppearanceTab, Sub.Look);
         ImGui.Spacing();
@@ -92,11 +89,11 @@ public sealed partial class SettingsLayout {
     }
 
     private bool DrawLookChips(SystemConfig config, float scale) {
-        var looks = QuickSetupLooks.All;
+        var looks = LookPresets.All;
         var gap = AtlasTheme.Grid * scale;
         var width = MathF.Max(1, (ImGui.GetContentRegionAvail().X - gap * (looks.Count - 1)) / looks.Count);
         var height = (AtlasTheme.ControlHeight - 4) * scale;
-        var current = QuickSetupLooks.Current(config);
+        var current = LookPresets.Current(config);
         var changed = false;
         for (var i = 0; i < looks.Count; i++) {
             if (i > 0)

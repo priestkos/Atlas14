@@ -6,6 +6,8 @@ using System.Text;
 namespace Atlas14.Pins;
 
 // World pins (plan P1): custom map pins that are either for the world they were placed on or for every world.
+// This is Atlas14's own format. Other plugins' pins come in once through Pins/PinImport.cs and are converted to it;
+// nothing here follows WukLamark's or Gratis's format (user decision 2026-12-17).
 // Pure: no Dalamud or ImGui types, so Atlas14.Tests compiles this file.
 
 /// <summary>Which worlds a pin shows on. Values are saved as numbers: append only.</summary>
@@ -14,7 +16,7 @@ public enum PinWorldScope { ThisWorld = 0, AllWorlds = 1 }
 /// <summary>Which characters see a pin. Values are saved as numbers: append only.</summary>
 public enum PinOwner { Mine = 0, Everyone = 1 }
 
-/// <summary>A pin's shape when it has no game icon. Same order as WukLamark's MarkerShape, so imports map 1:1.</summary>
+/// <summary>A pin's shape when it has no game icon. Saved as a number: append only.</summary>
 public enum PinShape { Circle = 0, Square = 1, Triangle = 2, Diamond = 3, Star = 4 }
 
 public sealed record WorldPin {
@@ -42,7 +44,7 @@ public sealed record WorldPin {
     /// <summary>Only show within this many yalms of the player; 0 means always.</summary>
     public float ShowWithin { get; init; }
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
-    /// <summary>Where the pin came from: "atlas", "wuklamark" or "gratis".</summary>
+    /// <summary>Where the pin was first made: "atlas", or "wuklamark" / "gratis" for a one-time import. Information only.</summary>
     public string Source { get; init; } = "atlas";
 }
 
@@ -69,10 +71,9 @@ public static class PinVisibility {
 
 public static class CharacterHash {
     /// <summary>
-    /// The first 16 hex digits of SHA-256 over the content id's decimal text: the same formula WukLamark uses
-    /// (MarkerStorageService.SetCharacterHash), so imported personal markers stay with their character.
-    /// Null for 0 (not logged in).
+    /// Atlas14's own owner key for "Mine" pins: the first 16 hex digits of SHA-256 over <c>"Atlas14:" + content id</c>.
+    /// The raw content id is never stored. Null for 0 (not logged in).
     /// </summary>
     public static string? Of(ulong contentId) => contentId == 0 ? null
-        : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(contentId.ToString())))[..16];
+        : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("Atlas14:" + contentId)))[..16];
 }

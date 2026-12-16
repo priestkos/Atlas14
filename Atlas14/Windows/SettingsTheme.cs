@@ -84,7 +84,7 @@ public sealed class SettingsTheme {
     public static float Scale => MapDrawContext.Current.GlobalScale;
     public static IDisposable
         ? Font(float size, ChromeFontRole role = ChromeFontRole.Body) =>
-            MapDrawContext.Current.GetChromeFont(size * Scale, role)?.Push();
+            MapDrawContext.Current.GetChromeFont(size * Scale * AtlasTheme.TextScale, role)?.Push();
 
     public static void Helper(string text) {
         EmptyState.Draw(text, EmptyFaces.SettingsHelper, Scale);

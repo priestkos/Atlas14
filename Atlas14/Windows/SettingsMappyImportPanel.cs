@@ -83,8 +83,7 @@ internal static class MappyImportPanel {
         if (scan.Groups is { Count: > 0 })
             ImGui.TextWrapped("Includes " + string.Join(", ", scan.Groups) + ".");
         ImGui.TextWrapped("Not imported: window position, per-icon choices, flag history, character details.");
-        ImGui.TextWrapped("Atlas14 is a rework of Mappy by MidoriKami. This copies your Mappy settings once; Mappy is "
-            + "not changed or used afterwards.");
+        ImGui.TextWrapped("This copies your Mappy settings once; Mappy is not changed or used afterwards.");
         ImGui.PopStyleColor();
         var inner = MathF.Max(1, half - ImGui.GetStyle().FramePadding.X * 2);
         var label = confirm.IsArmed(ConfirmKey)

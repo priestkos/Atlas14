@@ -83,7 +83,7 @@ public static partial class DrawHelpers {
 
         if (isActivatedViaRadius || ImGui.IsItemHovered()) {
             using var textFont = MapDrawContext.Current.Config.IsAtlas
-                ? MapDrawContext.Current.GetChromeFont(14 * MapDrawContext.Current.GlobalScale, ChromeFontRole.Body)?.Push()
+                ? MapDrawContext.Current.GetChromeFont(AtlasTheme.TextSize * MapDrawContext.Current.GlobalScale, ChromeFontRole.Body)?.Push()
                 : null;
             if (MapDrawContext.Current.Config.IsAtlas && MapDrawContext.Current.Config.HoverCardStyle == 0) {
                 string key, title, body;

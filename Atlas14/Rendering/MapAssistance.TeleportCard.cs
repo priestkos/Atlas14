@@ -15,7 +15,7 @@ public sealed partial class MapAssistance {
     private const float TeleportCardWidth = 280, MinimumCardWidth = 132, CloseSize = 28;
     internal const float ConfirmDelay = .4f;
     private const float TravelMetaGap = 4, TravelActionGap = 12;
-    private const float TravelStackHeight = AtlasTheme.ToolbarHeight + AtlasTheme.Gap + 2 * PanelPadding
+    private static float TravelStackHeight => AtlasTheme.ToolbarHeight + AtlasTheme.Gap + 2 * PanelPadding
         + CloseSize + TravelMetaGap + AtlasTheme.SmallTextSize + AtlasTheme.Gap + AtlasTheme.ControlHeight;
 
     public Vector2 TravelCloseCenter { get; private set; }

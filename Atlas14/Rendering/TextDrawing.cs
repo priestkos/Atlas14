@@ -12,7 +12,8 @@ public static class TextDrawing {
 #if ATLAS14_PREVIEW
     internal static Action<ImDrawListPtr, string, int>? PreviewAfterDraw;
 #endif
-    public static readonly int[] Sizes = [11, 12, 13, 14, 16, 20, 24];
+    // Eight sizes = FontAtlasBudget.MaximumTextHandles; 18 was added for the Large/Larger text sizes.
+    public static readonly int[] Sizes = [11, 12, 13, 14, 16, 18, 20, 24];
     public static readonly int[] IconSizes = [10, 11, 12, 13, 14, 16, 18, 20, 24, 32, 48];
     public static int PixelSize(float requested) => Nearest(requested, Sizes);
     public static int IconPixelSize(float requested) => Nearest(requested, IconSizes);

@@ -84,7 +84,7 @@ public sealed partial class SettingsLayout {
         foreach (var entry in entries) {
             ImGui.PushID(entry.Path);
             var caption = essentials && entry.Path == "VisualStyle"
-                ? QuickSetupLooks.All[QuickSetupLooks.Current(config)].Blurb : entry.Tooltip;
+                ? LookPresets.All[LookPresets.Current(config)].Blurb : entry.Tooltip;
             ImGui.TableNextRow(0, RowHeight(essentials && caption is not null, s));
             ImGui.TableNextColumn();
             ImGui.AlignTextToFramePadding();

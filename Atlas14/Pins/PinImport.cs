@@ -6,8 +6,9 @@ using System.Text.Json;
 
 namespace Atlas14.Pins;
 
-// Reading pins out of other plugins' files, read-only. Pure: takes the file texts, so Atlas14.Tests runs it on
-// fixtures and the probe runs it on the real files.
+// One-time import of other plugins' pins, converted to Atlas14's own WorldPin format. Their files are only read,
+// never written, and nothing outside this file knows their format. Pure: takes the file texts, so Atlas14.Tests runs
+// it on fixtures and the probe runs it on the real files.
 
 public sealed record ImportScan(IReadOnlyList<WorldPin> Pins, IReadOnlyList<string> Skipped) {
     public int AllWorlds => Pins.Count(p => p.WorldScope == PinWorldScope.AllWorlds);
@@ -29,8 +30,15 @@ public static class WukLamarkImport {
     /// Default template (from <paramref name="defaultTemplateJson"/>, WukLamark's built-in default when that is null),
     /// any other id = that template file, and an id with no file = the marker's own values.
     /// </summary>
+    /// <remarks>
+    /// Ownership: a shared marker becomes an Everyone pin. A personal marker becomes a Mine pin of
+    /// <paramref name="contentId"/>'s character when WukLamark's hash of that id matches the marker; a personal marker
+    /// of any other character is skipped (and listed), since it cannot be re-keyed without that character logged in.
+    /// </remarks>
     public static ImportScan Scan(IEnumerable<(string Name, string Json)> markers, IEnumerable<(string Name, string Json)> templates,
-        string? defaultTemplateJson = null) {
+        ulong contentId, string? defaultTemplateJson = null) {
+        var theirs = contentId == 0 ? null : WukLamarkHash(contentId);
+        var ours = CharacterHash.Of(contentId);
         var skipped = new List<string>();
         var byId = new Dictionary<Guid, Template>();
         foreach (var (name, json) in templates) {
@@ -60,6 +68,10 @@ public static class WukLamarkImport {
                 var own = new Template(Bool(m, "AppliesToAllWorlds"), Int(m, "Scope") == 1, ReadIcon(m, "Icon"));
                 var effective = GuidOf(m, "TemplateId") is { } tid && byId.TryGetValue(tid, out var t) ? t : own;
                 var icon = effective.Icon;
+                if (!effective.Shared && (theirs == null || !string.Equals(Str(m, "CharacterHash"), theirs, StringComparison.OrdinalIgnoreCase))) {
+                    skipped.Add($"marker {name}: personal to another character");
+                    continue;
+                }
                 pins.Add(new WorldPin {
                     Id = GuidOf(m, "Id") ?? global::System.Guid.NewGuid(),
                     Name = Str(m, "Name") is { Length: > 0 } n ? n : "Imported pin",
@@ -71,7 +83,7 @@ public static class WukLamarkImport {
                     Position = Vec3(m, "Position"),
                     WorldScope = effective.AllWorlds ? PinWorldScope.AllWorlds : PinWorldScope.ThisWorld,
                     Owner = effective.Shared ? PinOwner.Everyone : PinOwner.Mine,
-                    OwnerHash = Str(m, "CharacterHash"),
+                    OwnerHash = effective.Shared ? null : ours,
                     Colour = icon.Colour,
                     Shape = Enum.IsDefined((PinShape)icon.Shape) ? (PinShape)icon.Shape : PinShape.Circle,
                     // WukLamark source types: 0 shape, 1 game icon, 2 custom image (not carried over: drawn as the shape).
@@ -88,6 +100,10 @@ public static class WukLamarkImport {
         }
         return new ImportScan(pins, skipped);
     }
+
+    /// <summary>WukLamark's character key (MarkerStorageService.SetCharacterHash): used only to match at import time.</summary>
+    internal static string WukLamarkHash(ulong contentId) =>
+        Convert.ToHexString(global::System.Security.Cryptography.SHA256.HashData(global::System.Text.Encoding.UTF8.GetBytes(contentId.ToString())))[..16];
 
     private static bool TryTemplate(string json, out Guid id, out Template template) {
         id = global::System.Guid.Empty;

@@ -6,25 +6,25 @@ using Atlas14.Windows;
 
 namespace Atlas14.Rendering;
 
-public sealed record QuickSetupLook(string Name, string Blurb, string Data, ProfileData Profile, float Radius,
+public sealed record LookPreset(string Name, string Blurb, string Data, ProfileData Profile, float Radius,
     bool Glass, bool Classic);
 
-public static class QuickSetupLooks {
+public static class LookPresets {
     public const int Vanilla = 0, Glass = 1, Classic = 2;
     private static readonly string[] Owned = ["VisualStyle", "FlatCornerRadius", "GlassEnabled", "GlassBlur",
         "AccentColor", "FramePreset", "NeutralFrame", "MapColour.Preset", "MapColour.Brightness",
         "MapColour.Contrast", "MapColour.Saturation", "MapColour.HueShift", "MapColour.Tint", "MapColour.TintStrength",
         "MapColour.GradientEnabled", "MapColour.Shadow", "MapColour.Mid", "MapColour.Highlight"];
-    private static QuickSetupLook[]? built;
+    private static LookPreset[]? built;
     private static SettingsEntry[]? ownedEntries;
 
     public static SettingsEntry[] OwnedEntries => ownedEntries ??= Array.ConvertAll(Owned, path =>
         Array.Find(SettingsLayout.Entries, e => e.Path == path)
         ?? throw new InvalidOperationException("Unknown look setting " + path));
 
-    public static IReadOnlyList<QuickSetupLook> All => built ??= Build();
+    public static IReadOnlyList<LookPreset> All => built ??= Build();
 
-    private static QuickSetupLook[] Build() {
+    private static LookPreset[] Build() {
         var defaults = new SystemConfig();
         var accent = defaults.AccentColor;
         var glass = new Dictionary<string, JsonElement> {
@@ -46,14 +46,14 @@ public static class QuickSetupLooks {
                 defaults.FlatCornerRadius, defaults.GlassEnabled, false),
             Make("Atlas14 glass", "Rounder, frosted panels and a dark map.", glass, 48, true,
                 false),
-            Make("Classic", "Mappy's layout. Place search, teleports and the quest log are not available.",
+            Make("Classic", "The plain layout. Place search, teleports and the quest log are not available.",
                 new() { ["VisualStyle"] = Element(1) }, defaults.MapRounding, false, true),
         ];
     }
 
     private static JsonElement Element<T>(T value) => JsonSerializer.SerializeToElement(value);
 
-    private static QuickSetupLook Make(string name, string blurb, Dictionary<string, JsonElement> values, float radius,
+    private static LookPreset Make(string name, string blurb, Dictionary<string, JsonElement> values, float radius,
         bool glass, bool classic) {
         var data = ProfileCodec.Encode(name, values);
         return ProfileCodec.TryDecode(data, out var profile, out _)

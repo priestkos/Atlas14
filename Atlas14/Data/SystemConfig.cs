@@ -38,12 +38,7 @@ public enum FadeMode {
 }
 
 public static class FirstRun {
-    public const string DoneMarker = "quick-setup.done";
-
     public static bool IsFreshInstall(IEnumerable<string> entries) => !entries.Any(e => !string.IsNullOrWhiteSpace(e));
-
-    public static bool HasDoneMarker(IEnumerable<string> entries) => entries.Any(e => string.Equals(e, DoneMarker,
-        StringComparison.OrdinalIgnoreCase));
 }
 
 public class SystemConfig : Atlas14.Rendering.MapDrawingConfig {
@@ -127,18 +122,7 @@ public class SystemConfig : Atlas14.Rendering.MapDrawingConfig {
             config.MarkFreshInstall();
             Service.PluginInterface.SaveConfigFile(FileName, config);
         }
-        else if (entries is null || FirstRun.HasDoneMarker(entries))
-            config.QuickSetupDone = true;
         return config;
-    }
-
-    public static void WriteDoneMarker() {
-        try {
-            File.WriteAllText(Path.Combine(Service.PluginInterface.GetPluginConfigDirectory(), FirstRun.DoneMarker), "");
-        }
-        catch (Exception e) {
-            Service.Log.Warning(e, "Could not write the Quick setup marker.");
-        }
     }
 
     public static void Save() => Service.PluginInterface.SaveConfigFile(FileName, System.SystemConfig);

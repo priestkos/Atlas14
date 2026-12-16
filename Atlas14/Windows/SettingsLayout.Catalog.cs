@@ -41,14 +41,11 @@ public sealed partial class SettingsLayout {
             tip: "Save up to five named sets of your settings, switch between them, or copy one as text to share. "
                 + "Window position, filters and pins are not included. Applying a profile can be undone once.");
 
-        Group("Appearance", "Quick setup");
-        Add("QuickSetupDone", "Run Quick setup again",
-            tip: "Pick a look and a few behaviours in short steps on the map. Choices apply as you make them "
-                + "and each step can be undone or skipped.");
-
         Group("Appearance", "Style");
         Add("VisualStyle", "Visual style", choices: "Atlas14|Classic");
         Add("MapCircle", "Circular map");
+        Add("TextSize", "Text size", choices: "Normal|Large|Larger", when: Atlas14,
+            tip: "Text in the map's menus, cards and panels and in this window. Normal is the original size.");
         Group("Appearance", "Atlas14 style", Atlas14);
         Add("AccentColor", "Accent colour");
         Add("FramePreset", "Frame preset", choices: "Hairline|Double ring|Inset glow|Notched corners|Soft shadow|None");
@@ -450,7 +447,7 @@ public sealed partial class SettingsLayout {
         multiSelectCache ?? throw new InvalidOperationException("The catalog is not built.");
 
     private static readonly string[] GroupPriority = [
-        "Appearance/Profiles", "Appearance/Quick setup", "Appearance/Style", "Appearance/Atlas14 style", "Appearance/Classic frame", "Appearance/Map recolour",
+        "Appearance/Profiles", "Appearance/Style", "Appearance/Atlas14 style", "Appearance/Classic frame", "Appearance/Map recolour",
         "Appearance/Frame effects", "Appearance/Glass surfaces", "Appearance/Edge feather", "Appearance/Conic ring",
         "Map/Viewport", "Map/Zoom", "Map/Map labels", "Map/Zone changes", "Map/On open", "Map/Place search",
         "Map/Travel", "Map/Map links", "Map/Window", "Map/Spotlight", "Map/Edge pointers", "Map/Measure",

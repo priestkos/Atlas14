@@ -31,13 +31,19 @@ public class PinVisibilityTests {
 }
 
 public class CharacterHashTests {
-    // Expected values computed outside .NET (Python hashlib.sha256(str(id).encode()).hexdigest()[:16].upper()),
-    // which is WukLamark's formula: SHA-256 over the content id's decimal text, first 16 hex digits.
+    // Expected values computed outside .NET: Python hashlib.sha256(("Atlas14:" + str(id)).encode()).hexdigest()[:16].upper()
+    [Theory]
+    [InlineData(1UL, "BDD79BDC8F479CE6")]
+    [InlineData(18014398509481984UL, "2F2BBE76622F8230")]
+    public void AtlasOwnFormula(ulong contentId, string expected) => Assert.Equal(expected, CharacterHash.Of(contentId));
+
+    // WukLamark's key, used only to match its personal markers at import: hashlib.sha256(str(id).encode())...[:16]
     [Theory]
     [InlineData(1UL, "6B86B273FF34FCE1")]
     [InlineData(18014398509481984UL, "F461866AB3464457")]
-    public void MatchesWukLamarkFormula(ulong contentId, string expected) => Assert.Equal(expected, CharacterHash.Of(contentId));
+    public void WukLamarkFormulaForImportOnly(ulong contentId, string expected) => Assert.Equal(expected, WukLamarkImport.WukLamarkHash(contentId));
 
+    [Fact] public void OwnKeyDiffersFromWukLamarks() => Assert.NotEqual(WukLamarkImport.WukLamarkHash(1), CharacterHash.Of(1));
     [Fact] public void ZeroIsNotLoggedIn() => Assert.Null(CharacterHash.Of(0));
 }
 
@@ -47,14 +53,17 @@ public class WukLamarkImportTests {
     private const string SharedTemplate = "0e936b37-5899-4c57-a0e3-cc02ebfbffdf";
     private const string PlacesTemplate = "ef2a29ef-1e12-4af9-bfaa-71e621090d83";
 
-    private static string Marker(string id, string? template, bool allWorlds = false, int scope = 1, int ward = -1,
+    private const ulong Me = 1; // WukLamark hash 6B86B273FF34FCE1
+    private const string MyWukHash = "6B86B273FF34FCE1", OtherWukHash = "0123456789ABCDEF";
+
+    private static string Marker(string id, string? template, bool allWorlds = false, int scope = 1, int ward = -1, string hash = OtherWukHash,
         string icon = """{"SourceType":0,"GameIconId":null,"Shape":0,"Color":{"X":1,"Y":0.8,"Z":0,"W":1},"Size":0,"UseShapeColor":true,"VisibilityRadius":0}""") =>
         $$"""
         {"FileVersion":1,"Id":"{{id}}","Name":"Marker","Position":{"X":-229.6,"Y":87.1,"Z":29.0},"TerritoryId":399,
          "WardId":{{ward}},"MapId":213,"WorldId":91,"AppliesToAllWorlds":{{(allWorlds ? "true" : "false")}},
          "CreatedAt":"2026-11-04T07:38:35.7191858+05:30","Notes":"Gpose spot",
          "TemplateId":{{(template == null ? "null" : $"\"{template}\"")}},"Icon":{{icon}},"Scope":{{scope}},
-         "CharacterHash":"0123456789ABCDEF","IsReadOnly":false}
+         "CharacterHash":"{{hash}}","IsReadOnly":false}
         """;
 
     private static string Template(string id, string name, int scope, bool allWorlds) => $$"""
@@ -76,7 +85,7 @@ public class WukLamarkImportTests {
             ("a.json", Marker("0c03d112-ee7b-43a5-87b4-e4b7798b953a", DefaultId)),
             ("b.json", Marker("2cba9b3c-f8f7-4076-a998-e20dbbc273c1", PlacesTemplate)),
             ("c.json", Marker("93820d7a-4525-465e-a382-296080d22fd0", SharedTemplate)),
-        ], Templates);
+        ], Templates, Me);
         Assert.Empty(scan.Skipped);
         Assert.Equal(3, scan.Pins.Count);
         Assert.Equal(1, scan.AllWorlds);
@@ -89,26 +98,43 @@ public class WukLamarkImportTests {
 
     [Fact]
     public void NoTemplateUsesTheMarkersOwnValues() {
-        var scan = WukLamarkImport.Scan([("a.json", Marker("0c03d112-ee7b-43a5-87b4-e4b7798b953a", null, allWorlds: true, scope: 0))], Templates);
+        var scan = WukLamarkImport.Scan([("a.json", Marker("0c03d112-ee7b-43a5-87b4-e4b7798b953a", null, allWorlds: true, scope: 0, hash: MyWukHash))], Templates, Me);
         var pin = Assert.Single(scan.Pins);
         Assert.Equal(PinWorldScope.AllWorlds, pin.WorldScope);
         Assert.Equal(PinOwner.Mine, pin.Owner);
-        Assert.Equal("0123456789ABCDEF", pin.OwnerHash);
+        Assert.Equal(CharacterHash.Of(Me), pin.OwnerHash); // re-keyed to Atlas14's own owner key
+    }
+
+    [Fact]
+    public void AnotherCharactersPersonalMarkerIsSkipped() {
+        var scan = WukLamarkImport.Scan([("a.json", Marker("0c03d112-ee7b-43a5-87b4-e4b7798b953a", null, scope: 0))], [], Me);
+        Assert.Empty(scan.Pins);
+        Assert.Contains("personal to another character", Assert.Single(scan.Skipped));
+    }
+
+    [Fact]
+    public void LoggedOutImportsSharedOnly() {
+        var scan = WukLamarkImport.Scan([
+            ("mine.json", Marker("0c03d112-ee7b-43a5-87b4-e4b7798b953a", null, scope: 0, hash: MyWukHash)),
+            ("shared.json", Marker("2cba9b3c-f8f7-4076-a998-e20dbbc273c1", null)),
+        ], [], 0);
+        Assert.Equal(PinOwner.Everyone, Assert.Single(scan.Pins).Owner);
+        Assert.Null(scan.Pins[0].OwnerHash);
     }
 
     [Fact]
     public void MissingTemplateFileFallsBackToTheMarker() {
-        var scan = WukLamarkImport.Scan([("a.json", Marker("0c03d112-ee7b-43a5-87b4-e4b7798b953a", "11111111-2222-3333-4444-555555555555", allWorlds: true))], []);
+        var scan = WukLamarkImport.Scan([("a.json", Marker("0c03d112-ee7b-43a5-87b4-e4b7798b953a", "11111111-2222-3333-4444-555555555555", allWorlds: true))], [], Me);
         Assert.Equal(PinWorldScope.AllWorlds, Assert.Single(scan.Pins).WorldScope);
     }
 
     [Fact]
     public void DefaultTemplateIsSharedAndThisWorldUnlessOverridden() {
-        var marker = ("a.json", Marker("0c03d112-ee7b-43a5-87b4-e4b7798b953a", DefaultId, allWorlds: true, scope: 0));
-        var builtIn = Assert.Single(WukLamarkImport.Scan([marker], []).Pins);
+        var marker = ("a.json", Marker("0c03d112-ee7b-43a5-87b4-e4b7798b953a", DefaultId, allWorlds: true, scope: 0, hash: MyWukHash));
+        var builtIn = Assert.Single(WukLamarkImport.Scan([marker], [], Me).Pins);
         Assert.Equal(PinWorldScope.ThisWorld, builtIn.WorldScope);
         Assert.Equal(PinOwner.Everyone, builtIn.Owner);
-        var custom = Assert.Single(WukLamarkImport.Scan([marker], [], Template(DefaultId, "Default", 0, true)).Pins);
+        var custom = Assert.Single(WukLamarkImport.Scan([marker], [], Me, Template(DefaultId, "Default", 0, true)).Pins);
         Assert.Equal(PinWorldScope.AllWorlds, custom.WorldScope);
         Assert.Equal(PinOwner.Mine, custom.Owner);
     }
@@ -117,7 +143,7 @@ public class WukLamarkImportTests {
     public void FieldsCarryOver() {
         var pin = Assert.Single(WukLamarkImport.Scan([("a.json", Marker("0c03d112-ee7b-43a5-87b4-e4b7798b953a", null, ward: 5,
             icon: """{"SourceType":1,"GameIconId":60453,"Shape":4,"Color":{"X":2,"Y":-1,"Z":0.5,"W":1},"Size":1.5,"UseShapeColor":false,"VisibilityRadius":40}""")
-        )], []).Pins);
+        )], [], Me).Pins);
         Assert.Equal(Guid.Parse("0c03d112-ee7b-43a5-87b4-e4b7798b953a"), pin.Id);
         Assert.Equal((399u, 213u, 91u, (sbyte)5), (pin.TerritoryId, pin.MapId, pin.WorldId, pin.WardId));
         Assert.Equal(new Vector3(-229.6f, 87.1f, 29.0f), pin.Position);
@@ -137,7 +163,7 @@ public class WukLamarkImportTests {
             ("other.json", """{"Name":"not a marker"}"""),
             ("huge.json", new string(' ', WukLamarkImport.MaxFileBytes + 1)),
             ("good.json", Marker("0c03d112-ee7b-43a5-87b4-e4b7798b953a", null)),
-        ], [("bad-template.json", "nope")]);
+        ], [("bad-template.json", "nope")], Me);
         Assert.Single(scan.Pins);
         Assert.Equal(5, scan.Skipped.Count);
     }

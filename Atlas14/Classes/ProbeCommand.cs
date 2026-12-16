@@ -46,7 +46,7 @@ internal sealed class ProbeCommand : IDisposable {
             yield return "Plugin config folder not found.";
             yield break;
         }
-        foreach (var line in WukLamark(new DirectoryInfo(Path.Combine(configs.FullName, "WukLamark")), place))
+        foreach (var line in WukLamark(new DirectoryInfo(Path.Combine(configs.FullName, "WukLamark")), place, PlayerState.ContentId))
             yield return line;
         yield return Gratis(new FileInfo(Path.Combine(configs.FullName, "Gratis", "System.config.json")));
     }
@@ -74,7 +74,7 @@ internal sealed class ProbeCommand : IDisposable {
         }
     }
 
-    private static IEnumerable<string> WukLamark(DirectoryInfo root, PinPlace place) {
+    private static IEnumerable<string> WukLamark(DirectoryInfo root, PinPlace place, ulong contentId) {
         if (!root.Exists) {
             yield return "WukLamark: no config folder, nothing to import.";
             yield break;
@@ -82,7 +82,7 @@ internal sealed class ProbeCommand : IDisposable {
         var markers = ReadAll(new DirectoryInfo(Path.Combine(root.FullName, "markers")));
         var templates = ReadAll(new DirectoryInfo(Path.Combine(root.FullName, "templates")));
         var defaultFile = new FileInfo(Path.Combine(root.Parent!.FullName, "WukLamark.json"));
-        var scan = WukLamarkImport.Scan(markers, templates, ReadDefaultTemplate(defaultFile));
+        var scan = WukLamarkImport.Scan(markers, templates, contentId, ReadDefaultTemplate(defaultFile));
         var here = scan.Pins.Count(p => PinVisibility.Shows(p, place));
         yield return $"WukLamark: {markers.Count} marker files, {templates.Count} template files -> {scan.Pins.Count} pins "
             + $"({scan.ThisWorld} this world, {scan.AllWorlds} all worlds; {scan.Everyone} everyone, {scan.Mine} one character), "

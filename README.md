@@ -27,6 +27,9 @@ A replacement for the FFXIV main map, with search, lenses, travel cards, a Quest
 - **Settings** — window presets, colour presets, a circular map, settings profiles with undo, and an importer for Mappy's
   `System.config.json`. Settings profiles copied from Gratis (`GRATIS1:` codes) paste in too.
 - **The family look** — the chrome takes its colours from KosLib's MaterialKos scheme in KosMos colours.
+- **Readable text** — a Text size setting (Normal, Large, Larger) for the map's menus, cards and panels and the
+  settings window; Large is the default.
+- **No setup screen** — the first launch opens the map with the defaults; nothing to click through.
 
 ### What it is not meant to do
 
@@ -73,7 +76,8 @@ removals above and the palette.
 
 The settings window has seven tabs (`Windows/SettingsLayout.Tabs.cs`): **Essentials**, **Appearance**, **Map**,
 **Controls**, **Tweaks**, **Advanced** and **Changelog**, with a search field over all of them. Setting profiles (save,
-share, undo) and the Mappy settings import live there too.
+share, undo) and the Mappy settings import live there too. **Appearance → Style → Text size** sets the menu and
+settings text: Normal (the original 14 px body / 12 px small), Large (16 / 14, default) or Larger (18 / 16).
 
 Settings live in `pluginConfigs\Atlas14\`; Gratis's and Mappy's own files are never written.
 
@@ -97,24 +101,30 @@ dotnet build Atlas14/Atlas14.csproj -c Release    # zip in Atlas14/bin/Release/A
 
 ## Tests
 
-`Atlas14.Tests` compiles the pure files (pin model, visibility rule, WukLamark and Gratis import scanners, the palette
-and KosLib's colour maths) without Dalamud and runs them under xUnit: the world/ward/owner visibility rules, WukLamark's
-template resolution (Default, named and missing templates), field carry-over, skipped bad files, Gratis pin counting,
-the character-hash formula against values computed outside .NET, and text contrast of the chrome over a white and a
-black map, with a control that must fail.
+`Atlas14.Tests` compiles the pure files (pin model, visibility rule, WukLamark and Gratis import scanners, the palette,
+the window edge zones, the text-size factors and KosLib's colour maths) without Dalamud and runs them under xUnit: the
+world/ward/owner visibility rules, WukLamark's template resolution (Default, named and missing templates), import
+ownership (shared, this character's personal markers, another character's skipped), field carry-over, skipped bad
+files, Gratis pin counting, both owner-key formulas against values computed outside .NET, the resize corners and move
+bands, the text sizes each setting lands on, and text contrast of the chrome over a white and a black map, with a
+control that must fail.
 
 ```
-dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release    # 28 tests
+dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release    # 48 tests
 ```
 
 ## Limits
 
-- Not verified in game: this build has been compiled and unit-tested only. The rename, the removals and the palette
-  have not been seen running in a live client yet.
+- Seen in game once (2026-12-17, `/atlas probe` ran and Lifestream answered). The larger text, the bigger resize
+  corner and the missing setup screen are compiled and unit-tested only. Larger text can clip in a few fixed-width
+  places (the 306 px context menu, toolbar labels); Normal restores the original sizes.
 - World pins are planned (the pin model and the importers' read side exist; nothing creates, saves or draws a world pin
-  yet). The Gratis-style map pins work as they did in Gratis.
-- The Lifestream IPC prefix (`Lifestream.`) is inferred from how Lifestream registers its IPC; `/atlas probe` confirms
-  it in game before any button uses it.
+  yet). The Gratis-style map pins work as they did in Gratis. World pins use Atlas14's own format and owner key;
+  WukLamark and Gratis pins come in once through the importer and are never written back in their formats. A
+  WukLamark marker that is personal to another character is skipped at import, since it cannot be re-keyed.
+- The Lifestream IPC prefix (`Lifestream.`) is confirmed: `Lifestream.IsBusy` answered in game through `/atlas probe`
+  (Lifestream 2.6.2.0).
+- The licence notice is at the bottom of Settings → Changelog; credits are in this README and NOTICE.md only.
 - Gratis's visual tests and preview harness were never part of its repository, so the map drawing itself has no
   off-game test.
 

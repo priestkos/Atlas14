@@ -54,8 +54,6 @@ public abstract class MapDrawContext {
     public FatePanel Fates { get; } = new();
     public virtual ISharedFateSource? SharedFateSource => null;
     public SharedFatePanel SharedFates { get; } = new();
-    public QuickSetup QuickSetup { get; } = new();
-    public virtual bool QuickSetupBlocked => false;
     public EdgePointers EdgePointers { get; } = new();
     public MapMarkerTargets MarkerTargets { get; } = new();
     public MeasureTool Measure { get; } = new();
@@ -72,9 +70,6 @@ public abstract class MapDrawContext {
     public virtual bool LensGatheringClass => false;
     public virtual bool LensNearNode => false;
     public virtual void SaveConfig() {
-    }
-
-    public virtual void MarkQuickSetupDone() {
     }
 
     public virtual void OpenFilterSettings() {

@@ -201,7 +201,7 @@ public sealed partial class SettingsLayout {
     }
 
     private static bool IsHousekeeping(int tab, EntryGroup group) =>
-        tab == AppearanceTab && group.Key is "Profiles" or "Quick setup";
+        tab == AppearanceTab && group.Key is "Profiles";
 
     private static readonly ArmedConfirm resetConfirm = new();
 

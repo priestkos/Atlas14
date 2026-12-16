@@ -13,9 +13,9 @@ public sealed class LookUndo {
     public static bool Draw(SystemConfig config, float scale) => UndoToast.Draw(config, scale);
 
     public static bool Apply(SystemConfig config, int index, double now) {
-        var entries = QuickSetupLooks.OwnedEntries;
+        var entries = LookPresets.OwnedEntries;
         var previous = Array.ConvertAll(entries, entry => entry.Value(config));
-        if (QuickSetupLooks.Apply(config, index) <= 0) return false;
+        if (LookPresets.Apply(config, index) <= 0) return false;
         var applied = Array.ConvertAll(entries, entry => entry.Value(config));
         UndoToast.Offer(config, "Look applied", now, () => {
             for (var i = 0; i < entries.Length; i++)
