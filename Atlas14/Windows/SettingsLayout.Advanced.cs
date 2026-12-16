@@ -19,7 +19,7 @@ public sealed partial class SettingsLayout {
             "EdgePointerDistance", "ScaleTextWithZoom", "HideOverlappingLabels", "SpotlightDim", "SpotlightPulse",
             "SpotlightSeconds",
             "CustomLenses", "LensTintsMap", "LensCycleKey", "PeekKey",
-            "PinMaxPerMap", "PoiMarkerColor", "TransportMarkerColor", "ObjectiveMarkerColor", "LinkMarkerColor",
+            "PoiMarkerColor", "TransportMarkerColor", "ObjectiveMarkerColor", "LinkMarkerColor",
             "ServiceMarkerColor", "PartyMarkerColor", "OtherPlayerMarkerColor", "EnemyEngagedMarkerColor",
             "EnemyIdleMarkerColor", "ScalePlayerCone", "PlayerInnerHighlight", "SoftConeLength",
             "SoftConeOpacity", "ConeSize", "PlayerConeColor", "PlayerConeOutlineColor", "ShowRadarInDuties",

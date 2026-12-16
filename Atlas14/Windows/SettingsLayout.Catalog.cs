@@ -227,9 +227,8 @@ public sealed partial class SettingsLayout {
         Group("Markers", "Pins and notes", Atlas14);
         Add("Pins", "User pins");
         Add("PinLabels", "Pin labels", choices: "On hover|Always|Never");
-        Add("PinMaxPerMap", "Maximum pins per map", 1, PinStore.MaximumPerMap, "%.0f",
-            tip: "The most pins you can add to one map. If you lower it, your saved pins stay and you can "
-                    + "still edit them.");
+        Add("PinData", "Pins from other plugins",
+            tip: "Copies your WukLamark and Gratis pins into Atlas14 once. Those plugins are not changed.");
         Group("Markers", "Visibility and interaction");
         Add("ShowPlayers", "Other players");
         Add("ShowEnemies", "Enemy markers", tip: "Living hostile enemies near you. An enemy you need for a quest, a FATE or the hunting "

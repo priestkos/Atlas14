@@ -5,146 +5,172 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using Atlas14.Controllers;
+using Atlas14.Pins;
 
 namespace Atlas14.Rendering;
 
-public sealed record UserPin {
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public uint MapId { get; set; }
-    public float X { get; set; }
-    public float Y { get; set; }
-    public string Title { get; set; } = "New pin";
-    public string Note { get; set; } = "";
-    public int Colour { get; set; }
-    public bool Pointer { get; set; }
-    public int Version { get; set; } = 1;
-    public Vector2 World => new(X, Y);
-}
-
 public enum PinChange {
-    Saved, Duplicate, Limit, Invalid
+    Saved, Duplicate, Limit, Invalid, WriteFailed
 }
 
+/// <summary>
+/// The saved pins. They live in Atlas14's own pin files (<see cref="PinFiles"/>), not in the settings profile, and
+/// each one is for this world or all worlds, and for this character or every character (<see cref="PinRules"/>).
+/// Pins an older build kept in the settings file move to pin files once, as All worlds pins for every character.
+/// </summary>
 public sealed class PinStore {
-    internal const int MaximumPerMap = 200;
+    public const int MaximumPins = PinFiles.MaxPins;
+    private readonly PinFiles files;
+    private readonly Func<PinPlace> place;
     private readonly Func<MapDrawingConfig> source;
-    private readonly Action save;
+    private readonly Action saveConfig, changed;
     private readonly Func<uint, bool> validMap;
-    private MapDrawingConfig bound = null!;
-    private MapDrawingConfig config {
-        get {
-            var current = source();
-            if (!ReferenceEquals(current, bound))
-                Bind(current);
-            return bound;
-        }
-    }
+    private readonly Func<uint, string> worldName;
+    private readonly Dictionary<Guid, UserPin> pins = [];
+    private MapDrawingConfig? bound;
+    private (uint Map, PinPlace Place, int Revision) cacheKey = (0, default, -1);
+    private List<UserPin> cache = [];
     public int Revision { get; private set; }
-    public int Limit => Math.Clamp(config.PinMaxPerMap, 1, MaximumPerMap);
-    public PinStore(MapDrawingConfig config, Action save, Func<uint, bool>? validMap = null)
-        : this(() => config, save, validMap) { }
-    public PinStore(Func<MapDrawingConfig> source, Action save, Func<uint, bool>? validMap = null) {
+    public IReadOnlyList<string> LoadProblems { get; }
+    public string? LastError { get; private set; }
+    public int Count => pins.Count;
+    public PinPlace Place => place();
+
+    public PinStore(PinFiles files, Func<PinPlace> place, Func<MapDrawingConfig> source, Action saveConfig,
+        Action changed, Func<uint, bool>? validMap = null, Func<uint, string>? worldName = null) {
+        this.files = files;
+        this.place = place;
         this.source = source;
-        this.save = save;
+        this.saveConfig = saveConfig;
+        this.changed = changed;
         this.validMap = validMap ?? (id => id is > 0 and <= 100000);
-        Bind(source());
+        this.worldName = worldName ?? (id => $"world {id}");
+        var problems = new List<string>();
+        foreach (var pin in files.Load(problems))
+            pins[pin.Id] = pin;
+        LoadProblems = problems;
+        Adopt();
     }
 
-    private void Bind(MapDrawingConfig config) {
-        var rebind = bound != null;
+    public string WorldName(uint id) => id == 0 ? "an unknown world" : worldName(id);
+
+    /// <summary>Moves pins kept in the settings file (Gratis-era storage) to pin files, once per settings profile.</summary>
+    private void Adopt() {
+        var config = source();
+        if (ReferenceEquals(config, bound))
+            return;
         bound = config;
-        var clean = new Dictionary<uint, List<UserPin>>();
-        var ids = new HashSet<Guid>();
-        if (config.PinData != null)
-            foreach (var pair in config.PinData.Take(2048)) {
-                if (!this.validMap(pair.Key) || pair.Value == null)
-                    continue;
-                var pins = new List<UserPin>();
-                foreach (var raw in pair.Value) {
-                    if (raw == null)
-                        continue;
-                    var pin = Sanitize(raw);
-                    if (pin.MapId != pair.Key || !Valid(pin) || !ids.Add(pin.Id))
-                        continue;
-                    if (pins.Count == MaximumPerMap)
-                        break;
-                    pins.Add(pin);
-                }
-                if (pins.Count > 0)
-                    clean[pair.Key] = pins;
-            }
-        config.PinData = clean;
         if (!Enum.IsDefined(config.PinLabels))
             config.PinLabels = PinLabelMode.OnHover;
-        if (rebind)
-            Revision++;
+        if (config.PinData is not { Count: > 0 } data)
+            return;
+        var moved = true;
+        foreach (var list in data.Values.Take(2048))
+            foreach (var raw in list ?? [])
+                if (raw != null) {
+                    var pin = Sanitize(raw with { WorldScope = PinWorldScope.AllWorlds, Owner = PinOwner.Everyone,
+                        OwnerHash = null, Source = "settings" });
+                    if (Valid(pin) && validMap(pin.MapId) && !pins.ContainsKey(pin.Id))
+                        moved &= Write(pin);
+                }
+        if (!moved)
+            return; // keep the settings copy until every pin is in a file
+        config.PinData = [];
+        saveConfig();
+        Revision++;
     }
 
-    public IReadOnlyList<UserPin> ForMap(uint mapId) => config.PinData.TryGetValue(mapId, out var list) ? list
-        : Array.Empty<UserPin>();
-    public IEnumerable<PlaceEntry> Entries => !config.Pins ? []
-        : config.PinData.Values.SelectMany(p => p).Select(Entry);
+    public IReadOnlyList<UserPin> ForMap(uint mapId) {
+        Adopt();
+        var here = place();
+        if (cacheKey != (mapId, here, Revision)) {
+            cacheKey = (mapId, here, Revision);
+            cache = pins.Values.Where(p => PinRules.ShowsOnMap(p, mapId, here)).OrderBy(p => p.Id).ToList();
+        }
+        return cache;
+    }
+
+    public IEnumerable<PlaceEntry> Entries => !source().Pins ? []
+        : pins.Values.Where(p => PinRules.ShowsHere(p, place())).Select(Entry);
     public static PlaceEntry Entry(UserPin pin) =>
         new("pin:" + pin.Id.ToString("N"), PlaceKind.Pin, pin.Title,
             "Saved pin" + (pin.Note.Length == 0 ? "" : " > " + pin.Note.Replace('\n', ' ')), pin.MapId, 0, pin.World);
-    public bool Contains(UserPin pin) => ForMap(pin.MapId).Any(p => Equivalent(p, Sanitize(pin)));
-    internal bool IsCurrent(UserPin pin) => ForMap(pin.MapId).Contains(pin);
+    public bool Contains(UserPin pin) {
+        var clean = Sanitize(pin);
+        return pins.ContainsKey(clean.Id) || pins.Values.Any(p => Equivalent(p, clean));
+    }
+    public bool Has(Guid id) => pins.ContainsKey(id);
+    internal bool IsCurrent(UserPin pin) => pins.TryGetValue(pin.Id, out var saved) && saved == pin;
+
     public PinChange Put(UserPin raw) {
         var pin = Sanitize(raw);
         if (!Valid(pin) || !validMap(pin.MapId))
             return PinChange.Invalid;
-        if (!config.PinData.TryGetValue(pin.MapId, out var list))
-            config.PinData[pin.MapId] = list = [];
-        var index = list.FindIndex(p => p.Id == pin.Id);
-        if (list.Any(p => p.Id != pin.Id && Equivalent(p, pin)))
+        if (pins.Values.Any(p => p.Id != pin.Id && Equivalent(p, pin)))
             return PinChange.Duplicate;
-        if (index < 0 && list.Count >= Limit)
+        if (!pins.ContainsKey(pin.Id) && pins.Count >= MaximumPins)
             return PinChange.Limit;
-        if (index < 0)
-            list.Add(pin);
-        else
-            list[index] = pin;
-        Revision++;
-        save();
-        return PinChange.Saved;
+        return Write(pin) ? PinChange.Saved : PinChange.WriteFailed;
     }
 
     public bool Delete(UserPin pin) {
-        if (!config.PinData.TryGetValue(pin.MapId, out var list) || !list.Remove(pin))
+        if (!pins.TryGetValue(pin.Id, out var saved) || saved != pin)
             return false;
-        if (list.Count == 0)
-            config.PinData.Remove(pin.MapId);
-        Revision++;
-        save();
+        if (!files.Delete(pin.Id, out var error)) {
+            LastError = error;
+            return false;
+        }
+        pins.Remove(pin.Id);
+        Touch();
         return true;
     }
 
-    public static bool Valid(UserPin? pin) => pin != null && pin.Id != Guid.Empty && pin.Version == 1
-        && pin.MapId is > 0 and <= 100000 && float.IsFinite(pin.X) && float.IsFinite(pin.Y)
-        && MathF.Abs(pin.X) <= 100000 && MathF.Abs(pin.Y) <= 100000 && pin.Colour is >= 0 and < 8
-        && pin.Title is { Length: > 0 and <= 80 } && pin.Note is { Length: <= 280 };
-    public static UserPin Sanitize(UserPin pin) => pin with {
-        Id = pin.Id == Guid.Empty ? Guid.NewGuid() : pin.Id,
-        Title = Text(pin.Title, 80, false) is { Length: > 0 } title ? title : "Untitled pin",
-        Note = Text(pin.Note, 280, true),
-    };
-    public static string Text(string? value, int limit, bool lines) {
-        if (string.IsNullOrEmpty(value))
-            return "";
-        var result = new StringBuilder(Math.Min(value.Length, limit));
-        foreach (var rune in value.EnumerateRunes()) {
-            var category = Rune.GetUnicodeCategory(rune);
-            if (category is UnicodeCategory.Control or UnicodeCategory.Format) {
-                if (lines && rune.Value == '\n' && result.Length < limit)
-                    result.Append('\n');
+    /// <summary>
+    /// The one-time import: adds the candidates that were never imported before and are not saved yet, then records
+    /// every candidate in the ledger. Returns (added, already imported or saved, failed writes).
+    /// </summary>
+    public (int Added, int Already, int Failed) Import(IEnumerable<UserPin> candidates) {
+        var list = candidates.Select(Sanitize).Where(p => Valid(p) && validMap(p.MapId)).ToList();
+        var ledger = files.ReadLedger();
+        var (add, already) = PinRules.NewImports(list, ledger, pins.ContainsKey);
+        var failed = 0;
+        foreach (var pin in add) {
+            if (pins.Count >= MaximumPins || !Write(pin)) {
+                failed++;
                 continue;
             }
-            if (result.Length + rune.Utf16SequenceLength > limit)
-                break;
-            result.Append(rune.ToString());
+            ledger.Add(PinRules.LedgerKey(pin));
         }
-        return result.ToString().Trim();
+        foreach (var pin in list)
+            if (pins.ContainsKey(pin.Id))
+                ledger.Add(PinRules.LedgerKey(pin));
+        if (!files.WriteLedger(ledger, out var error))
+            LastError = error;
+        return (add.Count - failed, already, failed);
     }
+
+    /// <summary>How many of these pins an <see cref="Import"/> would add now.</summary>
+    public int CountNew(IEnumerable<UserPin> candidates) => PinRules.NewImports(
+        candidates.Select(Sanitize).Where(p => Valid(p) && validMap(p.MapId)), files.ReadLedger(), pins.ContainsKey).Add.Count;
+
+    private bool Write(UserPin pin) {
+        if (!files.Save(pin, out var error)) {
+            LastError = error;
+            return false;
+        }
+        pins[pin.Id] = pin;
+        Touch();
+        return true;
+    }
+
+    private void Touch() {
+        Revision++;
+        changed();
+    }
+
+    public static bool Valid(UserPin? pin) => PinRecords.Valid(pin);
+    public static UserPin Sanitize(UserPin pin) => PinRecords.Sanitize(pin);
+    public static string Text(string? value, int limit, bool lines) => PinRecords.Text(value, limit, lines);
 
     private static bool Equivalent(UserPin a, UserPin b) => a.MapId == b.MapId
         && Vector2.DistanceSquared(a.World, b.World) < .0001f && a.Title == b.Title && a.Note == b.Note

@@ -11,8 +11,8 @@ public static class PinShareCode {
     public const string Prefix = "atlas-pin:";
     public const int MaxLength = 4096;
     public static string Encode(UserPin pin) {
-        pin = PinStore.Sanitize(pin);
-        if (!PinStore.Valid(pin))
+        pin = PinRecords.Sanitize(pin);
+        if (!PinRecords.Valid(pin))
             throw new ArgumentException("Invalid pin.", nameof(pin));
         using var stream = new MemoryStream();
         using (var json = new Utf8JsonWriter(stream, new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })) {
@@ -78,9 +78,9 @@ public static class PinShareCode {
                 Colour = colour,
                 Version = version
             };
-            if (!PinStore.Valid(decoded))
+            if (!PinRecords.Valid(decoded))
                 return false;
-            pin = PinStore.Sanitize(decoded);
+            pin = PinRecords.Sanitize(decoded);
             return true;
         }
         catch { return false; }

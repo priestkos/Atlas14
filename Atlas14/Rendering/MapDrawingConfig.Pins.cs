@@ -9,6 +9,6 @@ public enum PinLabelMode {
 public partial class MapDrawingConfig {
     public bool Pins = true;
     public PinLabelMode PinLabels = PinLabelMode.OnHover;
-    public int PinMaxPerMap = 200;
+    /// <summary>Where older builds kept pins. Read once and moved to pin files by PinStore; empty afterwards.</summary>
     public Dictionary<uint, List<UserPin>> PinData = [];
 }

@@ -84,7 +84,7 @@ public sealed class SettingsEntry {
     }
 
     public void Reset(SystemConfig config, SystemConfig defaults) {
-        if (Path is "Profiles")
+        if (Path is "Profiles" or "PinData")
             return;
         Set(config, Value(defaults));
         if (Path == "ToolbarAnchor")
@@ -100,6 +100,8 @@ public sealed class SettingsEntry {
             return SettingsWindowPresets.Draw(config);
         if (Path == "Profiles")
             return SettingsProfilesDrawing.Draw(config);
+        if (Path == "PinData")
+            return PinImportPanel.Draw(config);
         if (Path == "ActiveLens")
             return Rendering.LensDrawing.DrawSelector(config);
         if (Path == "CustomLenses")

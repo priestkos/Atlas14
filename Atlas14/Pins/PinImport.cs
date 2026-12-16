@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using Atlas14.Rendering;
 
 namespace Atlas14.Pins;
 
@@ -179,4 +180,67 @@ public static class GratisPinImport {
             return -1;
         }
     }
+
+    /// <summary>
+    /// The pins in a Gratis <c>System.config.json</c>, converted to Atlas14 pins: All worlds and every character,
+    /// since Gratis kept them per PC with no world. Bad entries are skipped and listed. Null when the text is not a
+    /// readable Gratis config.
+    /// </summary>
+    public static List<UserPin>? ReadPins(string json, List<string> skipped) {
+        try {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return null;
+            var pins = new List<UserPin>();
+            if (!doc.RootElement.TryGetProperty("PinData", out var data))
+                return pins;
+            if (data.ValueKind != JsonValueKind.Object)
+                return null;
+            foreach (var map in data.EnumerateObject()) {
+                if (map.Name == "$type")
+                    continue;
+                var list = map.Value;
+                if (list.ValueKind == JsonValueKind.Object && list.TryGetProperty("$values", out var values))
+                    list = values;
+                if (list.ValueKind != JsonValueKind.Array || !uint.TryParse(map.Name, out var mapId))
+                    continue;
+                foreach (var item in list.EnumerateArray()) {
+                    if (item.ValueKind != JsonValueKind.Object) {
+                        skipped.Add($"Gratis map {map.Name}: not a pin");
+                        continue;
+                    }
+                    var pin = PinRecords.Sanitize(new UserPin {
+                        Id = item.TryGetProperty("Id", out var id) && id.ValueKind == JsonValueKind.String
+                            && id.TryGetGuid(out var guid) ? guid : Guid.Empty,
+                        MapId = mapId,
+                        X = Number(item, "X"),
+                        Y = Number(item, "Y"),
+                        Title = item.TryGetProperty("Title", out var title) && title.ValueKind == JsonValueKind.String
+                            ? title.GetString()! : "",
+                        Note = item.TryGetProperty("Note", out var note) && note.ValueKind == JsonValueKind.String
+                            ? note.GetString()! : "",
+                        Colour = item.TryGetProperty("Colour", out var colour) && colour.ValueKind == JsonValueKind.Number
+                            && colour.TryGetInt32(out var c)
+                            && c is >= 0 and < 8 ? c : 0,
+                        Pointer = item.TryGetProperty("Pointer", out var pointer) && pointer.ValueKind == JsonValueKind.True,
+                        WorldScope = PinWorldScope.AllWorlds,
+                        Owner = PinOwner.Everyone,
+                        Source = "gratis",
+                    });
+                    if (PinRecords.Valid(pin))
+                        pins.Add(pin);
+                    else
+                        skipped.Add($"Gratis map {map.Name}: pin \"{pin.Title}\" has bad map data");
+                }
+            }
+            return pins;
+        }
+        catch (JsonException) {
+            return null;
+        }
+    }
+
+    private static float Number(JsonElement item, string name) =>
+        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetSingle(out var number)
+            ? number : float.NaN;
 }

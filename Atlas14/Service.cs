@@ -13,6 +13,9 @@ public class Service {
     public static IClientState ClientState { get; set; }
 
     [PluginService]
+    public static IPlayerState PlayerState { get; set; }
+
+    [PluginService]
     public static IDataManager DataManager { get; set; }
 
     [PluginService]

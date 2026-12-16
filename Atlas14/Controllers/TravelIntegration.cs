@@ -29,10 +29,11 @@ internal sealed class TravelIntegration {
         var provider = new GuidedTravelProvider(() => !Service.ClientState.IsPvP, () => ui?.ClearGuide());
         Ui = ui = new MapAssistance(provider, new TravelPlacesAdapter(), GameTeleportService.CanTeleport, SystemConfig.Save,
             GameTeleportService.BlockedReason);
-        Ui.PinLayer = new PinOverlay(new PinStore(() => System.SystemConfig, () => {
-            SystemConfig.Save();
-            System.MapWindow.PlacePalette.Invalidate();
-        }, id => Service.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Map>().GetRowOrDefault(id) != null),
+        var files = new Pins.PinFiles(global::System.IO.Path.Combine(Service.PluginInterface.ConfigDirectory.FullName, "pins"));
+        Ui.PinLayer = new PinOverlay(new PinStore(files, PinPlaceReader.Current, () => System.SystemConfig, SystemConfig.Save,
+            () => System.MapWindow.PlacePalette.Invalidate(),
+            id => Service.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Map>().GetRowOrDefault(id) != null,
+            PinPlaceReader.WorldName),
             place => System.MapWindow.PlacePalette.Show(place));
         System.MapWindow.PlacePalette.Pins = () => Ui.PinLayer.Store.Entries;
         Ui.CapturePinKeys = () => {

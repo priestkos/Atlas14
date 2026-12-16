@@ -37,7 +37,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
     private UserPin? hover, retainedHover, retainedDraft, editedFrom;
     private Vector2 anchor;
     private double lastHover = double.NegativeInfinity, toastUntil;
-    private bool focusTitle, importing, actionDragged;
+    private bool focusTitle, importing, actionDragged, thisWorld, mine;
     private string title = "", note = "", editorMessage = "";
     private int colour;
     private string headerMap = "", headerTag = "", counterText = "";
@@ -60,8 +60,11 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
     public void Edit(uint mapId, Vector2 world, UserPin? existing = null) {
         deleteConfirm.Clear();
         editedFrom = existing is null ? null : existing with { };
-        Draft = existing is null ? new() { MapId = mapId, X = world.X, Y = world.Y } : existing with { };
+        Draft = existing is null ? new() { MapId = mapId, X = world.X, Y = world.Y, WorldId = store.Place.WorldId }
+            : existing with { };
         title = Draft.Title;
+        thisWorld = Draft.WorldScope == Pins.PinWorldScope.ThisWorld;
+        mine = Draft.Owner == Pins.PinOwner.Mine;
         note = Draft.Note;
         colour = Draft.Colour;
         importing = false;
@@ -101,7 +104,9 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             editorMessage = "This pin changed or was removed. Reopen it before saving.";
             return PinChange.Invalid;
         }
-        var updated = Draft with { Title = title, Note = note, Colour = colour };
+        var updated = Pins.PinRules.Scoped(Draft with {
+            Title = title, Note = note, Colour = colour, Tint = colour == Draft.Colour ? Draft.Tint : 0,
+        }, store.Place, thisWorld, mine);
         var result = store.Put(updated);
         if (result == PinChange.Saved) {
             Notify(importing ? "Pin imported" : "Pin saved");
@@ -111,7 +116,8 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         else
             editorMessage = result switch {
                 PinChange.Duplicate => "This pin is already saved.",
-                PinChange.Limit => $"This map has reached its {store.Limit} pin limit.",
+                PinChange.Limit => $"You have {PinStore.MaximumPins:N0} pins, the most Atlas14 keeps.",
+                PinChange.WriteFailed => $"The pin could not be saved to disk ({store.LastError}).",
                 _ => "This pin has invalid map data."
             };
         return result;
@@ -219,7 +225,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
                     lastHover = ImGui.GetTime();
                 }
             }
-            Symbol(list, center, 13 * s * presentation.Y, Colours[pin.Colour], isHovered, presentation.X);
+            Symbol(list, center, 13 * s * presentation.Y, ColourOf(pin), isHovered, presentation.X);
             if (!context.ReportCapture
                 && (host.Config.PinLabels == PinLabelMode.Always
                     || host.Config.PinLabels == PinLabelMode.OnHover && isHovered)) {
@@ -235,6 +241,14 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         ImGui.SetCursorPos(cursor);
         ImGui.Dummy(Vector2.Zero);
     }
+
+    public static Vector4 ColourOf(UserPin pin) => pin.Tint != 0 ? Pins.PinRules.Unpack(pin.Tint) with { W = 1 }
+        : Colours[Math.Clamp(pin.Colour, 0, Colours.Length - 1)];
+
+    /// <summary>"All worlds · All characters", "Only on Phoenix · Only this character" and so on.</summary>
+    public string ScopeText(UserPin pin) =>
+        (pin.WorldScope == Pins.PinWorldScope.ThisWorld ? "Only on " + store.WorldName(pin.WorldId) : "All worlds")
+        + " · " + (pin.Owner == Pins.PinOwner.Mine ? "Only this character" : "All characters");
 
     private static void Symbol(ImDrawListPtr list, Vector2 center, float radius, Vector4 colour, bool hovered,
         float alpha) {
@@ -380,6 +394,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         var titleFont = context.GetChromeFont(fontSize, ChromeFontRole.Title);
         var spacing = new Vector2(AtlasTheme.Gap, AtlasTheme.Grid) * s;
         const float padding = 12;
+        var scope = ScopeText(pin);
         (float Height, float TextWidth, float TitleHeight, float NoteHeight, bool InlineDelete, bool InlineFlag,
             bool Compact) Measure(float scrollbar) {
             using var body = bodyFont?.Push();
@@ -397,10 +412,11 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             var inset = (compact ? AtlasTheme.Grid : padding) * s;
             var textWidth = MathF.Max(1, MathF.Floor(width) - 2 * inset - scrollbar);
             var noteHeight = pin.Note.Length > 0 ? TextDrawing.Measure(pin.Note, textWidth).Y : 0;
+            noteHeight += TextDrawing.Measure(scope, textWidth).Y + (pin.Note.Length > 0 ? spacing.Y : 0);
             float titleHeight;
             using (titleFont?.Push())
                 titleHeight = TextDrawing.Measure(pin.Title, textWidth).Y;
-            var gaps = rows + (noteHeight > 0 ? 2 : 1);
+            var gaps = rows + 2;
             var height = 2 * inset + titleHeight + noteHeight + rows * ButtonHeight(compact) * s + gaps * spacing.Y;
             return (MathF.Ceiling(height), textWidth, titleHeight, noteHeight, inlineDelete, inlineFlag, compact);
         }
@@ -441,8 +457,11 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             }
             using (titleFont?.Push())
                 DrawText(pin.Title, layout.TitleHeight, ImGui.GetColorU32(ImGuiCol.Text));
-            if (layout.NoteHeight > 0)
-                DrawText(pin.Note, layout.NoteHeight, ImGui.GetColorU32(ActionFaces.QuestAbandon.Ink));
+            if (pin.Note.Length > 0) {
+                var noteOnly = TextDrawing.Measure(pin.Note, layout.TextWidth).Y;
+                DrawText(pin.Note, noteOnly, ImGui.GetColorU32(ActionFaces.QuestAbandon.Ink));
+            }
+            DrawText(scope, TextDrawing.Measure(scope, layout.TextWidth).Y, ImGui.GetColorU32(AtlasTheme.Secondary));
             ImGui.Spacing();
             var compact = layout.Compact;
             if (Button("Edit", compact))
@@ -487,7 +506,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             return;
         var s = AtlasTheme.ChromeScale;
         var (safeMin, safeMax, gap) = PinRoom(out _);
-        var size = Vector2.Min(new Vector2(360, 312) * s, safeMax - safeMin);
+        var size = Vector2.Min(new Vector2(360, 384) * s, safeMax - safeMin);
         var pos = (safeMin + safeMax - size) / 2;
         var (top, bottom) = VerticalRoom(pos.X, size.X, safeMin.Y, safeMax.Y, gap);
         if (bottom - top >= 32 * s) {
@@ -552,6 +571,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             ImGui.PopStyleVar();
             ImGui.PopStyleColor(5);
             DrawEditorCounter(s, ImGui.GetItemRectMin(), ImGui.GetItemRectSize());
+            DrawScopeChoices(draft);
             var swatch = (compact ? 24 : AtlasTheme.ControlHeight) * s;
             var columns = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + 4 * s) / (swatch + 4 * s)));
             for (var i = 0; i < 8; i++) {
@@ -585,6 +605,35 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
                 && (!noteActive || ImGui.GetIO().KeyCtrl)))
                 SaveEditor();
         }, scroll: true, interactive: interactive, padding: compact ? AtlasTheme.Grid : 12, resetScroll: reset);
+    }
+
+    private void DrawScopeChoices(UserPin draft) {
+        var s = AtlasTheme.ChromeScale;
+        var here = store.Place;
+        ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(1, 1, 1, .12f));
+        ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(1, 1, 1, .20f));
+        ImGui.PushStyleColor(ImGuiCol.FrameBgActive, new Vector4(1, 1, 1, .28f));
+        ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(1, 1, 1, .45f));
+        ImGui.PushStyleColor(ImGuiCol.CheckMark, AtlasTheme.WarmAccent);
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, MathF.Max(1, s));
+        var world = draft.WorldId != 0 ? draft.WorldId : here.WorldId;
+        if (world == 0)
+            thisWorld = false;
+        ImGui.BeginDisabled(world == 0);
+        ImGui.Checkbox($"Only on {store.WorldName(world)}##pin-world", ref thisWorld);
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            UiMotion.TooltipText(world == 0 ? "Log in to make a pin for one world." : "Off: the pin shows on every world.");
+        var known = here.CharacterHash != null || draft.Owner == Pins.PinOwner.Mine;
+        if (!known)
+            mine = false;
+        ImGui.BeginDisabled(!known);
+        ImGui.Checkbox("Only for this character##pin-mine", ref mine);
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            UiMotion.TooltipText(known ? "Off: every character on this PC sees the pin." : "Log in to make a pin for one character.");
+        ImGui.PopStyleVar();
+        ImGui.PopStyleColor(5);
     }
 
     private static string PinMapName(IPaletteSource? places, uint mapId) {

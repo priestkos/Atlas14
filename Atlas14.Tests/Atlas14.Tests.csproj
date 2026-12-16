@@ -10,6 +10,11 @@
   <ItemGroup>
     <Compile Include="..\Atlas14\Pins\WorldPin.cs" Link="Pins\WorldPin.cs" />
     <Compile Include="..\Atlas14\Pins\PinImport.cs" Link="Pins\PinImport.cs" />
+    <Compile Include="..\Atlas14\Pins\PinRules.cs" Link="Pins\PinRules.cs" />
+    <Compile Include="..\Atlas14\Pins\PinFiles.cs" Link="Pins\PinFiles.cs" />
+    <Compile Include="..\Atlas14\Pins\PinImportSources.cs" Link="Pins\PinImportSources.cs" />
+    <Compile Include="..\Atlas14\Rendering\UserPin.cs" Link="Rendering\UserPin.cs" />
+    <Compile Include="..\Atlas14\Rendering\PinShareCode.cs" Link="Rendering\PinShareCode.cs" />
     <Compile Include="..\Atlas14\Rendering\AtlasPalette.cs" Link="Rendering\AtlasPalette.cs" />
     <Compile Include="..\Atlas14\Rendering\WindowEdgeZones.cs" Link="Rendering\WindowEdgeZones.cs" />
     <Compile Include="..\Atlas14\Rendering\MarkerGroups.cs" Link="Rendering\MarkerGroups.cs" />
