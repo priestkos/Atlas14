@@ -20,6 +20,11 @@ public static partial class DrawHelpers {
             return;
 
         var context = MapDrawContext.Current;
+        // Icon settings apply in both looks, as they did in Mappy
+        IconOverridesSeen.Note(marker.IconId);
+        marker.Override = IconOverrides.Find(context.Config.IconOverrides, marker.IconId);
+        if (IconOverrides.Hides(marker.Override, marker.IsFlag || marker.IsTarget))
+            return;
         context.SynchronizePvp();
         context.Pvp.BeginFrame(context.IsPvP, ImGui.GetFrameCount());
         if (!context.Pvp.Consider(marker))
@@ -230,7 +235,7 @@ public static partial class DrawHelpers {
                     Vector2.Zero, Vector2.One, ink);
             }
         }
-        ImGui.Image(texture.Handle, iconSize, Vector2.Zero, Vector2.One, Vector4.One);
+        ImGui.Image(texture.Handle, iconSize, Vector2.Zero, Vector2.One, IconOverrides.Unpack(marker.Override?.Tint ?? 0));
         MapDrawContext.Current.MarkerRendering.Record(MarkerDrawPath.GameIcon, marker);
 
         if (DebugMode) {

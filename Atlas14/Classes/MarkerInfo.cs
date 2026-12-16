@@ -34,4 +34,6 @@ public class MarkerInfo {
     public FateDisplay? FateProgress { get; set; }
     public ElevationDirection Elevation { get; set; }
     public uint MotionRevision { get; set; }
+    /// <summary>This icon's own setting (Settings > Markers > Icon settings), looked up once per frame.</summary>
+    public Rendering.IconOverride? Override { get; set; }
 }

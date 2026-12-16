@@ -23,14 +23,15 @@ public static class MarkerVisual {
         var config = context.Config;
         var settings = config.Markers;
         if (!config.IsAtlas)
-            return config.ScaleWithZoom ? marker.Scale : 1;
+            return (config.ScaleWithZoom ? marker.Scale : 1) * IconOverrides.ScaleOf(marker.Override);
         var spotlight = context.Spotlight;
         var lensScale = context.Visibility.Visual(marker).Y;
         var zoomScale = settings.ScaleWithZoom
             ? Math.Clamp(marker.Scale, Math.Clamp(settings.MinimumScale, .1f, 3),
                 Math.Clamp(settings.MaximumScale, Math.Clamp(settings.MinimumScale, .1f, 3), 3))
             : 1;
-        return lensScale * ViewportMath.SymbolScale(zoomScale) * (spotlight?.MarkerBreath(marker) ?? 1);
+        return lensScale * ViewportMath.SymbolScale(zoomScale) * (spotlight?.MarkerBreath(marker) ?? 1)
+            * IconOverrides.ScaleOf(marker.Override);
     }
 
     public static float Opacity {

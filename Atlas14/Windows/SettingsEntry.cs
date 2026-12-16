@@ -102,6 +102,8 @@ public sealed class SettingsEntry {
             return SettingsProfilesDrawing.Draw(config);
         if (Path == "PinData")
             return PinImportPanel.Draw(config);
+        if (Path == "IconOverrides")
+            return IconOverridesPanel.Draw(config);
         if (Path == "ActiveLens")
             return Rendering.LensDrawing.DrawSelector(config);
         if (Path == "CustomLenses")

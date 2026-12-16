@@ -48,6 +48,8 @@ public static partial class DrawHelpers {
             if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
                 return;
         }
+        if (marker.Override is { AllowClick: false })
+            return; // Icon settings: clicks off for this icon (the right-click menu above still works)
         if (marker is { OnRightClicked: { } rightClickAction } && ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
             rightClickAction.Invoke();
         }
@@ -65,7 +67,7 @@ public static partial class DrawHelpers {
 
     private static unsafe void DrawTooltip(MarkerInfo marker) {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.MarkerTooltip);
-        if (MapDrawContext.Current.ReportCapture)
+        if (MapDrawContext.Current.ReportCapture || marker.Override is { AllowTooltip: false } && !DebugMode)
             return;
         var isActivatedViaRadius = false;
 

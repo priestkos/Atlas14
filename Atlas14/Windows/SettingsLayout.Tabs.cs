@@ -71,6 +71,7 @@ public sealed partial class SettingsLayout {
         ["Map/Window"] = (ControlsTab, Sub.Window),
 
         ["Markers/Pins and notes"] = (MapTab, Sub.Markers),
+        ["Markers/Icon settings"] = (MapTab, Sub.Markers),
         ["Markers/Visibility and interaction"] = (MapTab, Sub.Markers),
         ["Markers/Game icon scale"] = (MapTab, Sub.Markers),
         ["Markers/Legacy zoom scale"] = (MapTab, Sub.Markers),

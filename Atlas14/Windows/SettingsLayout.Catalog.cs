@@ -229,6 +229,9 @@ public sealed partial class SettingsLayout {
         Add("PinLabels", "Pin labels", choices: "On hover|Always|Never");
         Add("PinData", "Pins from other plugins",
             tip: "Copies your WukLamark and Gratis pins into Atlas14 once. Those plugins are not changed.");
+        Group("Markers", "Icon settings");
+        Add("IconOverrides", "One icon at a time",
+            tip: "Hide, resize or tint one kind of map icon, or turn off its tooltip or clicks.");
         Group("Markers", "Visibility and interaction");
         Add("ShowPlayers", "Other players");
         Add("ShowEnemies", "Enemy markers", tip: "Living hostile enemies near you. An enemy you need for a quest, a FATE or the hunting "
