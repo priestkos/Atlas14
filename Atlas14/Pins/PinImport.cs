@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Text.Json;
+
+namespace Atlas14.Pins;
+
+// Reading pins out of other plugins' files, read-only. Pure: takes the file texts, so Atlas14.Tests runs it on
+// fixtures and the probe runs it on the real files.
+
+public sealed record ImportScan(IReadOnlyList<WorldPin> Pins, IReadOnlyList<string> Skipped) {
+    public int AllWorlds => Pins.Count(p => p.WorldScope == PinWorldScope.AllWorlds);
+    public int ThisWorld => Pins.Count(p => p.WorldScope == PinWorldScope.ThisWorld);
+    public int Everyone => Pins.Count(p => p.Owner == PinOwner.Everyone);
+    public int Mine => Pins.Count(p => p.Owner == PinOwner.Mine);
+}
+
+public static class WukLamarkImport {
+    /// <summary>Larger files are skipped: a WukLamark marker file is well under 2 KB.</summary>
+    public const int MaxFileBytes = 256 * 1024;
+
+    private sealed record Template(bool AllWorlds, bool Shared, Icon Icon);
+    private sealed record Icon(int SourceType, uint? GameIconId, int Shape, Vector4 Colour, float Size, float VisibilityRadius);
+
+    /// <summary>
+    /// Converts WukLamark marker files (<c>markers\*.json</c>) into pins, resolving each marker's template the way
+    /// WukLamark's <c>GetEffective*</c> methods do: no template id = the marker's own values, <c>Guid.Empty</c> = the
+    /// Default template (from <paramref name="defaultTemplateJson"/>, WukLamark's built-in default when that is null),
+    /// any other id = that template file, and an id with no file = the marker's own values.
+    /// </summary>
+    public static ImportScan Scan(IEnumerable<(string Name, string Json)> markers, IEnumerable<(string Name, string Json)> templates,
+        string? defaultTemplateJson = null) {
+        var skipped = new List<string>();
+        var byId = new Dictionary<Guid, Template>();
+        foreach (var (name, json) in templates) {
+            if (TryTemplate(json, out var id, out var template))
+                byId[id] = template;
+            else
+                skipped.Add($"template {name}: unreadable");
+        }
+        // WukLamark Configuration.DefaultTemplate: Id = Guid.Empty, DefaultScope = Shared, all worlds false,
+        // icon = MarkerTemplate's default (shape circle, size 0, UseShapeColor) in MarkerIcon's default gold.
+        byId[global::System.Guid.Empty] = defaultTemplateJson != null && TryTemplate(defaultTemplateJson, out _, out var custom) ? custom
+            : new Template(false, true, new Icon(0, null, 0, new Vector4(1, .8f, 0, 1), 0, 0));
+
+        var pins = new List<WorldPin>();
+        foreach (var (name, json) in markers) {
+            if (json.Length > MaxFileBytes) {
+                skipped.Add($"marker {name}: larger than {MaxFileBytes} bytes");
+                continue;
+            }
+            try {
+                using var doc = JsonDocument.Parse(json);
+                var m = doc.RootElement;
+                if (m.ValueKind != JsonValueKind.Object || !m.TryGetProperty("TerritoryId", out _)) {
+                    skipped.Add($"marker {name}: not a WukLamark marker");
+                    continue;
+                }
+                var own = new Template(Bool(m, "AppliesToAllWorlds"), Int(m, "Scope") == 1, ReadIcon(m, "Icon"));
+                var effective = GuidOf(m, "TemplateId") is { } tid && byId.TryGetValue(tid, out var t) ? t : own;
+                var icon = effective.Icon;
+                pins.Add(new WorldPin {
+                    Id = GuidOf(m, "Id") ?? global::System.Guid.NewGuid(),
+                    Name = Str(m, "Name") is { Length: > 0 } n ? n : "Imported pin",
+                    Note = Str(m, "Notes") ?? "",
+                    TerritoryId = UInt(m, "TerritoryId"),
+                    MapId = UInt(m, "MapId"),
+                    WorldId = UInt(m, "WorldId"),
+                    WardId = (sbyte)Math.Clamp(Int(m, "WardId", -1), sbyte.MinValue, sbyte.MaxValue),
+                    Position = Vec3(m, "Position"),
+                    WorldScope = effective.AllWorlds ? PinWorldScope.AllWorlds : PinWorldScope.ThisWorld,
+                    Owner = effective.Shared ? PinOwner.Everyone : PinOwner.Mine,
+                    OwnerHash = Str(m, "CharacterHash"),
+                    Colour = icon.Colour,
+                    Shape = Enum.IsDefined((PinShape)icon.Shape) ? (PinShape)icon.Shape : PinShape.Circle,
+                    // WukLamark source types: 0 shape, 1 game icon, 2 custom image (not carried over: drawn as the shape).
+                    GameIconId = icon.SourceType == 1 ? icon.GameIconId ?? 0 : 0,
+                    Size = icon.Size,
+                    ShowWithin = icon.VisibilityRadius,
+                    CreatedAt = m.TryGetProperty("CreatedAt", out var c) && c.TryGetDateTime(out var at) ? at.ToUniversalTime() : DateTime.UtcNow,
+                    Source = "wuklamark",
+                });
+            }
+            catch (JsonException) {
+                skipped.Add($"marker {name}: unreadable");
+            }
+        }
+        return new ImportScan(pins, skipped);
+    }
+
+    private static bool TryTemplate(string json, out Guid id, out Template template) {
+        id = global::System.Guid.Empty;
+        template = null!;
+        if (json.Length > MaxFileBytes)
+            return false;
+        try {
+            using var doc = JsonDocument.Parse(json);
+            var t = doc.RootElement;
+            if (t.ValueKind != JsonValueKind.Object)
+                return false;
+            id = GuidOf(t, "Id") ?? global::System.Guid.Empty;
+            template = new Template(Bool(t, "DefaultAppliesToAllWorlds"), Int(t, "DefaultScope") == 1, ReadIcon(t, "DefaultIcon"));
+            return true;
+        }
+        catch (JsonException) {
+            return false;
+        }
+    }
+
+    private static Icon ReadIcon(JsonElement owner, string name) {
+        if (!owner.TryGetProperty(name, out var i) || i.ValueKind != JsonValueKind.Object)
+            return new Icon(0, null, 0, new Vector4(1, .8f, 0, 1), 0, 0);
+        uint? game = i.TryGetProperty("GameIconId", out var g) && g.ValueKind == JsonValueKind.Number && g.TryGetUInt32(out var gv) ? gv : null;
+        var colour = i.TryGetProperty("Color", out var col) && col.ValueKind == JsonValueKind.Object
+            ? new Vector4(Float(col, "X", 1), Float(col, "Y", .8f), Float(col, "Z", 0), Float(col, "W", 1)) : new Vector4(1, .8f, 0, 1);
+        return new Icon(Int(i, "SourceType"), game, Int(i, "Shape"), Vector4.Clamp(colour, Vector4.Zero, Vector4.One),
+            Math.Max(0, Float(i, "Size")), Math.Max(0, Float(i, "VisibilityRadius")));
+    }
+
+    private static string? Str(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    private static bool Bool(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.True;
+    private static int Int(JsonElement e, string n, int fallback = 0) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var x) ? x : fallback;
+    private static uint UInt(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetUInt32(out var x) ? x : 0;
+    private static float Float(JsonElement e, string n, float fallback = 0) {
+        if (!e.TryGetProperty(n, out var v) || v.ValueKind != JsonValueKind.Number || !v.TryGetSingle(out var x) || !float.IsFinite(x))
+            return fallback;
+        return x;
+    }
+    private static Guid? GuidOf(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String && global::System.Guid.TryParse(v.GetString(), out var g) ? g : null;
+    private static Vector3 Vec3(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Object
+        ? new Vector3(Float(v, "X"), Float(v, "Y"), Float(v, "Z")) : Vector3.Zero;
+}
+
+public static class GratisPinImport {
+    /// <summary>
+    /// Counts the saved pins in a Gratis <c>System.config.json</c> (<c>PinData</c>: map id to a list of pins). Gratis
+    /// pins carry a map and map coordinates only, no world, so an import would make them All worlds pins.
+    /// Returns -1 when the text is not a readable Gratis config.
+    /// </summary>
+    public static int CountPins(string json) {
+        try {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return -1;
+            if (!doc.RootElement.TryGetProperty("PinData", out var data))
+                return 0;
+            if (data.ValueKind != JsonValueKind.Object)
+                return -1;
+            var count = 0;
+            foreach (var map in data.EnumerateObject()) {
+                if (map.Name == "$type")
+                    continue;
+                var list = map.Value;
+                if (list.ValueKind == JsonValueKind.Object && list.TryGetProperty("$values", out var values))
+                    list = values; // Newtonsoft TypeNameHandling wraps collections
+                if (list.ValueKind == JsonValueKind.Array)
+                    count += list.GetArrayLength();
+            }
+            return count;
+        }
+        catch (JsonException) {
+            return -1;
+        }
+    }
+}

@@ -1,0 +1,31 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+    <PropertyGroup>
+        <Name>Atlas14</Name>
+        <AssemblyName>Atlas14</AssemblyName>
+        <InternalName>Atlas14</InternalName>
+        <RootNamespace>Atlas14</RootNamespace>
+        <Author>PriestKos (remake of Gratis by t3sco, based on Mappy by MidoriKami and harbingerftw)</Author>
+        <Version>0.1.0.0</Version>
+        <Punchline>A flat, minimal map with search, lenses, travel cards and world pins.</Punchline>
+        <Description>Replaces the in-game map with a flat ImGui map: search, lenses, filters, travel cards, window presets and many small QoL tweaks. A remake of Gratis by t3sco, which is based on Mappy by MidoriKami and harbingerftw. Open with /atlas.</Description>
+        <RepoUrl>https://github.com/priestkos/Atlas14</RepoUrl>
+        <Tags>map;mapping;overlay;utility</Tags>
+        <CategoryTags>ui</CategoryTags>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Assets/Fonts/**/*.ttf" />
+        <None Include="Assets/Fonts/Icons/LICENSE-Lucide.txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="Assets/Fonts/Icons/LICENSE-Phosphor.txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="Assets/Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- KosLib submodule at the repository root (where KosLib's pin-bump workflow expects it): sources only -->
+        <Compile Include="../KosLib/src/**/*.cs" Link="KosLib/%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Reference Include="TerraFX.Interop.Windows" Private="false"/>
+    </ItemGroup>
+</Project>

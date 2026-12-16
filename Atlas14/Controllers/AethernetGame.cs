@@ -1,0 +1,443 @@
+#if !ATLAS14_PREVIEW
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Dalamud.Game.Addon.Lifecycle;
+using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
+using Dalamud.Game.ClientState.Conditions;
+using Dalamud.IoC;
+using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
+using FFXIVClientStructs.FFXIV.Client.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using FFXIVClientStructs.FFXIV.Component.GUI;
+using Atlas14.Compat.CommandManager;
+using Atlas14.Compat.Extensions;
+using Atlas14.Rendering;
+using Lumina.Excel.Sheets;
+
+namespace Atlas14.Controllers;
+
+public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, IDisposable {
+    public const string AddonName = "TelepotTown";
+    private readonly Func<bool> enabled, canPresent;
+    private readonly Func<IEnumerable<PlaceEntry>> places;
+    private readonly AethernetMirrorState state = new();
+    private readonly CommandHandler resetCommand, diagnosticsCommand;
+    [PluginService] private IChatGui ChatGui { get; set; } = null!;
+    private nint liveAddon, shiftedAddon;
+    private long opening;
+    private bool disposed;
+    private int misses;
+    private long flagsOpening = -1;
+    private long closeRequestedAt;
+    private const long CloseGraceMs = 500;
+    private readonly HashSet<string> traced = [];
+    private readonly Queue<string> lifecycleTrace = new(8);
+    private void Trace(string message) {
+        if (traced.Add(message)) Service.Log.Information($"[Atlas14 aethernet] opening {opening}: {message}");
+    }
+    public bool Open => state.Open;
+    public AethernetSnapshot? Snapshot => state.Snapshot;
+    public string Reason => state.Reason;
+    public long Opening => opening;
+    private static double Now => Environment.TickCount64 / 1000d;
+    private static bool BetweenAreas => Service.Condition[ConditionFlag.BetweenAreas]
+        || Service.Condition[ConditionFlag.BetweenAreas51];
+    private static bool PadMode => UIModule.Instance() == null || UIModule.Instance()->IsPadModeEnabled();
+    private bool Enabled => !disposed && enabled() && System.SystemConfig.IsAtlas && Service.ClientState.IsLoggedIn;
+
+    public AethernetGame(Func<bool> enabled, Func<bool> canPresent, Func<IEnumerable<PlaceEntry>> places) {
+        this.enabled = enabled ?? throw new ArgumentNullException(nameof(enabled));
+        this.canPresent = canPresent ?? throw new ArgumentNullException(nameof(canPresent));
+        this.places = places ?? throw new ArgumentNullException(nameof(places));
+        Service.PluginInterface.Inject(this);
+        resetCommand = new CommandHandler {
+            ActivationPath = "/aethernet/reset", Delegate = _ => Restore(),
+        };
+        diagnosticsCommand = new CommandHandler {
+            ActivationPath = "/aethernet", Hidden = true, Delegate = _ => PrintDiagnostics(),
+        };
+        System.CommandManager.RegisterCommand(resetCommand);
+        System.CommandManager.RegisterCommand(diagnosticsCommand);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PostSetup, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PreShow, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PreClose, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PostClose, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PreHide, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PostHide, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PreDraw, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PostDraw, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PostRefresh, AddonName, OnLifecycle);
+        Service.AddonLifecycle.RegisterListener(AddonEvent.PreFinalize, AddonName, OnLifecycle);
+        Service.Framework.Update += Update;
+    }
+
+    private static AddonTeleportTown* Native() => Service.GameGui.GetAddonByName<AddonTeleportTown>(AddonName);
+    private static uint NativeOwnerId() {
+        var agent = AgentTelepotTown.Instance();
+        return agent != null ? agent->AddonId : 0;
+    }
+
+    private static bool RootOffscreen(AddonTeleportTown* addon) => addon->RootNode != null
+        && addon->RootNode->X < -9000 && addon->RootNode->Y < -9000;
+
+    private void RecordLifecycle(string step, AddonTeleportTown* addon) {
+        var item = step + " " + NativeEvidence(addon);
+        if (lifecycleTrace.Count != 0 && lifecycleTrace.Last() == item) return;
+        if (lifecycleTrace.Count == 8) lifecycleTrace.Dequeue();
+        lifecycleTrace.Enqueue(item);
+    }
+
+    private static string NativeEvidence(AddonTeleportTown* addon) {
+        if (addon == null) return $"none owner={NativeOwnerId()}";
+        var position = addon->RootNode == null ? "missing" : RootOffscreen(addon) ? "off" : "on";
+        var alpha = addon->RootNode == null ? 0 : addon->RootNode->Color.A;
+        return $"{addon->Id}/{NativeOwnerId()} {(addon->IsVisible ? "shown" : "hidden")}/{alpha}/{position}";
+    }
+
+    private void PrintDiagnostics() {
+        var area = Service.GameGui.GetAddonByName<AtkUnitBase>("AreaMap");
+        var select = Service.GameGui.GetAddonByName<AtkUnitBase>("SelectString");
+        ChatGui.Print($"[Atlas14] Aethernet trace 2 opening={opening} mirror={Open} closing={state.SuppressingClose} "
+            + $"TelepotTown={NativeEvidence(Native())} AreaMap={area != null && area->IsVisible} "
+            + $"SelectString={select != null && select->IsVisible}");
+        if (lifecycleTrace.Count != 0) ChatGui.Print("[Atlas14] " + string.Join(" | ", lifecycleTrace));
+    }
+
+    private AddonTeleportTown* Live() {
+        if (liveAddon == 0) return null;
+        var addon = Native();
+        return (nint)addon == liveAddon ? addon : null;
+    }
+
+    private void OnLifecycle(AddonEvent type, AddonArgs args) {
+        if (disposed) return;
+        var addon = (AddonTeleportTown*)args.Addon.Address;
+        try {
+            if (type == AddonEvent.PostSetup) {
+                if (addon == null || addon != Native()) {
+                    Service.Log.Information($"[Atlas14 aethernet] PostSetup ignored: addon {(nint)addon:X} native {(nint)Native():X}");
+                    return;
+                }
+                traced.Clear();
+                lifecycleTrace.Clear();
+                if ((nint)addon != liveAddon) RestorePosition(Live());
+                state.FinalizeNative();
+                liveAddon = (nint)addon;
+                misses = 0;
+                closeRequestedAt = 0;
+                opening++;
+                state.Show();
+                Trace("PostSetup observed");
+                RecordLifecycle("setup", addon);
+            }
+            if (liveAddon == 0 || (nint)addon != liveAddon) return;
+            if (type == AddonEvent.PreFinalize) {
+                RecordLifecycle("finalize", addon);
+                state.FinalizeNative();
+                liveAddon = shiftedAddon = 0;
+                closeRequestedAt = 0;
+                return;
+            }
+            if (type == AddonEvent.PreHide) {
+                RecordLifecycle("hide", addon);
+                closeRequestedAt = 0;
+                misses = 0;
+                Apply(state.Hide(shiftedAddon == (nint)addon), addon);
+                return;
+            }
+            if (type == AddonEvent.PreClose) {
+                RecordLifecycle("close", addon);
+                if (!state.Released && (state.Open || shiftedAddon == (nint)addon)) {
+                    closeRequestedAt = Environment.TickCount64;
+                    Apply(state.Close("Aethernet window is closing", shiftedAddon == (nint)addon), addon);
+                }
+                return;
+            }
+            if (type is AddonEvent.PostHide or AddonEvent.PostClose) {
+                RecordLifecycle(type == AddonEvent.PostHide ? "hidden" : "closed", addon);
+                if (state.SuppressingClose) Apply(AethernetMirrorAction.PushOffscreen, addon);
+                return;
+            }
+            if (type == AddonEvent.PostDraw) {
+                if (state.SuppressingClose && !RootOffscreen(addon)) RecordLifecycle("draw reset", addon);
+                return;
+            }
+            if (type == AddonEvent.PreShow) {
+                RecordLifecycle("show", addon);
+                if (state.Show(addon->IsVisible)) {
+                    opening++;
+                    misses = 0;
+                    closeRequestedAt = 0;
+                }
+            }
+            Refresh(addon, type == AddonEvent.PreDraw);
+        }
+        catch (Exception error) { Fail(error); }
+    }
+
+    private void Update(IFramework framework) {
+        if (disposed || liveAddon == 0) return;
+        try {
+            var addon = Live();
+            if (addon == null) {
+                state.FinalizeNative();
+                liveAddon = shiftedAddon = 0;
+                return;
+            }
+            if (closeRequestedAt != 0 && Environment.TickCount64 - closeRequestedAt >= CloseGraceMs
+                && !BetweenAreas) {
+                closeRequestedAt = 0;
+                if (state.NativeOpen && addon->IsVisible) {
+                    RecordLifecycle("timeout restore", addon);
+                    Apply(state.Restore(), addon);
+                    Service.Log.Warning("[Atlas14 aethernet] The game did not close its aethernet window; restored it on screen");
+                }
+            }
+            Refresh(addon, false);
+        }
+        catch (Exception error) { Fail(error); }
+    }
+
+    private void Refresh(AddonTeleportTown* addon, bool preDraw) {
+        if (state.SuppressingClose) {
+            if (Enabled && !Service.ClientState.IsPvP && !PadMode)
+                Apply(state.DrawClosing(preDraw), addon);
+            else {
+                closeRequestedAt = 0;
+                Apply(state.Restore(nativeHidden: !addon->IsVisible), addon);
+            }
+            return;
+        }
+        if (!state.NativeOpen) return;
+        if (state.Released) {
+            if (closeRequestedAt == 0) RestorePosition(addon);
+            return;
+        }
+        var on = Enabled;
+        var pvp = Service.ClientState.IsPvP;
+        var pad = !pvp && on && PadMode;
+        var present = on && !pvp && !pad && canPresent();
+        var betweenAreas = BetweenAreas;
+        var watch = present ? state.Watch(Now, betweenAreas) : AethernetMirrorAction.None;
+        if (watch != AethernetMirrorAction.None) {
+            if (state.SuppressingClose) closeRequestedAt = Environment.TickCount64;
+            else Service.Log.Warning(state.Reason);
+            Apply(watch, addon);
+            return;
+        }
+        AethernetEntry[] entries = [];
+        var current = -1;
+        var why = "";
+        var eligible = !state.Released && present && addon != null && addon->IsReady && addon->RootNode != null
+            && !betweenAreas && TryRead(out entries, out current, out why);
+        if (!eligible)
+            Trace($"not eligible: enabled={on} isAtlas={System.SystemConfig.IsAtlas} pvp={pvp} pad={pad} present={present}"
+                + $" released={state.Released} ready={addon != null && addon->IsReady} betweenAreas={betweenAreas} read={why}");
+        else Trace($"eligible, {entries.Length} entries, current {current}");
+        var wasOpen = state.Open;
+        var action = state.Draw(on, eligible, present, pad, pvp);
+        if (state.Open) {
+            misses = 0;
+            if (eligible) state.Publish(entries, current);
+        }
+        else if ((wasOpen || misses > 0) && !state.Released && on && !pvp && !pad && ++misses <= 5) return;
+        if (preDraw || action == AethernetMirrorAction.Restore) Apply(action, addon);
+    }
+
+    private static bool StandardTerritory() {
+        var id = Service.ClientState.TerritoryType;
+        var use = Service.DataManager.GetExcelSheet<TerritoryType>().GetRowOrDefault(id)?.TerritoryIntendedUse.RowId;
+        return use is (uint)FFXIVClientStructs.FFXIV.Client.Enums.TerritoryIntendedUse.Town
+            or (uint)FFXIVClientStructs.FFXIV.Client.Enums.TerritoryIntendedUse.Overworld;
+    }
+
+    private readonly Dictionary<uint, Aetheryte?> hubs = [];
+    private Aetheryte? Hub(uint group) {
+        if (group == 0) return null;
+        if (!hubs.TryGetValue(group, out var hub))
+            hubs[group] = hub = Service.DataManager.GetExcelSheet<Aetheryte>()
+                .FirstOrNull(a => a.IsAetheryte && a.AethernetGroup == group);
+        return hub;
+    }
+
+    private static bool IsOverworld(uint territory) => Service.DataManager.GetExcelSheet<TerritoryType>()
+        .GetRowOrDefault(territory)?.TerritoryIntendedUse.RowId == (uint)FFXIVClientStructs.FFXIV.Client.Enums.TerritoryIntendedUse.Overworld;
+
+    private static string MapTitle(uint mapId) {
+        if (mapId == 0 || Service.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Map>().GetRowOrDefault(mapId) is not { } map) return "";
+        var place = map.PlaceName.ValueNullable?.Name.ExtractText() ?? "";
+        var sub = map.PlaceNameSub.ValueNullable?.Name.ExtractText() ?? "";
+        if (PlaceIndexBuilder.IsUnnamed(place)) return "";
+        return PlaceIndexBuilder.IsUnnamed(sub) ? place : $"{place} ({sub})";
+    }
+
+    private bool TryRead(out AethernetEntry[] entries, out int current, out string why) {
+        entries = [];
+        current = -1;
+        why = "";
+        if (!Service.Framework.IsInFrameworkUpdateThread || !state.NativeOpen || liveAddon == 0) { why = "not ready"; return false; }
+        if (!StandardTerritory()) { why = $"territory {Service.ClientState.TerritoryType} is not town/overworld"; return false; }
+        var agent = AgentTelepotTown.Instance();
+        if (agent == null || agent->Data == null) { why = "agent data missing"; return false; }
+        if (agent->AddonId != ((AddonTeleportTown*)liveAddon)->Id) {
+            why = $"agent addon id {agent->AddonId} != addon id {((AddonTeleportTown*)liveAddon)->Id}"; return false;
+        }
+        var data = agent->Data;
+        var count = AethernetMirrorState.ClampCount(data->AetheryteCount);
+        current = AethernetMirrorState.ClampCurrent(data->CurrentAetheryte, count);
+        var ui = UIState.Instance();
+        if (count == 0 || current < 0 || ui == null) {
+            why = $"count {data->AetheryteCount} current {data->CurrentAetheryte} ui {(ui == null ? "null" : "ok")}"; return false;
+        }
+        var sheet = Service.DataManager.GetExcelSheet<Aetheryte>();
+        var knownPlaces = places().Where(p => p.Kind == PlaceKind.Aetheryte).ToArray();
+        var result = new AethernetEntry[count];
+        uint network = 0;
+        var ids = new HashSet<uint>();
+        var flags = flagsOpening == opening ? null : new global::System.Text.StringBuilder();
+        for (var i = 0; i < count; i++) {
+            var item = data->Entries[i];
+            var at = $"entry {i} (aetheryte {item.AetheryteId}, place {item.PlaceNameId}, territory {item.TerritoryTypeId}, map {item.MapId}, isAetheryte {item.IsAetheryte})";
+            if (!ids.Add(item.AetheryteId)) { why = at + ": duplicate"; return false; }
+            if (sheet.GetRowOrDefault(item.AetheryteId) is not { } row) { why = at + ": no sheet row"; return false; }
+            var rowInfo = $" vs sheet group {row.AethernetGroup} isAetheryte {row.IsAetheryte} place {row.AethernetName.RowId} territory {row.Territory.RowId} map {row.Map.RowId}";
+            if (row.AethernetGroup == 0 || row.IsAetheryte != item.IsAetheryte
+                || row.AethernetName.RowId != item.PlaceNameId || item.PlaceNameId == 0
+                || row.Territory.RowId == 0 || row.Territory.RowId != item.TerritoryTypeId
+                || row.Map.RowId != 0 && row.Map.RowId != item.MapId) { why = at + ": sheet mismatch" + rowInfo; return false; }
+            var hub = row.IsAetheryte ? row : Hub(row.AethernetGroup);
+            if (hub is not { IsAetheryte: true } root || root.AethernetGroup != row.AethernetGroup) {
+                why = at + $": hub {(hub is { } h ? $"{h.RowId} group {h.AethernetGroup} isAetheryte {h.IsAetheryte}" : "missing")}" + rowInfo; return false;
+            }
+            if (network != 0 && network != row.AethernetGroup) { why = at + $": network {row.AethernetGroup} != {network}"; return false; }
+            network = row.AethernetGroup;
+            if (i == current && item.TerritoryTypeId != Service.ClientState.TerritoryType) {
+                why = at + $": current entry not in territory {Service.ClientState.TerritoryType}"; return false;
+            }
+            var name = row.AethernetName.ValueNullable?.Name.ExtractText() ?? "";
+            var group = MapTitle(item.MapId);
+            if (IsOverworld(item.TerritoryTypeId) && !IsOverworld(root.Territory.RowId)) {
+                if (group.Length != 0) {
+                    var zone = Service.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Map>().GetRowOrDefault(item.MapId)?.PlaceName.ValueNullable?.Name.ExtractText();
+                    if (!string.IsNullOrEmpty(zone) && !name.EndsWith($"({zone})", StringComparison.Ordinal)) name += $" ({zone})";
+                }
+                group = "";
+            }
+            if (PlaceIndexBuilder.IsUnnamed(name)) { why = at + $": unnamed '{name}'"; return false; }
+            var place = knownPlaces.FirstOrDefault(p => p.AetheryteId == item.AetheryteId
+                && (p.MapId == item.MapId || item.MapId == 0));
+            result[i] = new AethernetEntry(i, item.AetheryteId, name, group, place?.MapId ?? 0, place?.World,
+                ui->IsAetheryteUnlocked(item.AetheryteId), i == current, IsUnusable: false);
+            flags?.Append($" {i}:{(item.IsLocked ? "L" : "-")}{(item.IsUnusable ? "U" : "-")}{(result[i].Attuned ? "A" : "-")}");
+        }
+        if (flags != null) {
+            Service.Log.Information($"[Atlas14 aethernet] opening {opening}: flags{flags}");
+            flagsOpening = opening;
+        }
+        entries = result;
+        return true;
+    }
+
+    public string Choose(AethernetEntry entry) {
+        if (!Service.Framework.IsInFrameworkUpdateThread) return "Aethernet actions require the game thread";
+        try {
+            var addon = Live();
+            if (addon != null) Refresh(addon, false);
+            var context = new AethernetChooseContext(Enabled: Enabled, PvP: Service.ClientState.IsPvP,
+                BetweenAreas: BetweenAreas, PadMode: PadMode, Eligible: state.Open,
+                CanPresent: canPresent(), NativeOpen: addon != null && addon->IsVisible && state.NativeOpen);
+            var reason = state.Choose(entry, context, Now, FireNativeClick);
+            if (state.Released && !state.SuppressingClose) {
+                RestorePosition(Live());
+                if (state.LastError is { } error) Service.Log.Error(error, "Aethernet callback failed; restored native controls");
+            }
+            return reason;
+        }
+        catch (Exception error) { Fail(error); return state.Reason; }
+    }
+
+    private void FireNativeClick(int index) {
+        var address = liveAddon;
+        var generation = opening;
+        AethernetNativeClick.Send(index,
+            () => address != 0 && liveAddon == address && opening == generation && state.NativeOpen
+                && !state.Released && Live() != null,
+            (eventId, callbackData) => {
+                var addon = Live();
+                if (addon == null) throw new InvalidOperationException("Aethernet closed before the request");
+                var values = stackalloc AtkValue[2];
+                values[0] = new AtkValue { Type = AtkValueType.Int, Int = eventId };
+                values[1] = new AtkValue { Type = AtkValueType.UInt, UInt = callbackData };
+                addon->FireCallback(2, values, false);
+            });
+    }
+
+    private void Apply(AethernetMirrorAction action, AddonTeleportTown* addon) {
+        if (action == AethernetMirrorAction.Restore) RestorePosition(addon);
+        else if (action == AethernetMirrorAction.PushOffscreen && addon != null && addon->RootNode != null) {
+            addon->RootNode->SetPositionFloat(-9001, -9001);
+            shiftedAddon = (nint)addon;
+        }
+    }
+
+    private void RestorePosition(AddonTeleportTown* addon, bool force = false) {
+        if (addon != null && (force || shiftedAddon == (nint)addon) && addon->RootNode != null) {
+            RecordLifecycle("restore", addon);
+            addon->RootNode->SetPositionFloat(addon->X, addon->Y);
+        }
+        shiftedAddon = 0;
+    }
+
+    public void CloseNative() {
+        if (!Service.Framework.IsInFrameworkUpdateThread) {
+            var generation = opening;
+            _ = Service.Framework.RunOnFrameworkThread(() => {
+                if (opening == generation) CloseNative();
+            });
+            return;
+        }
+        if (disposed || state.Released || !state.NativeOpen) return;
+        var addon = Live();
+        if (addon == null || !state.Open && shiftedAddon != (nint)addon) return;
+        try {
+            if (!addon->IsVisible) {
+                Apply(state.Hide(shiftedAddon == (nint)addon), addon);
+                return;
+            }
+            Apply(state.Close("Closed by the player", shiftedAddon == (nint)addon), addon);
+            closeRequestedAt = Environment.TickCount64;
+            var accepted = addon->Close(true);
+            RecordLifecycle(accepted ? "request accepted" : "request declined", Live());
+        }
+        catch (Exception error) { closeRequestedAt = 0; Fail(error); }
+    }
+
+    public void Restore() {
+        closeRequestedAt = 0;
+        var addon = Native();
+        state.Restore(nativeHidden: state.SuppressingClose && (addon == null || !addon->IsVisible));
+        RestorePosition(addon, true);
+    }
+
+    private void Fail(Exception error) {
+        state.Fault(error);
+        RestorePosition(Live());
+        Service.Log.Error(error, "Aethernet failed; restored native controls");
+    }
+
+    public void Dispose() {
+        if (disposed) return;
+        disposed = true;
+        try { Apply(state.Dispose(), Live()); }
+        finally {
+            liveAddon = shiftedAddon = 0;
+            Service.Framework.Update -= Update;
+            Service.AddonLifecycle.UnregisterListener(OnLifecycle);
+            System.CommandManager.RemoveCommand(resetCommand);
+            System.CommandManager.RemoveCommand(diagnosticsCommand);
+        }
+    }
+}
+#endif

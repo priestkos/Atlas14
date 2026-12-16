@@ -1,0 +1,23 @@
+using System.Numerics;
+
+namespace Atlas14.Rendering;
+
+public static class MarkerColors {
+    public const string PriorityTip = "Quest, FATE and hunting-log gold, party accent, alliance colour and other special tints always win over these colours. Engaged enemies also have an outer ring. Applies in Atlas14; player colours use dot markers.";
+
+    public static bool IsCustomPath(string path) => path is
+        "OtherPlayerMarkerColor" or "EnemyEngagedMarkerColor" or "EnemyIdleMarkerColor";
+
+    public static bool IsUnreadable(Vector4 color) => color.W <= .02f;
+
+    public static Vector4 Enemy(MapDrawingConfig config, bool needed, bool engaged) => needed
+        ? AtlasTheme.WarmAccent : !config.IsAtlas ? new(1, 1, 1, .4f)
+        : engaged ? config.EnemyEngagedMarkerColor : config.EnemyIdleMarkerColor;
+
+    public static Vector4 Player(MapDrawingConfig config, MarkerIconFamily family, Vector4 tint) {
+        if (family == MarkerIconFamily.Party) return config.AccentColor * tint;
+        if (family == MarkerIconFamily.Alliance) return config.PartyMarkerColor * tint;
+        if (!config.IsAtlas || tint.X != 1 || tint.Y != 1 || tint.Z != 1) return tint;
+        return config.OtherPlayerMarkerColor * tint;
+    }
+}

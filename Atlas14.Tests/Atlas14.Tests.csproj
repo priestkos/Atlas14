@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Off-game tests: compiles Atlas14's pure files (no Dalamud, no ImGui) and runs them under xUnit. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Atlas14.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Atlas14\Pins\WorldPin.cs" Link="Pins\WorldPin.cs" />
+    <Compile Include="..\Atlas14\Pins\PinImport.cs" Link="Pins\PinImport.cs" />
+    <Compile Include="..\Atlas14\Rendering\AtlasPalette.cs" Link="Rendering\AtlasPalette.cs" />
+    <Compile Include="..\KosLib\src\KosColor.cs" Link="KosLib\KosColor.cs" />
+    <Compile Include="..\KosLib\src\MaterialKos.cs" Link="KosLib\MaterialKos.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

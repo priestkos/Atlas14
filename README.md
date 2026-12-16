@@ -1,104 +1,145 @@
-<div align="center">
+# Atlas14
 
-<img src="docs/images/cover.png" alt="Gratis: the map Eorzea deserves" width="100%">
+A replacement for the FFXIV main map, with search, lenses, travel cards, a Quest Log and, in the next step, world pins.
 
-<br>
+`/atlas` · Dalamud API 15 · .NET 10
 
-![Status: Stable](https://img.shields.io/badge/status-Dalamud%20stable-C9A24B)
-![Dalamud API 15](https://img.shields.io/badge/Dalamud-API%2015-4C8BF5)
-![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-lightgrey)
-![Downloads](https://img.shields.io/endpoint?url=https://qzysathwfhebdai6xgauhz4q7m0mzmrf.lambda-url.us-east-1.on.aws/Gratis&label=Dalamud%20downloads&color=4C8BF5)
+> **Atlas14 is a remake of [Gratis](https://github.com/t3sco/Gratis) 0.1.4.0 by t3sco, which is itself based on
+> [Mappy](https://github.com/harbingerftw/Mappy) 3.2.0.0 by MidoriKami and harbingerftw.** Its git history starts with
+> Gratis's own. Bugs in Atlas14 belong here, not with the Gratis or Mappy authors.
 
-[Install](#install) · [Features](#features) · [Commands](#commands) · [Feedback and bugs](#feedback-and-bugs) · [Credits](#credits)
+## What it does
 
-</div>
+- **A flat ImGui map in place of the game's** — opened by your usual map key or `/atlas map`. Two looks: Atlas14
+  (custom chrome) and Classic.
+- **Search** — zones, aetherytes, quests, markers and NPCs, with distance, attunement and teleport cost. Browse by
+  expansion and zone when you have no place in mind.
+- **Lenses and filters** — presets that decide which marker groups show, are quiet or are loud (gathering, questing,
+  minimal), switchable from the toolbar or `/atlas lens cycle`.
+- **Remembers your view** — each zone keeps its own pan and zoom; small areas fit themselves; following your character
+  springs back a moment after you drag.
+- **Quest Log** — Accepted, Completed and Available quests beside the map, optionally in place of the game's Journal.
+- **FATEs** — every FATE on the map with level, progress, time left and distance; EXP-bonus badge; Shared FATE progress.
+- **Travel cards** — attuned or not, fare, nearest aetheryte for a quest; the Atlas14 Aethernet window with guided
+  trips. A click starts the game's own Teleport; it never walks or flies your character.
+- **Pins, flags and links** — map pins with share codes, flag history, a measuring tool, edge pointers to off-screen
+  targets, and `<flag>` links copied for you to paste.
+- **Settings** — window presets, colour presets, a circular map, settings profiles with undo, and an importer for Mappy's
+  `System.config.json`. Settings profiles copied from Gratis (`GRATIS1:` codes) paste in too.
+- **The family look** — the chrome takes its colours from KosLib's MaterialKos scheme in KosMos colours.
 
-<br>
+### What it is not meant to do
 
-Gratis reimagines the XIV map with a focus on customization, QoL tweaks across the board, a powerful search palette and an integration of the quest log.
+- **It does not move your character.** Travel buttons start the game's Teleport; the planned Lifestream buttons hand the
+  trip to Lifestream on your click, and no path is ever walked for you.
+- **It does not send chat.** `<flag>` links are copied; pasting and pressing Enter stays yours.
+- **It does not talk to the internet.** Gratis's feedback button (which posted to its author's server) and its
+  five-minute update check are removed; Dalamud's installer still shows updates.
+- **It does not draw fog of war.** Mappy's fog needed a hook on the game's render thread, and Gratis removed it for
+  steadily growing memory use. Atlas14 leaves it out by decision.
+- **It does not replace the minimap.** It is a main-map plugin.
 
-## Install
+## How it works
 
-Gratis is in the official Dalamud plugin repository, so there is nothing to opt in to.
+The map is an ImGui window that takes over from the game's `AreaMap` addon. Three hooks on `AgentMap`
+(`ShowMap`, `OpenMap`, `SetFlagMapMarker`) let the game's own open requests and flags reach it. Everything Gratis 0.1.4.0 did is carried over unchanged apart from the rename, the two
+removals above and the palette.
 
-1. In game, open `/xlplugins`, search for Gratis and install it.
-2. If you run another map replacement plugin, disable it so the two do not fight over the map.
-
-Updates arrive through the normal plugin installer. If you installed Gratis while it was in the testing channel, you do not need to do anything - you can untick **Get plugin testing builds** in `/xlsettings`, Experimental, if no other plugin needs it.
-
-Open the map with `/gratis map` or your usual map key. The Quest Log button is at the top right of the map.
-
-## Features
-
-- **Search:** find any zone, aetheryte, quest, marker or NPC. Results show the distance, whether you are attuned and what the teleport costs. No longer are you expected to know where everything is from the get-go.
-- **Browse:** no particular location in mind? Browse through the entirety of XIV by expansion, zone and quest.
-- **A modernised, standardised UI:** optimised for ease of access and built to be endlessly resizable with responsive scaling. Grab any edge of the map to move it and any corner to resize it, or hold Shift and drag.
-- **Remembers your view:** each zone keeps its own view, and small areas and raid arenas fit automatically. Dragging the map no longer interrupts following your character - a short delay and it springs back. Maps update on zone change so you aren't left in an old map after a teleport.
-- **Markers:** quests, FATEs, flags, aetherytes and your party are always shown, along with pets and striking dummies. Lenses allow you to build presets for gathering, raiding, questing and more without cluttering your map.
-- **Quest Log:** browse Accepted, Completed and Available quests beside the map, with details and rewards. Click a quest marker on the map to open it in the log. It can replace the game's Journal - inspired by World of Warcraft.
-- **FATEs:** the FATE button lists every FATE on your map with its level, progress, time left and distance - click one to find it. EXP-bonus FATEs carry a gold + on the map, and the Shared FATE button shows your Shared FATE progress.
-- **Travel:** see whether an aetheryte is attuned and what the trip costs. Gratis starts the teleport but never moves your character. Wayfinding a quest will suggest the nearest aetheryte automatically.
-- **Settings:** simple toggles, five window presets, colour presets, a circular map, and a Classic look if you prefer the old one. Every single element of the map can be tuned to your liking.
-
-<br>
-
-<img src="docs/images/icons.png" alt="Flag and instance-link markers with a hover card, in the Gratis icon set" width="100%">
-
-## Sharing a location
-
-1. Right-click your flag and choose **Copy flag link**, or right-click anywhere on the map and choose **Flag here and copy link**. You can also hover a pin and choose **Set flag here**, then type `<flag>` yourself.
-2. Paste into chat and press Enter. The game turns `<flag>` into a clickable map link, with the place name and coordinates, that puts the location on the map of anyone who clicks it.
-
-Gratis never sends chat for you, so the last step is always yours.
-
-- `/gratis link` prints a clickable link to the spot under your cursor (or to you) in your own chat and copies it as text.
-- **Copy share code** on a pin copies a code that other Gratis users can paste over the map to import it.
+| Part | Source |
+| --- | --- |
+| Map window, markers, search, lenses, Quest Log, travel | Gratis 0.1.4.0 (`49efcc9`) |
+| Window, command and config helpers (`Compat/`) | KamiLib, as bundled by Mappy and Gratis |
+| Chrome colours (`Rendering/AtlasPalette.cs`) | KosLib MaterialKos, KosMos dark scheme |
+| Pin model and import scanners (`Pins/`) | Atlas14 |
 
 ## Commands
 
-| Command | What it does |
+| Command | Effect |
 | --- | --- |
-| `/gratis` | Open settings |
-| `/gratis map` | Open or close the map |
-| `/gratis journal` | Open or close the Quest Log |
-| `/gratis whatsnew` | Show what changed in the latest update |
-| `/gratis link` | Print a clickable map link to the spot under your cursor (or to you) and copy it |
-| `/gratis lens cycle` | Switch to the next lens |
-| `/gratis perf` | Time Gratis's own drawing while the map is open, to share if it feels slow |
-| `/gratis report` | Save a report to attach to a bug report (no character names) |
+| `/atlas` | Open settings |
+| `/atlas map` | Open or close the map |
+| `/atlas journal` | Open or close the Quest Log |
+| `/atlas whatsnew` | Show what changed in the latest version |
+| `/atlas link` | Print a clickable map link to the spot under your cursor (or to you) and copy it |
+| `/atlas lens cycle` | Switch to the next lens |
+| `/atlas fatelist`, `/atlas questlist`, `/atlas flaglist` | Open the FATE, quest or flag history list |
+| `/atlas probe` | Read-only checks: Lifestream's IPC, and what a WukLamark or Gratis pin import would find |
+| `/atlas perf` | Time Atlas14's own drawing while the map is open |
+| `/atlas report` | Save a diagnostic report file (no character names) |
 
-## Roadmap
+`/atlas help` lists the rest (diagnostics such as `/atlas pvp`, `/atlas glass`, `/atlas markers`).
 
-- **Aethernet:** A complete rework of the aethernet selector map UI to bring it in-line with Gratis.
-- **Custom Map Artwork:** Replace splash imagery with your own artwork in the search palette.
-- **Accepting Suggestions:** I want to hear from you! This plugin is built for the community. Have an idea? Suggest using the speech icon in the bottom left of the map.
+## Settings
 
-<br>
+The settings window has seven tabs (`Windows/SettingsLayout.Tabs.cs`): **Essentials**, **Appearance**, **Map**,
+**Controls**, **Tweaks**, **Advanced** and **Changelog**, with a search field over all of them. Setting profiles (save,
+share, undo) and the Mappy settings import live there too.
 
+Settings live in `pluginConfigs\Atlas14\`; Gratis's and Mappy's own files are never written.
 
-https://github.com/user-attachments/assets/7c1cd5d7-6b8c-4117-a95a-717118950f92
+## Build
 
+Requires the .NET 10 SDK and the Dalamud dev distribution
+(`%APPDATA%\XIVLauncher\addon\Hooks\dev`, or `DALAMUD_HOME`). KosLib is a git submodule:
 
+```
+git submodule update --init
+dotnet build Atlas14/Atlas14.csproj -c Debug      # load Atlas14/bin/Debug/Atlas14.dll as a dev plugin
+dotnet build Atlas14/Atlas14.csproj -c Release    # zip in Atlas14/bin/Release/Atlas14/latest.zip
+```
 
-## Feedback and bugs
+## Install (dev plugin)
 
-Gratis is in the stable channel but still working towards 1.0, so you may hit the odd rough edge.
+1. Disable Gratis and Mappy first: two map replacements fight over the map key.
+2. `/xlsettings` → Experimental → Dev Plugin Locations → add `Atlas14\bin\Debug\Atlas14.dll`.
+3. `/xlplugins` → Dev Tools → enable **Atlas14**.
+4. `/atlas map` opens the map; `/atlas` opens settings.
 
-- **Found a bug?** Run `/gratis report`, then open an issue or message me with the saved file and what you saw.
-- **Quick message:** use the speech-bubble button in the bottom-left of the map. Nothing is sent until you press Send, and only your message and the Gratis version go. Tick "Include a diagnostic report" to add the same report as `/gratis report` (no character name or chat). You can turn the button off under Settings > Feedback button.
+## Tests
 
-## Credits
+`Atlas14.Tests` compiles the pure files (pin model, visibility rule, WukLamark and Gratis import scanners, the palette
+and KosLib's colour maths) without Dalamud and runs them under xUnit: the world/ward/owner visibility rules, WukLamark's
+template resolution (Default, named and missing templates), field carry-over, skipped bad files, Gratis pin counting,
+the character-hash formula against values computed outside .NET, and text contrast of the chrome over a white and a
+black map, with a control that must fail.
 
-- [Mappy](https://github.com/harbingerftw/Mappy), by MidoriKami (original author) and harbingerftw (maintainer of the
-  fork this is based on, version 3.2.0.0). The map window, marker handling and plugin structure come from their work.
-- KamiLib and MappyLib, by MidoriKami and contributors. The parts Gratis needs are copied into its own source with their licence kept.
-- [Geist](https://github.com/vercel/geist-font) by Vercel (SIL Open Font License), Noto Sans CJK by Adobe and Google (SIL Open Font License, preview harness only), [Lucide](https://lucide.dev) icons
-  by Lucide Contributors (ISC) and [Phosphor](https://phosphoricons.com) icons by Phosphor Icons (MIT).
-- Dalamud (goatcorp), FFXIVClientStructs and Lumina, which Gratis is built against.
+```
+dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release    # 28 tests
+```
 
-[NOTICE.md](NOTICE.md) has the full list, with licences and what is derived from what.
+## Limits
 
-FINAL FANTASY XIV is a registered trademark of Square Enix. Gratis is a fan project and is not affiliated with
-or endorsed by Square Enix. Screenshots contain game artwork copyright Square Enix.
+- Not verified in game: this build has been compiled and unit-tested only. The rename, the removals and the palette
+  have not been seen running in a live client yet.
+- World pins are planned (the pin model and the importers' read side exist; nothing creates, saves or draws a world pin
+  yet). The Gratis-style map pins work as they did in Gratis.
+- The Lifestream IPC prefix (`Lifestream.`) is inferred from how Lifestream registers its IPC; `/atlas probe` confirms
+  it in game before any button uses it.
+- Gratis's visual tests and preview harness were never part of its repository, so the map drawing itself has no
+  off-game test.
 
-Licensed under AGPL-3.0. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+## Layout
+
+```
+Atlas14/Atlas14Plugin.cs      entry point: services, windows, commands, teardown
+Atlas14/Classes/              commands and diagnostics (ProbeCommand.cs is Atlas14's)
+Atlas14/Compat/               KamiLib helpers (AGPL-3.0, licences kept)
+Atlas14/Controllers/          game-side state: map agent hooks, flags, quests, aethernet
+Atlas14/MapRenderer/          the map renderer: map texture, colour, and per-kind marker layers
+Atlas14/Pins/                 world pin model, visibility rule, WukLamark/Gratis import scanners
+Atlas14/Rendering/            chrome, palette search, lenses, panels, AtlasPalette.cs
+Atlas14/Windows/              map, settings, Aethernet, FATE/quest/flag list windows
+KosLib/                       KosLib submodule (source-included)
+Atlas14.Tests/                xUnit tests for the pure files
+```
+
+## Credits and licence
+
+- Gratis by t3sco: the map, its chrome, search, lenses, Quest Log and travel, which Atlas14 is a remake of.
+- Mappy by MidoriKami (original author) and harbingerftw (maintainer of the 3.2.0.0 fork), and KamiLib/MappyLib by
+  MidoriKami and contributors.
+- Geist by Vercel (SIL OFL 1.1), Lucide icons (ISC) and Phosphor icons (MIT), bundled as Gratis bundled them.
+- [NOTICE.md](NOTICE.md) has the full list with licences. FINAL FANTASY XIV is a registered trademark of Square Enix;
+  this is a fan project, not affiliated with or endorsed by Square Enix.
+
+Licensed under AGPL-3.0-or-later, like Gratis and Mappy. See [LICENSE](LICENSE).
