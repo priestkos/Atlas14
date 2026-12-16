@@ -21,6 +21,10 @@ public static class AtlasTheme {
         new(.35f, .82f, 1, 1), new(.58f, .72f, 1, 1), new(.31f, .87f, .73f, 1),
         new(.87f, .75f, .6f, 1), new(.58f, .87f, .46f, 1), new(.98f, .82f, .36f, 1),
         new(.42f, .91f, .59f, 1), new(.75f, .78f, .82f, 1), new(.96f, .62f, .49f, 1),
+        // filters split out on 2026-12-17: hunts, fishing, duties, aether currents, landmarks, bells/market,
+        // Gold Saucer, leves
+        new(.93f, .45f, .45f, 1), new(.4f, .74f, .95f, 1), new(.66f, .66f, .98f, 1), new(.5f, .95f, .9f, 1),
+        new(.85f, .8f, .7f, 1), new(.95f, .8f, .5f, 1), new(1, .7f, .85f, 1), new(.9f, .9f, .55f, 1),
     ];
     public static readonly Vector4 WarmAccent = AtlasPalette.WarmAccent;
     public static readonly Vector4 Danger = new(.96f, .46f, .42f, 1);

@@ -42,42 +42,42 @@ public static class TweakCatalog {
             "Shows your party and alliance, not enemies or nearby players.", "PvpMapOnly",
             integration: "Always on. The game's own map still works in PvP.");
         Add("flag-arrival", "Navigation", AtlasIcons.Flag, "Flag arrival notification",
-            "Show a quiet notification when you reach your flag.", "FlagArrival", section: "Chrome & motion",
+            "Show a small notice when you reach your flag.", "FlagArrival", section: "Chrome & motion",
             configureGroup: "Arrival notices");
         Add("map-memory", "Navigation", AtlasIcons.BookOpen, "Remember map views",
             "Reopen each map at the zoom and position you left it.", "RememberMapView", section: "Map", configureGroup: "Viewport");
         Add("zone-switch", "Navigation", AtlasIcons.Compass, "Switch map when changing zone",
-            "Switch to your new zone's map, unless you opened a different map yourself.", "AutoSwitchOnZoneChange",
+            "Change to your new zone's map, unless you opened another map yourself.", "AutoSwitchOnZoneChange",
             section: "Map", configureGroup: "Zone changes");
         Add("measure", "Navigation", AtlasIcons.Crosshair, "Measure tool",
             "Ctrl-drag to measure a straight distance in yalms.", "MeasureTool");
         Add("spotlight", "Navigation", AtlasIcons.LocateFixed, "Highlight quest targets",
-            "Briefly highlight the quest target when you open a quest's map link.", "QuestSpotlight", section: "Map",
+            "For a moment, highlight the quest target when you open a quest's map link.", "QuestSpotlight", section: "Map",
             configureGroup: "Spotlight");
         Add("follow-return", "Navigation", AtlasIcons.Repeat, "Return to player after dragging",
             "Start following you again after you drag the map.", "FollowReturnToPlayer", section: "Map",
             configureGroup: "Viewport");
-        Add("frame-scale", "Navigation", AtlasIcons.LayoutGrid, "Zoom with window size",
-            "Keep what you see the same when you resize the map window.", "ScaleWithFrame");
-        Add("clamp-map", "Navigation", AtlasIcons.Anchor, "Keep view inside map", "Stops you panning past the edge of the map.",
+        Add("frame-scale", "Navigation", AtlasIcons.LayoutGrid, "Zoom with the window size",
+            "When you resize the map window, you keep seeing the same part of the map.", "ScaleWithFrame");
+        Add("clamp-map", "Navigation", AtlasIcons.Anchor, "Keep the view inside the map", "You cannot drag the view past the edge of the map.",
             "ClampToMap");
         Add("small-rooms", "Navigation", AtlasIcons.House, "Zoom small areas to fit",
-            "Zoom in on small rooms and instances when you first visit.", "FitSmallRoomsToContent");
+            "The first time you visit a small room or instance, the map zooms in on it.", "FitSmallRoomsToContent");
         Add("follow-open", "Navigation", AtlasIcons.LocateFixed, "Follow on open",
             "Start following the player whenever the map opens.", "FollowOnOpen");
         Add("place-search", "Navigation", AtlasIcons.Search, "Place search",
             "Search for zones, aetherytes, services and pins.", "Palette", section: "Map",
             configureGroup: "Place search");
         Add("edge-pointers", "Markers", AtlasIcons.Compass, "Arrows to off-screen targets",
-            "Point toward important targets outside the visible map.", "EdgePointers", section: "Map",
+            "Arrows at the map edge point to important targets you cannot see.", "EdgePointers", section: "Map",
             configureGroup: "Edge pointers");
-        Add("attunement", "Markers", AtlasIcons.Landmark, "Style unattuned map markers",
-            "Dim aetherytes you have not attuned to, without hiding them.", "AetheryteAttunementStyle");
+        Add("attunement", "Markers", AtlasIcons.Landmark, "Dim aetherytes you have not attuned to",
+            "They stay on the map, but dimmed.", "AetheryteAttunementStyle");
         Add("pins", "Markers", AtlasIcons.MapPin, "User pins",
             "Add personal map pins with notes and share codes.", "Pins", section: "Markers",
             configureGroup: "Pins and notes");
         Add("marker-tooltips", "Markers", AtlasIcons.Info, "Extra marker tooltips",
-            "Show additional information when hovering map markers.", "ShowMiscTooltips");
+            "Show more information when you point at a map marker.", "ShowMiscTooltips");
         Add("player-trail", "Markers", AtlasIcons.Footprints, "Player trail",
             "Leave a short fading trail behind the player.", "Motion.PlayerTrail", section: "Chrome & motion",
             configureGroup: "Motion");
@@ -87,8 +87,8 @@ public static class TweakCatalog {
         Add("travel-actions", "Travel", AtlasIcons.Compass, "Travel actions",
             "Offer teleport buttons for quests and objectives.", "TravelActions", section: "Map",
             configureGroup: "Travel", integration: "Uses the game's Teleport. Aethernet destinations are guided: Atlas14 points you to the nearest aetheryte and what to choose there.");
-        Add("fate-flag", "Travel", AtlasIcons.Flag, "Flag FATE clicks",
-            "Place a map flag when selecting a FATE in the list.", "SetFlagOnFateClick");
+        Add("fate-flag", "Travel", AtlasIcons.Flag, "Set a flag when you pick a FATE",
+            "Pick a FATE in the list to put the map flag on it.", "SetFlagOnFateClick");
         Add("ghost", "Window", AtlasIcons.EyeOff, "Click-through while moving",
             "Fade the map and let clicks reach the game while you move.", "GhostMode", section: "Chrome & motion",
             configureGroup: "Chrome visibility");
@@ -102,18 +102,18 @@ public static class TweakCatalog {
             configureGroup: "Window behaviour");
         Add("keep-open", "Window", AtlasIcons.Lock, "Keep map open", "Keep the map open after you close the game's map.",
             "KeepOpen");
-        Add("avoid-focus", "Window", AtlasIcons.Eye, "Avoid focus on open",
-            "Open the map without taking keyboard focus.", "NoFocusOnAppear");
+        Add("avoid-focus", "Window", AtlasIcons.Eye, "Do not take keyboard focus",
+            "The map opens, and your keys still go to the game.", "NoFocusOnAppear");
         Add("auto-hide", "Display", AtlasIcons.Eye, "Auto-hide controls",
-            "Fade the toolbar, location and coordinates when idle. Hover to bring them back.", "AutoHideChrome", section: "Chrome & motion",
+            "Fade the toolbar, location and coordinates when you do not move the mouse. Point at the map to bring them back.", "AutoHideChrome", section: "Chrome & motion",
             configureGroup: "Chrome visibility");
         Add("context-menu", "Display", AtlasIcons.LayoutGrid, "Right-click menu", "Right-click the map for actions like setting a flag.",
             "AtlasContextMenu");
-        Add("drag-inertia", "Display", AtlasIcons.Footprints, "Drag pan inertia",
-            "Let the map keep gliding a moment after you let go.", "Motion.PanInertia", section: "Chrome & motion",
+        Add("drag-inertia", "Display", AtlasIcons.Footprints, "Keep gliding after a drag",
+            "After you let go, the map glides on for a moment.", "Motion.PanInertia", section: "Chrome & motion",
             configureGroup: "Motion");
         Add("interface-motion", "Display", AtlasIcons.Sparkles, "Animations",
-            "Smooth the toolbar, menus and list scrolling. Choose how much and how fast.", "InterfaceAnimations",
+            "Smooth movement for the toolbar, menus and lists. Choose how much and how fast.", "InterfaceAnimations",
             section: "Chrome & motion", configureGroup: "Motion");
         Add("location-card", "Display", AtlasIcons.MapPin, "Location card",
             "Show your zone and area together. Choose how much detail to show.", "ShowTitleOnMap",
@@ -124,10 +124,10 @@ public static class TweakCatalog {
         Add("eorzea-time", "Time and info", AtlasIcons.Compass, "Eorzean time in coordinates",
             "Show Eorzea time beside the map coordinates.", "ShowEorzeaTime", section: "Chrome & motion",
             configureGroup: "coordinates");
-        Add("sub-zone", "Time and info", AtlasIcons.MapPin, "Sub-zone arrival banner",
-            "Briefly announce the area you have just entered.", "SubZoneBanner");
+        Add("sub-zone", "Time and info", AtlasIcons.MapPin, "Area name when you arrive",
+            "Show the name of the area you just entered for a moment.", "SubZoneBanner");
         Add("mute-map-sound", "Time and info", AtlasIcons.Bell, "Mute the game's map sound",
-            "Silence the sound the game plays when the map opens.", "SuppressNativeMapOpenSound");
+            "No sound from the game when the map opens.", "SuppressNativeMapOpenSound");
         Add("whats-new", "Time and info", AtlasIcons.Sparkles, "Show what's new",
             "Show a short What's new window once after each update, and a small badge on the settings button when "
             + "there is something new in the Changelog.", "ShowWhatsNew");

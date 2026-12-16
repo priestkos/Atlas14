@@ -29,8 +29,8 @@ internal sealed class LensCommand : global::System.IDisposable {
                 ChatGui.Print($"[Atlas14] lens={config.ActiveLens}; effective={model.EffectiveLens}; "
                     + $"auto={config.LensAuto}; tint={config.LensTintsMap}; peek={config.PeekKey} "
                     + $"({model.Peek}); cycleKey={config.LensCycleKey}; "
-                    + $"custom={config.CustomLenses?.Count ?? 0}. Priority markers can only be hidden "
-                    + "by an explicit category mute.");
+                    + $"custom={config.CustomLenses?.Count ?? 0}. Important markers hide only when you hide "
+                    + "their filter.");
                 ChatGui.Print("[Atlas14] " + DutyDiagnostics());
                 for (var i = 0; i < MarkerVisibility.GroupCount; i++)
                     ChatGui.Print($"[Atlas14] {MarkerVisibility.Names[i]}: {model.State((MarkerGroup)i)}, "

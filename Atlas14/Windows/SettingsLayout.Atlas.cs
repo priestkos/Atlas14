@@ -234,12 +234,16 @@ public sealed partial class SettingsLayout {
 
     private static void DrawFiltersIntro(SystemConfig config, float scale) {
         if (ImGui.TreeNode("How filters work")) {
-            SettingsTheme.Helper("Click to mute. Ctrl/Alt-click to solo. Right-click for Loud / Quiet. "
-                + $"Hold {config.PeekKey} to peek. Quests, FATEs and other priority markers stay "
-                + "visible until their group is explicitly muted.");
+            SettingsTheme.Helper("Each filter button stands for one kind of marker.");
+            SettingsTheme.Helper("Click: hide or show it. Shift-click: show only it. Ctrl-click or Alt-click: focus on it "
+                + "(the others are dimmed). Right-click: highlight or dim it.");
+            SettingsTheme.Helper($"Hold {config.PeekKey} to see every marker for a moment.");
+            SettingsTheme.Helper("Quests, FATEs, your flag and other important markers stay on the map until you hide "
+                + "their filter.");
+            SettingsTheme.Helper("Filter changes last until you pick another preset.");
             ImGui.TreePop();
         }
-        if (ChromeControls.TextButton("Clear temporary filters", new Vector2(0, 36 * scale), scale: scale))
+        if (ChromeControls.TextButton("Reset filters to the preset", new Vector2(0, 36 * scale), scale: scale))
             MapDrawContext.Current.Visibility.ResetFilters();
     }
 

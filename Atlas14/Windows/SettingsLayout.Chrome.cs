@@ -30,18 +30,17 @@ public sealed partial class SettingsLayout {
         "Atlas14 toolbar" => "Toolbar",
         "Atlas14 title" => "Location card",
         "Atlas14 coordinates" => "Coordinates",
-        "Categories in the list" => "Categories in your drawer",
         "Atlas14 style" => "Map style",
         _ => group,
     };
     private static bool ExpandedByDefault(string group) => group is not
-        ("Categories in the list" or "Conic ring" or "Edge feather");
+        ("Filter buttons" or "Conic ring" or "Edge feather");
     private static char GroupIcon(string group) => group switch {
         "Travel" or "Place search" or "Aethernet" => AtlasIcons.Compass,
         "Chrome layout" => AtlasIcons.Anchor,
-        "Chrome visibility" or "Visibility and interaction" or "Categories in the list" => AtlasIcons.Eye,
+        "Chrome visibility" or "Visibility and interaction" or "Filter buttons" => AtlasIcons.Eye,
         "Arrival notices" => AtlasIcons.Flag,
-        "Lenses" or "Atlas14 toolbar" => AtlasIcons.Layers,
+        "Presets" or "Atlas14 toolbar" => AtlasIcons.Layers,
         "Coordinates" or "Atlas14 coordinates" or "Viewport" or "Zoom" => AtlasIcons.LocateFixed,
         "Motion" or "Player" or "Atlas14 player" => AtlasIcons.Footprints,
         "Pins and notes" or "Marker colours and size" => AtlasIcons.MapPin,
@@ -102,7 +101,7 @@ public sealed partial class SettingsLayout {
                 ImGui.Dummy(new Vector2(16 * s, ImGui.GetFontSize()));
                 ImGui.SameLine(0, 8 * s);
                 AtlasIcons.Draw(ImGui.GetWindowDrawList(), pos + new Vector2(8 * s, ImGui.GetFontSize() / 2),
-                    category == MarkerGroup.Other ? AtlasIcons.Info : MarkerVisibility.Icons[(int)category],
+                    MarkerVisibility.Icons[(int)category],
                     AtlasTheme.FilterTints[(int)category], 14 * s);
             }
             ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X

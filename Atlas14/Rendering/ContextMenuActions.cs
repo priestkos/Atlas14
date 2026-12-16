@@ -95,14 +95,14 @@ public sealed partial class ContextMenu {
                 Add("Copy coordinates", AtlasIcons.Copy, CopyCoordinates);
             }
             var group = MarkerVisibility.Group(marker);
-            void Mute() => MapDrawContext.Current.Visibility.Toggle(group);
+            void Hide() => MapDrawContext.Current.Visibility.Toggle(group);
+            var hideLabel = "Hide all " + MarkerGroups.ShortNames[(int)group];
             if (!MarkerVisibility.IsPriority(marker))
-                Add("Mute this marker group", AtlasIcons.EyeOff, Mute);
+                Add(hideLabel, AtlasIcons.EyeOff, Hide);
             else {
                 var index = items.Count;
-                var name = group is MarkerGroup.Quests or MarkerGroup.SideQuests ? "quests" : group.ToString();
-                items.Add(new("Mute this marker group", AtlasIcons.EyeOff, () => {
-                    items[index] = new("Confirm hide " + name, AtlasIcons.EyeOff, Mute);
+                items.Add(new(hideLabel, AtlasIcons.EyeOff, () => {
+                    items[index] = new("Click again to hide them", AtlasIcons.EyeOff, Hide);
                 }, KeepOpen: true));
             }
         }

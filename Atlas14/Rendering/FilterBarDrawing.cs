@@ -10,19 +10,7 @@ namespace Atlas14.Rendering;
 
 public static class FilterBarDrawing {
     private const string Popup = "Atlas_Filter_Overflow";
-    private static readonly string[] Names = [
-        "Quests",
-        "Side quests",
-        "FATEs",
-        "Aetherytes",
-        "Exits",
-        "Services",
-        "Housing",
-        "Gathering / hunts",
-        "Treasure",
-        "Party",
-        "Other",
-        "Pins"];
+    private static string[] Names => MarkerGroups.ShortNames;
     private static readonly string[] Ids = BuildIds();
     private static MapDrawContext? drawnContext;
     private static int popupFrame = -2;
@@ -42,7 +30,10 @@ public static class FilterBarDrawing {
     public static int ActiveCount { get; private set; }
     public static int MutedCount { get; private set; }
     public static string TriggerLabel { get; private set; } = "";
-    public static int SoloGroup { get; private set; } = -1;
+    /// <summary>The filter in focus (Ctrl/Alt-click: the others dimmed), or -1.</summary>
+    public static int FocusGroup { get; private set; } = -1;
+    /// <summary>The only filter shown (Shift-click: the others hidden), or -1.</summary>
+    public static int OnlyGroup { get; private set; } = -1;
     public static string LastTooltip { get; private set; } = "";
     public static string? LastTooltipMeta { get; private set; }
     public static bool PointerOver => ReferenceEquals(drawnContext, MapDrawContext.Current)
@@ -55,15 +46,16 @@ public static class FilterBarDrawing {
     }
 
     private static readonly HintRow[] Legend = [
-        new("Mute", "Click", true),
-        new("Solo", "Ctrl", true, "Alt"),
-        new("Loud / quiet", "Right-click", true)];
+        new("Hide or show", "Click", true),
+        new("Show only this", "Shift", true),
+        new("Focus (dim the rest)", "Ctrl", true, "Alt"),
+        new("Highlight or dim", "Right-click", true)];
 
     public static string TooltipTitle(MarkerGroup group) => Names[(int)group];
     public static string? TooltipMeta(MarkerVisibilityState state) => state switch {
-        MarkerVisibilityState.Hidden => "Muted",
-        MarkerVisibilityState.Loud => "Loud",
-        MarkerVisibilityState.Quiet => "Quiet",
+        MarkerVisibilityState.Hidden => "Hidden",
+        MarkerVisibilityState.Loud => "Highlighted",
+        MarkerVisibilityState.Quiet => "Dimmed",
         _ => null,
     };
     private static void Tooltip(string title, string? meta = null) {
@@ -109,19 +101,10 @@ public static class FilterBarDrawing {
             if (ShowGroup((MarkerGroup)i))
                 visible++;
         }
-        SoloGroup = -1;
-        for (var i = 0; i < MarkerVisibility.GroupCount; i++) {
-            if (context.Visibility.Overrides[i] != MarkerVisibilityState.Normal)
-                continue;
-            var solo = true;
-            for (var j = 0; j < MarkerVisibility.GroupCount; j++)
-                if (i != j && context.Visibility.Overrides[j] != MarkerVisibilityState.Quiet)
-                    solo = false;
-            if (solo)
-                SoloGroup = i;
-        }
-        TriggerLabel = SoloGroup >= 0 ? "Solo" : MutedCount > 0 ? $"{MutedCount} muted" : ActiveCount > 0
-            ? $"{ActiveCount} active" : "";
+        FocusGroup = MarkerGroups.Single(context.Visibility.Overrides, MarkerVisibilityState.Quiet);
+        OnlyGroup = MarkerGroups.Single(context.Visibility.Overrides, MarkerVisibilityState.Hidden);
+        TriggerLabel = OnlyGroup >= 0 ? "Only " + Names[OnlyGroup] : FocusGroup >= 0 ? "Focus: " + Names[FocusGroup]
+            : MutedCount > 0 ? $"{MutedCount} hidden" : ActiveCount > 0 ? $"{ActiveCount} changed" : "";
         var toolbar = MapToolbarDrawing.ButtonBounds[2];
         if (toolbar == Vector4.Zero) {
             toggleContext = null;
@@ -237,8 +220,10 @@ public static class FilterBarDrawing {
         else if (ImGui.IsItemClicked(ImGuiMouseButton.Left)
             || activated && !ImGui.IsMouseReleased(ImGuiMouseButton.Left)
                 && !ImGui.IsMouseReleased(ImGuiMouseButton.Right)) {
-            if (ImGui.GetIO().KeyAlt || ImGui.GetIO().KeyCtrl)
-                model.Solo(group);
+            if (ImGui.GetIO().KeyShift)
+                model.Only(group);
+            else if (ImGui.GetIO().KeyAlt || ImGui.GetIO().KeyCtrl)
+                model.Focus(group);
             else
                 model.Toggle(group);
         }
@@ -248,15 +233,16 @@ public static class FilterBarDrawing {
         var ink = AtlasTheme.FilterTints[index];
         ink = state == MarkerVisibilityState.Hidden ? AtlasTheme.Secondary : ink;
         ink.W = state == MarkerVisibilityState.Quiet || count == 0 ? .65f : 1;
-        var glyph = group == MarkerGroup.Other ? AtlasIcons.Info : MarkerVisibility.Icons[index];
+        var glyph = MarkerVisibility.Icons[index];
         AtlasIcons.Draw(list, pos + size / 2, glyph, ink, AtlasTheme.IconSize * s);
         var indicator = pos + size - new Vector2(7 * s);
         list.AddCircleFilled(indicator, 5 * s, ImGui.GetColorU32(AtlasTheme.Surface with { W = 1 }), 16);
         var mute = UiMotion.Value(UiMotion.Item, 18, state == MarkerVisibilityState.Hidden ? 1 : 0);
-        var solo = UiMotion.Value(UiMotion.Item, 19, index == SoloGroup ? 1 : 0);
+        var solo = UiMotion.Value(UiMotion.Item, 19, index == FocusGroup || index == OnlyGroup ? 1 : 0);
         var quiet = UiMotion.Value(UiMotion.Item, 20, state == MarkerVisibilityState.Quiet ? 1 : 0);
         var normal = UiMotion.Value(UiMotion.Item, 21,
-            state != MarkerVisibilityState.Hidden && state != MarkerVisibilityState.Quiet && index != SoloGroup ? 1
+            state != MarkerVisibilityState.Hidden && state != MarkerVisibilityState.Quiet && index != FocusGroup
+                && index != OnlyGroup ? 1
                 : 0);
         if (mute > .001f)
             list.AddLine(indicator - new Vector2(2.5f * s, 0), indicator + new Vector2(2.5f * s, 0),
@@ -277,6 +263,7 @@ public static class FilterBarDrawing {
             list.AddLine(pos + new Vector2(8 * s, size.Y - s), pos + new Vector2(size.X - 8 * s, size.Y - s),
                 ImGui.GetColorU32(AtlasTheme.WarmAccent), s);
         if (hovered)
-            Tooltip(TooltipTitle(group), index == SoloGroup ? "Solo" : TooltipMeta(state));
+            Tooltip(TooltipTitle(group), index == OnlyGroup ? "Only this" : index == FocusGroup ? "In focus"
+                : TooltipMeta(state));
     }
 }

@@ -10,11 +10,11 @@ using Dalamud.Bindings.ImGui;
 namespace Atlas14.Rendering;
 
 public static class LensDrawing {
-    private static string customName = "My lens";
+    private static string customName = "My preset";
     private static readonly ArmedConfirm lensConfirm = new();
     private static bool recordingKey;
     private static string[] lensNames = [];
-    private static readonly string[] StateNames = ["Loud", "Normal", "Quiet", "Hidden"];
+    private static readonly string[] StateNames = ["Highlight", "Show", "Dim", "Hide"];
     private static object? lensOwner;
     private static MapDrawContext? drawnContext;
     public static Vector4 LastBounds { get; private set; }
@@ -69,7 +69,7 @@ public static class LensDrawing {
             list.AddText(pos + new Vector2(29 * AtlasTheme.ChromeScale, (size.Y - ImGui.GetFontSize()) / 2),
                 ImGui.GetColorU32(AtlasTheme.Primary), context.Visibility.EffectiveLens);
         if (compact && ImGui.IsItemHovered())
-            UiMotion.TooltipText("Lens: " + context.Visibility.EffectiveLens);
+            UiMotion.TooltipText("Preset: " + context.Visibility.EffectiveLens);
     }
 
     public static bool DrawSelector(MapDrawingConfig config) {
@@ -81,7 +81,7 @@ public static class LensDrawing {
             for (var i = 0; i < Lenses.BuiltIn.Length; i++)
                 lensNames[i] = Lenses.BuiltIn[i].Name;
             for (var i = Lenses.BuiltIn.Length; i < count; i++)
-                lensNames[i] = config.CustomLenses![i - Lenses.BuiltIn.Length]?.Name ?? "Unnamed lens";
+                lensNames[i] = config.CustomLenses![i - Lenses.BuiltIn.Length]?.Name ?? "Unnamed preset";
         }
         var selected = Math.Max(0, Array.IndexOf(lensNames, config.ActiveLens));
         if (!ChromeControls.Combo("##value", ref selected, lensNames))
@@ -92,12 +92,12 @@ public static class LensDrawing {
 
     public static bool DrawEditor(MapDrawingConfig config) {
         var changed = false;
-        ImGui.InputTextWithHint("##lens-name", "Custom lens name", ref customName, 40);
+        ImGui.InputTextWithHint("##lens-name", "Name for the preset", ref customName, 40);
         var trimmedName = customName.Trim();
         var replacing = trimmedName.Length > 0 && config.CustomLenses?.Any(lens => lens?.Name == trimmedName) == true;
         var replaceKey = "replace-lens:" + trimmedName;
-        var saveLabel = !replacing ? "Save current as custom lens"
-            : lensConfirm.IsArmed(replaceKey) ? $"Confirm replace \"{trimmedName}\"" : $"Replace \"{trimmedName}\"";
+        var saveLabel = !replacing ? "Save these filters as a preset"
+            : lensConfirm.IsArmed(replaceKey) ? $"Click again to replace \"{trimmedName}\"" : $"Replace \"{trimmedName}\"";
         if (ImGui.Button(saveLabel) && !string.IsNullOrWhiteSpace(customName) && (!replacing || lensConfirm.Click(replaceKey))) {
             var name = trimmedName;
             var reserved = false;
@@ -119,7 +119,7 @@ public static class LensDrawing {
                 ImGui.SetNextItemWidth(100 * MapDrawContext.Current.GlobalScale);
                 if (ChromeControls.Combo("##state", ref state, StateNames)) {
                     if (selected.States is null || selected.States.Length != MarkerVisibility.GroupCount)
-                        selected.States = Lens.CreateStates(MarkerVisibilityState.Normal);
+                        selected.States = MarkerGroups.Expand(selected.States);
                     selected.States[i] = (MarkerVisibilityState)state;
                     changed = true;
                 }
@@ -128,7 +128,7 @@ public static class LensDrawing {
                 ImGui.PopID();
             }
             var deleteKey = "delete-lens:" + selected.Name;
-            if (ImGui.Button(lensConfirm.IsArmed(deleteKey) ? "Confirm delete lens" : "Delete custom lens")
+            if (ImGui.Button(lensConfirm.IsArmed(deleteKey) ? "Click again to delete" : "Delete this preset")
                 && lensConfirm.Click(deleteKey)) {
                 config.CustomLenses.Remove(selected);
                 config.ActiveLens = "Explore";
@@ -139,8 +139,8 @@ public static class LensDrawing {
     }
 
     public static bool DrawKeyBinding(MapDrawingConfig config) {
-        var keyLabel = recordingKey ? "Press a key (Escape clears)" : config.LensCycleKey == 0 ? "Bind lens cycle key"
-            : $"Cycle: {(ImGuiKey)config.LensCycleKey}";
+        var keyLabel = recordingKey ? "Press a key (Escape clears)" : config.LensCycleKey == 0 ? "Set a key to switch presets"
+            : $"Switch presets: {(ImGuiKey)config.LensCycleKey}";
         if (ImGui.Button(keyLabel))
             recordingKey = true;
         if (!recordingKey)

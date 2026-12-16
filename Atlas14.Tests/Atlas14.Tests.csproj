@@ -12,6 +12,8 @@
     <Compile Include="..\Atlas14\Pins\PinImport.cs" Link="Pins\PinImport.cs" />
     <Compile Include="..\Atlas14\Rendering\AtlasPalette.cs" Link="Rendering\AtlasPalette.cs" />
     <Compile Include="..\Atlas14\Rendering\WindowEdgeZones.cs" Link="Rendering\WindowEdgeZones.cs" />
+    <Compile Include="..\Atlas14\Rendering\MarkerGroups.cs" Link="Rendering\MarkerGroups.cs" />
+    <Compile Include="..\Atlas14\Rendering\MarkerIconFamily.cs" Link="Rendering\MarkerIconFamily.cs" />
     <Compile Include="..\Atlas14\Rendering\MapDrawingConfig.TextSize.cs" Link="Rendering\MapDrawingConfig.TextSize.cs" />
     <Compile Include="..\KosLib\src\KosColor.cs" Link="KosLib\KosColor.cs" />
     <Compile Include="..\KosLib\src\MaterialKos.cs" Link="KosLib\MaterialKos.cs" />

@@ -17,7 +17,7 @@ public sealed partial class SettingsLayout {
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted("What's new in Atlas14");
         }
-        SettingsTheme.Helper("The good stuff, newest first.");
+        SettingsTheme.Helper("Newest changes first.");
         var first = true;
         foreach (var release in Changelog.Releases) {
             ImGui.Spacing();

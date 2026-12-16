@@ -88,7 +88,9 @@ public static class NearestPlaces {
         var category = Enum.GetValues<MarkerCategory>().Where(c => c != MarkerCategory.Auto).Cast<MarkerCategory
             ?>().FirstOrDefault(c => PlaceSearch.Normalize(c!.Value.ToString()) == normalized
                 || PlaceSearch.Normalize(FlatMarkerDrawing.Label(c.Value)) == normalized);
-        var group = Array.FindIndex(MarkerVisibility.Names, n => PlaceSearch.Normalize(n) == normalized);
+        var group = Array.FindIndex(MarkerGroups.Names, n => PlaceSearch.Normalize(n) == normalized);
+        if (group < 0)
+            group = Array.FindIndex(MarkerGroups.ShortNames, n => PlaceSearch.Normalize(n) == normalized);
         bool MatchesQuery(PlaceEntry place) {
             if (query.Length == 0)
                 return true;

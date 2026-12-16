@@ -80,8 +80,8 @@ public sealed partial class SettingsLayout {
         ["Markers/Classic cone"] = (MapTab, Sub.Markers),
         ["Markers/Radar and areas"] = (MapTab, Sub.Markers),
 
-        ["Filters/Categories in the list"] = (MapTab, Sub.Filters),
-        ["Filters/Lenses"] = (MapTab, Sub.Filters),
+        ["Filters/Filter buttons"] = (MapTab, Sub.Filters),
+        ["Filters/Presets"] = (MapTab, Sub.Filters),
 
         ["Chrome & motion/Map opacity"] = (ControlsTab, Sub.Visibility),
         ["Chrome & motion/Chrome visibility"] = (ControlsTab, Sub.Visibility),

@@ -10,32 +10,28 @@ using Dalamud.Bindings.ImGui;
 namespace Atlas14.Rendering;
 
 public sealed class MarkerVisibility {
-    public const int GroupCount = 12;
-    public static readonly string[] Names = [
-        "Quests",
-        "Side quests / leves",
-        "FATEs",
-        "Aetherytes / transport",
-        "Exits / links",
-        "Shops / services",
-        "Housing",
-        "Gathering / hunts",
-        "Treasure",
-        "Party / players",
-        "Other",
-        "Pins"];
+    public const int GroupCount = MarkerGroups.Count;
+    public static string[] Names => MarkerGroups.Names;
     public static readonly char[] Icons = [AtlasIcons.Flag,
         AtlasIcons.BookOpen,
         AtlasIcons.Swords,
         AtlasIcons.Compass,
         AtlasIcons.DoorOpen,
-            AtlasIcons.Store,
-            AtlasIcons.House,
-            AtlasIcons.Pickaxe,
-            AtlasIcons.Package,
-            AtlasIcons.LocateFixed,
-            AtlasIcons.MapPin,
-            AtlasIcons.MapPin];
+        AtlasIcons.Store,
+        AtlasIcons.House,
+        AtlasIcons.Pickaxe,
+        AtlasIcons.Package,
+        AtlasIcons.LocateFixed,
+        AtlasIcons.Info,
+        AtlasIcons.MapPin,
+        AtlasIcons.Skull,
+        AtlasIcons.Fish,
+        AtlasIcons.Shield,
+        AtlasIcons.Sparkles,
+        AtlasIcons.Landmark,
+        AtlasIcons.Bell,
+        AtlasIcons.Ticket,
+        AtlasIcons.Repeat];
     private readonly MarkerVisibilityState[] states = new MarkerVisibilityState[GroupCount];
     private readonly Vector2[] values = new Vector2[GroupCount * 2];
     private readonly Vector2[] starts = new Vector2[GroupCount * 2];
@@ -50,26 +46,11 @@ public sealed class MarkerVisibility {
     private string? lastLens;
     private int lastFrame = -1;
 
-    public static MarkerGroup Group(MarkerInfo marker) => MarkerIcon.Family(marker) switch {
-        MarkerIconFamily.Quest => MarkerIcon.TryQuest(marker.IconId, out var quest) && !quest.MainScenario
-            && !quest.Feature
-            ? MarkerGroup.SideQuests : MarkerGroup.Quests,
-        MarkerIconFamily.Leve or MarkerIconFamily.Lore => MarkerGroup.SideQuests,
-        MarkerIconFamily.Fate or MarkerIconFamily.FateBoss or MarkerIconFamily.FateCollect or MarkerIconFamily.FateDefend or MarkerIconFamily.FateEscort or MarkerIconFamily.FateSpecial =>
-            MarkerGroup.Fates,
-        MarkerIconFamily.Aetheryte or MarkerIconFamily.Aethernet or MarkerIconFamily.Anchor or MarkerIconFamily.Chocobo =>
-            MarkerGroup.Transport,
-        MarkerIconFamily.Exit or MarkerIconFamily.Duty => MarkerGroup.Links,
-        MarkerIconFamily.Shop or MarkerIconFamily.Mender or MarkerIconFamily.Inn or MarkerIconFamily.Mail or MarkerIconFamily.Bell or MarkerIconFamily.Market or MarkerIconFamily.Cards or MarkerIconFamily.Gate or MarkerIconFamily.Novice or MarkerIconFamily.Guildhest =>
-            MarkerGroup.Services,
-        MarkerIconFamily.Housing or MarkerIconFamily.Stable => MarkerGroup.Housing,
-        MarkerIconFamily.Gathering or MarkerIconFamily.Botany or MarkerIconFamily.Fishing or MarkerIconFamily.Hunt =>
-            MarkerGroup.GatheringHunts,
-        MarkerIconFamily.Treasure => MarkerGroup.Treasure,
-        MarkerIconFamily.Party or MarkerIconFamily.Alliance or MarkerIconFamily.Player or MarkerIconFamily.Pet =>
-            MarkerGroup.Players,
-        _ => MarkerGroup.Other,
-    };
+    public static MarkerGroup Group(MarkerInfo marker) {
+        var family = MarkerIcon.Family(marker);
+        return MarkerGroups.Of(family, family == MarkerIconFamily.Quest
+            && MarkerIcon.TryQuest(marker.IconId, out var quest) && !quest.MainScenario && !quest.Feature);
+    }
     public static bool IsPriority(MarkerInfo marker) => marker.IsTarget || marker.IsFlag || marker.IsTracked
         || marker.IsHovered || marker.IsSpotlighted || marker.IsObjective
         || marker.MarkerType is MarkerType.Fate or MarkerType.Stellar
@@ -170,9 +151,16 @@ public sealed class MarkerVisibility {
 
     public void Emphasize(MarkerGroup group) => Overrides[(int)group] = State(group) == MarkerVisibilityState.Loud
         ? MarkerVisibilityState.Quiet : MarkerVisibilityState.Loud;
-    public void Solo(MarkerGroup group) {
+    /// <summary>Focus: this filter normal, every other one dimmed (was "Solo").</summary>
+    public void Focus(MarkerGroup group) {
         for (var i = 0; i < GroupCount; i++)
             Overrides[i] = i == (int)group ? MarkerVisibilityState.Normal : MarkerVisibilityState.Quiet;
+    }
+
+    /// <summary>Show only this filter: every other one hidden, important markers included.</summary>
+    public void Only(MarkerGroup group) {
+        for (var i = 0; i < GroupCount; i++)
+            Overrides[i] = i == (int)group ? MarkerVisibilityState.Normal : MarkerVisibilityState.Hidden;
     }
 
     public void ResetFilters() => Array.Clear(Overrides);
