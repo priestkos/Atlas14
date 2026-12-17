@@ -10,12 +10,17 @@ A replacement for the FFXIV main map, with search, filters, travel cards, a Ques
 > [Mappy](https://github.com/harbingerftw/Mappy) 3.2.0.0 by MidoriKami and harbingerftw.** Its git history starts with
 > Gratis's own. Bugs in Atlas14 belong here, not with the Gratis or Mappy authors.
 
+> **No support will be provided. This software is to be used as is, without warranty of any kind.**
+
 ## What it does
 
 - **A flat ImGui map in place of the game's.** Your usual map key or `/atlas map` opens it. It has two looks: Atlas14
   (custom chrome) and Classic.
 - **Search.** Zones, aetherytes, quests, markers, NPCs and your pins, with distance, attunement and teleport cost.
   Browse by expansion and zone when you have no place in mind.
+- **Click a zone to open it.** On a region map such as La Noscea, click anywhere on a zone's shape to open that zone.
+  Where shapes overlap (Limsa's Upper Decks, Lower Decks and Airship Landing), the smaller one wins. Place names that
+  point to another map open it too. The zone under the cursor lights up.
 - **Filters and presets.** Each filter button stands for one kind of marker. There are 20 filters, among them hunt
   marks, fishing spots, duty entrances, aether currents, landmarks, summoning bells and market boards, the Gold Saucer
   and leves. Click a filter to hide or show it. Shift-click shows only that filter. Ctrl-click or Alt-click focuses on
@@ -152,16 +157,21 @@ dotnet build Atlas14/Atlas14.csproj -c Release    # zip in Atlas14/bin/Release/A
   values computed outside .NET.
 - Mappy's icon settings (defaults left out, changes copied, unreadable files), the window edge zones, the text sizes,
   and text contrast of the chrome over a white and a black map, with a control that must fail.
+- Zone clicks on region maps: a hit counts only on a painted pixel of the zone's shape, and the smaller shape wins
+  where two overlap. Checked offline against the installed game's maps: 81 zones that link to a map, on 43 maps, can
+  all be reached by a click (a click on the zone's centre, as before, missed or opened the wrong map for 27 of them).
 
 ```
-dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release    # 103 tests
+dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release    # 111 tests
 ```
 
 ## Limits
 
 - Seen in game once, on 2026-12-17: `/atlas probe` ran and Lifestream 2.6.2.0 answered `Lifestream.IsBusy`. Everything
   added after that (the filter changes, world pins, icon settings, the Lifestream buttons, larger text, the bigger
-  resize corner, no setup screen) is compiled and unit-tested only.
+  resize corner, no setup screen, zone clicks on region maps) is compiled and unit-tested only.
+- Zone clicks on region maps work in the Atlas14 look only. The Classic look keeps region icons unclickable
+  (`Inert` in `Extensions/MapMarkerInfoExtensions.cs`).
 - The other Lifestream calls are taken from Lifestream's source, not tried in game. `/atlas probe` asks the three
   read-only instance calls.
 - Larger text can clip in a few fixed-width places (the 306 px right-click menu, toolbar labels). Normal restores the
