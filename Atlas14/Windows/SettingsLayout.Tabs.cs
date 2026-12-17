@@ -2,9 +2,6 @@ using System;
 using System.Collections.Generic;
 using Atlas14.Data;
 using Atlas14.Rendering;
-#if ATLAS14_PREVIEW
-using System.Numerics;
-#endif
 
 namespace Atlas14.Windows;
 
@@ -226,11 +223,4 @@ public sealed partial class SettingsLayout {
             resetExtension?.Invoke("Modules / tools");
     }
 
-#if ATLAS14_PREVIEW
-    public readonly Vector4[] TestTabs = new Vector4[Tabs.Length];
-    public readonly List<(int Sub, Vector4 Bounds)> TestSubTabs = [];
-    public readonly List<string> TestGroups = [];
-    public int TestShownTab = -1, TestShownSubTab = -1;
-    public bool TestSearchResults;
-#endif
 }

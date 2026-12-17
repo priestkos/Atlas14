@@ -1,24 +1,3 @@
-#if ATLAS14_PREVIEW
-using System.Numerics;
-using ImGuiNET;
-namespace Atlas14.Rendering;
-internal static class PopupDiagnostics {
-    internal static MapDrawContext? Context;
-    internal static int LastFrame;
-    internal static string LastKind = "";
-    internal static Vector4 LastBounds;
-    internal static float LastAlpha;
-    internal static void Capture(string kind, float radius) {
-        Context = MapDrawContext.Current;
-        LastFrame = ImGui.GetFrameCount();
-        LastKind = kind;
-        var min = ImGui.GetWindowPos();
-        var max = min + ImGui.GetWindowSize();
-        LastBounds = new(min.X, min.Y, max.X, max.Y);
-        LastAlpha = UiMotion.BackdropAlpha;
-    }
-}
-#else
 using System;
 using System.Runtime.InteropServices;
 using Dalamud.Bindings.ImGui;
@@ -48,4 +27,3 @@ internal static class PopupDiagnostics {
         report(line);
     }
 }
-#endif

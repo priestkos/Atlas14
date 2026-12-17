@@ -1,10 +1,6 @@
 using System;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -53,14 +49,8 @@ public sealed partial class MapAssistance {
                 | (interactive ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoInputs)
                 | (mousePassthrough ? ImGuiWindowFlags.NoMouseInputs : ImGuiWindowFlags.None);
             var bar = fadeScrollbar ? UiMotion.ScrollbarBegin(id, flags) : 0;
-#if ATLAS14_PREVIEW
-            var child = ImGuiChildFlags.AlwaysUseWindowPadding;
-            if (flattenNavigation) child |= ImGuiChildFlags.NavFlattened;
-            var visible = ImGui.BeginChild(id, size, child, flags);
-#else
             if (flattenNavigation) flags |= ImGuiWindowFlags.NavFlattened;
             var visible = ImGui.BeginChild(id, size, false, flags | ImGuiWindowFlags.AlwaysUseWindowPadding);
-#endif
             UiMotion.ScrollbarEnd(bar, visible);
             if (visible) {
                 using var motion = new UiMotion.VisualScope(ImGui.GetWindowDrawList(), pivot ?? pos, alpha,

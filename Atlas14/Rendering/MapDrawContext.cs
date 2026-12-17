@@ -1,19 +1,11 @@
 ﻿using System;
 using System.Numerics;
 using Atlas14.Classes;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
-#if ATLAS14_PREVIEW
-public readonly record struct DrawTexture(nint Handle, Vector2 Size);
-#else
 public readonly record struct DrawTexture(ImTextureID Handle, Vector2 Size);
-#endif
 
 public interface IDrawFont {
     IDisposable Push();
@@ -28,11 +20,7 @@ public enum ChromeFontRole {
 
 public abstract class MapDrawContext {
     public static MapDrawContext Current { get; set; } =
-#if ATLAS14_PREVIEW
-        null!;
-#else
         new DalamudMapDrawContext();
-#endif
     public virtual bool IsPvP => false;
     public PvpMapPolicy Pvp { get; } = new();
     public void SynchronizePvp() {

@@ -4,11 +4,7 @@ using Atlas14.Controllers;
 using Atlas14.Data;
 using Atlas14.Pins;
 using Atlas14.Rendering;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Windows;
 

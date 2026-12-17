@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-#if !ATLAS14_PREVIEW
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Addon.Lifecycle;
 using Dalamud.Game.Addon.Lifecycle.AddonArgTypes;
@@ -10,7 +9,6 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 using Atlas14.Rendering;
 using Atlas14.Windows;
 using Atlas14.Compat.CommandManager;
-#endif
 
 namespace Atlas14.Controllers;
 
@@ -82,7 +80,6 @@ public sealed class JournalMirrorState {
     }
 }
 
-#if !ATLAS14_PREVIEW
 public sealed unsafe class AddonJournalController : IDisposable {
     public const string AddonName = "Journal";
     private readonly JournalMirrorState state = new();
@@ -319,4 +316,3 @@ public sealed unsafe class AddonJournalController : IDisposable {
         ImGui.SetNextFrameWantCaptureKeyboard(false);
     }
 }
-#endif

@@ -1,9 +1,5 @@
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -91,9 +87,6 @@ public sealed class SectionHeaderCache {
 }
 
 public static class SectionHeader {
-#if ATLAS14_PREVIEW
-    internal static System.Action<string, int>? PreviewAfterHeading;
-#endif
 
     public static bool Settings(string id, string label, char icon, bool defaultOpen, float scale) {
         var face = SectionFaces.SettingsGroup;
@@ -140,9 +133,6 @@ public static class SectionHeader {
             ImGui.GetWindowDrawList().AddLine(p, p + new Vector2(width, 0), ImGui.GetColorU32(face.Border), scale);
             ImGui.SetCursorScreenPos(p + new Vector2(0, face.AfterLine * scale));
         }
-#if ATLAS14_PREVIEW
-        var firstVertex = PreviewAfterHeading != null ? ImGui.GetWindowDrawList().VtxBuffer.Size : 0;
-#endif
         if (face.IconSize != 0) {
             var p = ImGui.GetCursorScreenPos();
             AtlasIcons.Draw(ImGui.GetWindowDrawList(), p + face.IconOffset * scale, icon, face.IconInk, face.IconSize * scale);
@@ -156,10 +146,6 @@ public static class SectionHeader {
         }
         if (face.Colored) ImGui.TextColored(face.Ink, label);
         else ImGui.TextUnformatted(label);
-#if ATLAS14_PREVIEW
-        if (shortLabel != null)
-            PreviewAfterHeading?.Invoke(label, firstVertex);
-#endif
     }
 
     public static void Travel(SectionHeaderCache cache, string label, string name, string detail, string subtitle, float s) {

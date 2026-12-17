@@ -3,11 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Atlas14.Controllers;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -353,11 +349,7 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
 
     private static bool BeginChild(string id, Vector2 size, ImGuiWindowFlags flags) {
         var bar = UiMotion.ScrollbarBegin(id, flags);
-#if ATLAS14_PREVIEW
-        var visible = ImGui.BeginChild(id, size, ImGuiChildFlags.AlwaysUseWindowPadding, flags);
-#else
         var visible = ImGui.BeginChild(id, size, false, flags | ImGuiWindowFlags.AlwaysUseWindowPadding);
-#endif
         UiMotion.ScrollbarEnd(bar, visible);
         return visible;
     }

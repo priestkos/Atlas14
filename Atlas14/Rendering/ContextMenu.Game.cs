@@ -1,4 +1,3 @@
-#if !ATLAS14_PREVIEW
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -109,4 +108,3 @@ internal sealed unsafe class GameContextMenuActions : IContextMenuActions {
             Service.KeyState[key] = false;
     }
 }
-#endif

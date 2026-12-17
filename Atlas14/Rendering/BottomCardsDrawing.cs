@@ -1,10 +1,6 @@
 using System;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -227,13 +223,7 @@ public static class BottomCardsDrawing {
     }
 
     private static void DrawLine(ImDrawListPtr list, Vector2 at, uint ink, string text) {
-#if ATLAS14_PREVIEW
-        var first = list.VtxBuffer.Size;
-#endif
         list.AddText(at, ink, text);
-#if ATLAS14_PREVIEW
-        TextDrawing.PreviewAfterDraw?.Invoke(list, text, first);
-#endif
     }
 
     public static void DrawCoordinates(Vector2? player, Vector2? cursor) {
@@ -352,9 +342,6 @@ public static class BottomCardsDrawing {
     }
 
     public static void DrawFixed(ImDrawListPtr list, Vector2 pos, string text, uint ink) {
-#if ATLAS14_PREVIEW
-        var first = list.VtxBuffer.Size;
-#endif
         var measuredFont = widthsFont == DrawBinding.FontId(ImGui.GetFont()) && widthsSize == ImGui.GetFontSize();
         foreach (var ch in text) {
             var glyph = ch is >= '0' and <= '9' ? Digits[ch - '0'] : ch switch {
@@ -369,8 +356,5 @@ public static class BottomCardsDrawing {
                 list.AddText(new(MathF.Round(pos.X + (DigitAdvance - width) / 2), MathF.Round(pos.Y)), ink, glyph);
             pos.X += DigitAdvance;
         }
-#if ATLAS14_PREVIEW
-        TextDrawing.PreviewAfterDraw?.Invoke(list, text, first);
-#endif
     }
 }

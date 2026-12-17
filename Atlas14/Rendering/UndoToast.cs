@@ -1,9 +1,5 @@
 using Atlas14.Data;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -14,9 +10,6 @@ public sealed class UndoToast {
     private global::System.Action? restore;
     private string message = "";
     private double until;
-#if ATLAS14_PREVIEW
-    public static global::System.Numerics.Vector4 TestBounds { get; private set; }
-#endif
 
     public static void Offer(SystemConfig config, string message, double now,
         global::System.Func<bool> valid, global::System.Action restore) {
@@ -48,18 +41,10 @@ public sealed class UndoToast {
     }
 
     public static bool Draw(SystemConfig config, float scale) {
-#if ATLAS14_PREVIEW
-        TestBounds = default;
-#endif
         if (!Available(config, ImGui.GetTime())) return false;
         ImGui.TextUnformatted(Pending.GetOrCreateValue(config).message);
         ImGui.SameLine(0, AtlasTheme.Gap * scale);
         var clicked = ChromeControls.TextButton("Undo", scale: scale);
-#if ATLAS14_PREVIEW
-        var min = ImGui.GetItemRectMin();
-        var max = ImGui.GetItemRectMax();
-        TestBounds = new(min.X, min.Y, max.X, max.Y);
-#endif
         return clicked && Restore(config, ImGui.GetTime());
     }
 }

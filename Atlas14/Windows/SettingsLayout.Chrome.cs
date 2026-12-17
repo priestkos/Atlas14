@@ -3,11 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Windows;
 
@@ -54,11 +50,6 @@ public sealed partial class SettingsLayout {
         "ShowEorzeaTime" => "Show Eorzea time",
         _ => entry.Label,
     };
-#if ATLAS14_PREVIEW
-    public readonly global::System.Collections.Generic.List<(string Path, Vector4 Label,
-        Vector4 Control)> TestRows = [];
-    public Vector4 TestNavigation, TestContent;
-#endif
     private bool DrawEntryRows(SystemConfig config, List<SettingsEntry> entries, string id, bool essentials = false,
         List<SettingsPreset>? presets = null, List<SettingsMultiSelect>? multiSelects = null) {
         if (entries.Count == 0 && presets is not { Count: > 0 } && multiSelects is not { Count: > 0 })
@@ -108,9 +99,6 @@ public sealed partial class SettingsLayout {
                 - (inlineToggle ? 52 * s : 0));
             ImGui.TextUnformatted(essentials && entry.Path == "VisualStyle" ? "Look" : RowLabel(entry));
             ImGui.PopTextWrapPos();
-#if ATLAS14_PREVIEW
-            var labelMin = ImGui.GetItemRectMin(); var labelMax = ImGui.GetItemRectMax();
-#endif
             if (caption is { } tip) {
                 if (essentials)
                     DrawHelperLine(entry.Path, tip, cellWidth - (inlineToggle ? 52 * s : 0), rowTop, s);
@@ -131,11 +119,6 @@ public sealed partial class SettingsLayout {
                 changed |= essentials && entry.Path == "VisualStyle" ? DrawLookChips(config, s) : entry.Draw(config);
                 ImGui.EndGroup();
             }
-#if ATLAS14_PREVIEW
-            var controlMin = ImGui.GetItemRectMin(); var controlMax = ImGui.GetItemRectMax();
-            TestRows.Add((entry.Path, new(labelMin.X, labelMin.Y, labelMax.X, labelMax.Y),
-                new(controlMin.X, controlMin.Y, controlMax.X, controlMax.Y)));
-#endif
             if (!entry.Enabled(config)) UnavailableDrawing.Control(UnavailableReason.Setting(entry.Path), s);
             ImGui.PopID();
         }

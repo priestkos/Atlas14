@@ -1,4 +1,3 @@
-#if !ATLAS14_PREVIEW
 using Dalamud.IoC;
 using Dalamud.Plugin.Services;
 using Atlas14.Compat.CommandManager;
@@ -57,5 +56,4 @@ internal sealed class LensCommand : global::System.IDisposable {
     }
 
     public void Dispose() => System.CommandManager.RemoveCommand(command);
-}
-#endif
+}

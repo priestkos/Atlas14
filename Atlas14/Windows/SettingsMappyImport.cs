@@ -19,11 +19,7 @@ public static class MappyImport {
     public const string FolderName = "Mappy", FileName = "System.config.json";
 
     public static Func<string?> ConfigDirectory { get; set; } =
-#if ATLAS14_PREVIEW
-        () => null;
-#else
         () => Service.PluginInterface.ConfigDirectory.FullName;
-#endif
 
     private static readonly (string Group, string[] Keys)[] Allowed = [
         ("behaviour", ["UseLinearZoom", "ShowMiscTooltips", "HideWithGameGui", "HideBetweenAreas", "HideInCombat",

@@ -5,9 +5,6 @@ namespace Atlas14.Rendering;
 
 public sealed class LookUndo {
     public const double Duration = UndoToast.Duration;
-#if ATLAS14_PREVIEW
-    public static global::System.Numerics.Vector4 TestBounds => UndoToast.TestBounds;
-#endif
     public static bool Available(SystemConfig config, double now) => UndoToast.Available(config, now);
     public static bool Restore(SystemConfig config, double now) => UndoToast.Restore(config, now);
     public static bool Draw(SystemConfig config, float scale) => UndoToast.Draw(config, scale);

@@ -1,10 +1,6 @@
 using System;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -113,11 +109,7 @@ public sealed class ActionLabelCache {
 
     internal unsafe string Fit(string label, float available) {
         var current = ImGui.GetFont();
-#if ATLAS14_PREVIEW
-        var sameFont = SameFont(font, current);
-#else
         var sameFont = font.Handle == current.Handle;
-#endif
         if (source != label || width != available || !sameFont || fontSize != ImGui.GetFontSize()
             || !ReferenceEquals(context, MapDrawContext.Current)) {
             source = label;
@@ -129,9 +121,6 @@ public sealed class ActionLabelCache {
         }
         return fitted;
     }
-#if ATLAS14_PREVIEW
-    private static unsafe bool SameFont(ImFontPtr a, ImFontPtr b) => a.NativePtr == b.NativePtr;
-#endif
 }
 
 public static class ActionButton {
@@ -192,13 +181,7 @@ public static class ActionButton {
     }
 
     private static void DrawLabel(ImDrawListPtr list, Vector2 at, uint color, string text) {
-#if ATLAS14_PREVIEW
-        var first = list.VtxBuffer.Size;
-#endif
         list.AddText(at, color, text);
-#if ATLAS14_PREVIEW
-        TextDrawing.PreviewAfterDraw?.Invoke(list, text, first);
-#endif
     }
 
     private static void DrawIcon(ImDrawListPtr list, Vector2 pos, Vector2 size, float s,
@@ -216,13 +199,7 @@ public static class ActionButton {
         var fill = ImGui.GetStyle().Colors[(int)ImGuiCol.Button];
         ImGui.PushStyleColor(ImGuiCol.ButtonHovered, fill);
         ImGui.PushStyleColor(ImGuiCol.ButtonActive, fill);
-#if ATLAS14_PREVIEW
-        ChromeControls.PreviewBeforeButton?.Invoke(id);
-#endif
         var clicked = ImGui.Button(id, size);
-#if ATLAS14_PREVIEW
-        ChromeControls.PreviewAfterButton?.Invoke(id);
-#endif
         ImGui.PopStyleColor(2);
         ImGui.PopStyleVar();
         UiMotion.ItemId(id);

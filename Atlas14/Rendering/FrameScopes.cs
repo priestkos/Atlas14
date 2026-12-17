@@ -1,10 +1,6 @@
 using System;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -26,11 +22,7 @@ internal static class FrameScopes {
     public readonly struct ChildScope : IDisposable {
         public bool Visible { get; }
         public ChildScope(string id, Vector2 size, ImGuiWindowFlags flags) => Visible =
-#if ATLAS14_PREVIEW
-            ImGui.BeginChild(id, size, ImGuiChildFlags.None, flags);
-#else
             ImGui.BeginChild(id, size, false, flags);
-#endif
         public void Dispose() => ImGui.EndChild();
     }
 

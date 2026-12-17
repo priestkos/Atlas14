@@ -3,11 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Atlas14.Classes;
 using Atlas14.Controllers;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 

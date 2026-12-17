@@ -1,4 +1,3 @@
-#if !ATLAS14_PREVIEW
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -440,4 +439,3 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         }
     }
 }
-#endif

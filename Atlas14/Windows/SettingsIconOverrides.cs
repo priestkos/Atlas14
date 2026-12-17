@@ -5,11 +5,7 @@ using System.Numerics;
 using Atlas14.Classes;
 using Atlas14.Data;
 using Atlas14.Rendering;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Windows;
 

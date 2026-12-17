@@ -1,11 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -449,9 +445,5 @@ public sealed class FatePanel {
     }
 
     private static bool BeginPanel(Vector2 size, ImGuiWindowFlags flags) =>
-#if ATLAS14_PREVIEW
-        ImGui.BeginChild("##fate-panel", size, ImGuiChildFlags.AlwaysUseWindowPadding, flags);
-#else
         ImGui.BeginChild("##fate-panel", size, false, flags | ImGuiWindowFlags.AlwaysUseWindowPadding);
-#endif
 }

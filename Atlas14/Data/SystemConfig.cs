@@ -5,9 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Numerics;
-#if !ATLAS14_PREVIEW
 using Atlas14.Compat.Configuration;
-#endif
 
 namespace Atlas14.Data;
 
@@ -100,7 +98,6 @@ public class SystemConfig : Atlas14.Rendering.MapDrawingConfig {
 
     public bool SuppressNativeMapOpenSound = false;
 
-#if !ATLAS14_PREVIEW
     private const string FileName = "System.config.json";
 
     private static string[]? ConfigEntries() {
@@ -126,5 +123,4 @@ public class SystemConfig : Atlas14.Rendering.MapDrawingConfig {
     }
 
     public static void Save() => Service.PluginInterface.SaveConfigFile(FileName, System.SystemConfig);
-#endif
 }

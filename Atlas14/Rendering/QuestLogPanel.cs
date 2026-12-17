@@ -3,11 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Atlas14.Controllers;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -718,11 +714,7 @@ public sealed partial class QuestLogPanel {
     }
 
     private static bool BeginPanel(Vector2 size, ImGuiWindowFlags flags) =>
-#if ATLAS14_PREVIEW
-        ImGui.BeginChild("##quest-log", size, ImGuiChildFlags.AlwaysUseWindowPadding, flags);
-#else
         ImGui.BeginChild("##quest-log", size, false, flags | ImGuiWindowFlags.AlwaysUseWindowPadding);
-#endif
 
     public void DrawMarkerHover(Atlas14.Classes.MarkerInfo marker) {
         if (!MapDrawContext.Current.Config.IsAtlas || !IsOpen || HoveredQuestId == 0

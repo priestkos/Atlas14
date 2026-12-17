@@ -3,11 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Windows;
 
@@ -21,10 +17,6 @@ public sealed partial class SettingsLayout {
     }
 
     private readonly Dictionary<string, PresetControls> presetControls = [];
-#if ATLAS14_PREVIEW
-    public readonly List<(string Preset, int Choice, Vector4 Bounds)> TestPresetChips = [];
-    public readonly List<(string Preset, Vector4 Label, Vector4 Control, bool Custom)> TestPresetRows = [];
-#endif
 
     private bool DrawPresetRow(SystemConfig config, SettingsPreset preset, float s, bool stacked, bool essentials) {
         ImGui.PushID(preset.Id);
@@ -45,9 +37,6 @@ public sealed partial class SettingsLayout {
         }
         ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(preset.Label);
-#if ATLAS14_PREVIEW
-        var labelMin = ImGui.GetItemRectMin(); var labelMax = ImGui.GetItemRectMax();
-#endif
         if (essentials)
             DrawHelperLine("preset-" + preset.Id, preset.Tooltip, cellWidth, rowTop, s);
         else
@@ -59,11 +48,6 @@ public sealed partial class SettingsLayout {
         ImGui.BeginGroup();
         var changed = DrawPresetChoices(config, preset, current, s);
         ImGui.EndGroup();
-#if ATLAS14_PREVIEW
-        var controlMin = ImGui.GetItemRectMin(); var controlMax = ImGui.GetItemRectMax();
-        TestPresetRows.Add((preset.Id, new(labelMin.X, labelMin.Y, labelMax.X, labelMax.Y),
-            new(controlMin.X, controlMin.Y, controlMax.X, controlMax.Y), current == SettingsPreset.Custom));
-#endif
         ImGui.PopID();
         return changed;
     }
@@ -104,10 +88,6 @@ public sealed partial class SettingsLayout {
                     new(swatchMax.X - 6 * scale, swatchMax.Y - 2 * scale),
                     ImGui.GetColorU32(preset.ChoiceColor(i)));
             }
-#if ATLAS14_PREVIEW
-            var min = ImGui.GetItemRectMin(); var max = ImGui.GetItemRectMax();
-            TestPresetChips.Add((preset.Id, i, new(min.X, min.Y, max.X, max.Y)));
-#endif
             ImGui.PopID();
             if (clicked && i != current) {
                 preset.Apply(config, i);

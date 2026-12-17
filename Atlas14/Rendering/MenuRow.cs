@@ -1,10 +1,6 @@
 using System;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -62,9 +58,6 @@ public sealed class MenuRowCache(string id) {
 }
 
 public readonly struct MenuRow {
-#if ATLAS14_PREVIEW
-    internal static Action<string, Vector2, Vector2>? PreviewSelection;
-#endif
     private readonly MenuRowCache cache;
     private readonly RowOptions options;
     public Vector2 Min { get; }
@@ -96,9 +89,6 @@ public readonly struct MenuRow {
         if (selected && face.SelectionKey is { } key) {
             var highlight = UiMotion.Selection(key, Min);
             aligned = MathF.Abs(highlight.X - Min.X) <= Size.X / 4 && MathF.Abs(highlight.Y - Min.Y) <= Size.Y / 4;
-#if ATLAS14_PREVIEW
-            PreviewSelection?.Invoke(label, highlight, Size);
-#endif
             list.AddRectFilled(highlight, highlight + Size, ImGui.GetColorU32(face.SelectionFill),
                 AtlasTheme.Radius.Control * s);
         }

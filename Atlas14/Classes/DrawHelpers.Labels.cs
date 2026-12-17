@@ -1,20 +1,14 @@
 using System;
 using System.Linq;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
 using SeString = Dalamud.Game.Text.SeStringHandling.SeString;
-#endif
 using Atlas14.Rendering;
 
 namespace Atlas14.Classes;
 
 public static partial class DrawHelpers {
-#if !ATLAS14_PREVIEW
     public static void DrawText(MarkerInfo marker, SeString text) => DrawText(marker, text.ToString());
-#endif
 
     public static void DrawText(MarkerInfo marker, string text) {
         if (MapDrawContext.Current.Config.IsAtlas) {

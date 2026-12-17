@@ -47,11 +47,7 @@ public sealed class MainStoryObjective {
     }
 
     private static double ImGuiTime() =>
-#if ATLAS14_PREVIEW
-        ImGuiNET.ImGui.GetTime();
-#else
         Dalamud.Bindings.ImGui.ImGui.GetTime();
-#endif
     public string Diagnostics() => $"msq on-map={OnMap} target={Target?.Id ?? "none"} "
         + $"map={Target?.MapId.ToString() ?? "none"} result={Message}";
 }

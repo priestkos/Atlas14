@@ -1,4 +1,3 @@
-#if !ATLAS14_PREVIEW
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Lumina.Excel.Sheets;
 
@@ -12,4 +11,3 @@ internal static unsafe class PinFlagGame {
         () => AgentMap.Instance() != null,
         (territory, map, world) => actions.TryPlace(new(territory, map, world)));
 }
-#endif

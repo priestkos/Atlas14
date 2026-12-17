@@ -4,11 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Windows;
 
@@ -16,25 +12,13 @@ public sealed partial class SettingsLayout {
     public bool ModifiedTweaksOnly;
     private (int Shown, int Modified) tweakSummaryKey = (-1, -1);
     private string tweakSummary = "";
-#if ATLAS14_PREVIEW
-    public readonly global::System.Collections.Generic.Dictionary<string, Vector2> TestTweakActions = [];
-    private void RecordTweakAction(string id) =>
-        TestTweakActions[id] = (ImGui.GetItemRectMin() + ImGui.GetItemRectMax())
-        / 2;
-#endif
 
     private bool DrawTweaks(SystemConfig config) {
         var changed = false;
         var s = SettingsTheme.Scale;
-#if ATLAS14_PREVIEW
-        TestTweakActions.Clear();
-#endif
         var modified = ModifiedTweaksOnly;
         if (SettingsTheme.Toggle("##modified-tweaks", ref modified, "Modified only"))
             ModifiedTweaksOnly = modified;
-#if ATLAS14_PREVIEW
-        RecordTweakAction("modified");
-#endif
         ImGui.Spacing();
         var results = TweakCatalog.Find(config, Search, ModifiedTweaksOnly);
         var modifiedCount = 0;
@@ -84,9 +68,6 @@ public sealed partial class SettingsLayout {
                     if (tweak.ConfigureSection is not null) {
                         if (ChromeControls.TextButton("Configure  >", scale: config.IsAtlas ? s : null))
                             ConfigureTweak(tweak, config);
-#if ATLAS14_PREVIEW
-                        RecordTweakAction(tweak.Id + "/configure");
-#endif
                     }
                     if (Array.Exists(Entries, entry => entry.Path == tweak.ConfigPath)) {
                         ImGui.EndTable();
@@ -95,20 +76,12 @@ public sealed partial class SettingsLayout {
                     }
                     ImGui.TableNextColumn();
                     var value = tweak.Get(config);
-#if ATLAS14_PREVIEW
-                    var control = ImGui.GetCursorScreenPos();
-                    TestRows.Add((tweak.ConfigPath, new(pos.X, pos.Y, pos.X + width, pos.Y + 36 * s),
-                        new(control.X, control.Y, control.X + 36 * s, control.Y + 36 * s)));
-#endif
                     ImGui.BeginDisabled(tweak.Locked);
                     if (SettingsTheme.Toggle("##toggle", ref value)) {
                         tweak.Set(config, value);
                         changed = true;
                     }
                     ImGui.EndDisabled();
-#if ATLAS14_PREVIEW
-                    RecordTweakAction(tweak.Id + "/toggle");
-#endif
                     ImGui.TableNextColumn();
                     if (tweak.IsModified(config)) {
                         if (ChromeControls.IconButton("##reset", AtlasIcons.Repeat, "Reset " + tweak.Name,
@@ -119,9 +92,6 @@ public sealed partial class SettingsLayout {
                     }
                     else
                         ImGui.Dummy(new Vector2(36) * s);
-#if ATLAS14_PREVIEW
-                    RecordTweakAction(tweak.Id + "/reset");
-#endif
                     ImGui.EndTable();
                 }
                 ImGui.PopID();

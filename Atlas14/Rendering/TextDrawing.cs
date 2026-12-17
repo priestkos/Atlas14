@@ -1,17 +1,10 @@
 using System;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
 public static class TextDrawing {
-#if ATLAS14_PREVIEW
-    internal static Action<ImDrawListPtr, string, int>? PreviewAfterDraw;
-#endif
     // Eight sizes = FontAtlasBudget.MaximumTextHandles; 18 was added for the Large/Larger text sizes.
     public static readonly int[] Sizes = [11, 12, 13, 14, 16, 18, 20, 24];
     public static readonly int[] IconSizes = [10, 11, 12, 13, 14, 16, 18, 20, 24, 32, 48];
@@ -48,18 +41,12 @@ public static class TextDrawing {
         lastNative = NativeSize;
         lastEffective = ImGui.GetFontSize();
         lastDrawSize = DrawSize(pixels);
-#if ATLAS14_PREVIEW
-        var first = list.VtxBuffer.Size;
-#endif
         DrawBinding.PushFontTexture(list);
         if (tabularDigits && MapDrawContext.Current.Config.IsAtlas)
             Tabular(list, Snap(position), colour, text, lastDrawSize, true);
         else
             list.AddText(ImGui.GetFont(), lastDrawSize, Snap(position), colour, text, wrap);
         DrawBinding.PopTexture(list);
-#if ATLAS14_PREVIEW
-        PreviewAfterDraw?.Invoke(list, text, first);
-#endif
     }
 
     private static readonly string[] Latin = Characters(0, 256), Punctuation = Characters(0x2000, 112);

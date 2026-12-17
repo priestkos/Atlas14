@@ -1,9 +1,7 @@
 using Atlas14.Classes;
-#if !ATLAS14_PREVIEW
 using System.Collections.Generic;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -16,7 +14,6 @@ public static class MarkerRelevance {
             MarkerIconFamily.Neutral or MarkerIconFamily.Hunt or MarkerIconFamily.Landmark or MarkerIconFamily.Shop or MarkerIconFamily.Mender or MarkerIconFamily.Inn or MarkerIconFamily.Housing or MarkerIconFamily.Stable or MarkerIconFamily.Mail or MarkerIconFamily.Bell or MarkerIconFamily.Market);
     }
 
-#if !ATLAS14_PREVIEW
     private static readonly HashSet<uint> Accepted = new(64);
     private static int lastFrame = -1;
 
@@ -30,5 +27,4 @@ public static class MarkerRelevance {
         }
         return Accepted.Contains(objective);
     }
-#endif
 }

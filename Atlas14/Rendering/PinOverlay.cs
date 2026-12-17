@@ -2,11 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Atlas14.Controllers;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -17,9 +13,6 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
     public UserPin? Draft { get; private set; }
     public bool CapturesInput { get; private set; }
     public bool TitleFocused { get; private set; }
-#if ATLAS14_PREVIEW
-    internal bool TitleVisible { get; private set; }
-#endif
     public bool InputActive { get; private set; }
     public int Drawn { get; private set; }
     public bool CardVisible { get; private set; }
@@ -539,9 +532,6 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             var changed = ImGui.InputText("##pin-title-" + editorSerial, ref title, 80,
                 ImGuiInputTextFlags.AutoSelectAll);
             TitleFocused = interactive && ImGui.IsItemActive();
-#if ATLAS14_PREVIEW
-            TitleVisible = Visible(ImGui.GetItemRectMin(), ImGui.GetItemRectSize());
-#endif
             if (TitleFocused && (changed || !importing && ImGui.IsItemActivated()))
                 UiMotion.ScrollToItem();
             var titleInput = TitleFocused || ImGui.IsItemDeactivated();

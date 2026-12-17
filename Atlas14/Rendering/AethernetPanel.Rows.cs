@@ -1,10 +1,6 @@
 using System;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -129,11 +125,7 @@ public sealed partial class AethernetPanel {
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(32 * s,
             MathF.Max(0, (height - ImGui.GetFontSize()) / 2)));
         ImGui.SetNextItemWidth(filled ? width - height - 4 * s : width);
-#if ATLAS14_PREVIEW
-        ImGui.InputTextWithHint("##aethernet-filter", FilterHint, ref text, FilterCapacity);
-#else
         ImGui.InputTextWithHint("##aethernet-filter", FilterHint, ref text, (int)FilterCapacity);
-#endif
         filterActive |= ImGui.IsItemActive();
         ImGui.PopStyleVar();
         AtlasIcons.Draw(ImGui.GetWindowDrawList(), start + new Vector2(16, 18) * s, AtlasIcons.Search,

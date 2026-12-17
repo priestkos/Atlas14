@@ -1,10 +1,6 @@
 using System.Collections.Generic;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 using Math = global::System.Math;
 using MathF = global::System.MathF;
 

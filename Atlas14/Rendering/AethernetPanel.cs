@@ -1,11 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -222,11 +218,7 @@ public sealed partial class AethernetPanel {
     }
 
     private static ImGuiKey Digit(int number, bool keypad) =>
-#if ATLAS14_PREVIEW
-        keypad ? ImGuiKey.Keypad0 + number : ImGuiKey._0 + number;
-#else
         keypad ? ImGuiKey.Keypad0 + number : ImGuiKey.Key0 + number;
-#endif
 
     private char TypedChar() {
         for (var key = ImGuiKey.A; key <= ImGuiKey.Z; key++)

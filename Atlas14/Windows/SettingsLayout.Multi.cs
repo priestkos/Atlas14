@@ -3,20 +3,12 @@ using System.Collections.Generic;
 using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Windows;
 
 public sealed partial class SettingsLayout {
     private readonly Dictionary<string, ActionLabelCache> multiPreviews = [];
-#if ATLAS14_PREVIEW
-    public readonly List<(string Id, Vector4 Label, Vector4 Control, string Summary)> TestMultiRows = [];
-    public readonly List<(string Id, int Item, Vector4 Bounds)> TestMultiItems = [];
-#endif
 
     private bool DrawMultiSelectRow(SystemConfig config, SettingsMultiSelect multi, float s, bool stacked, bool essentials) {
         ImGui.PushID(multi.Id);
@@ -26,9 +18,6 @@ public sealed partial class SettingsLayout {
         ImGui.AlignTextToFramePadding();
         var cellWidth = ImGui.GetContentRegionAvail().X;
         ImGui.TextUnformatted(multi.Label);
-#if ATLAS14_PREVIEW
-        var labelMin = ImGui.GetItemRectMin(); var labelMax = ImGui.GetItemRectMax();
-#endif
         if (essentials)
             DrawHelperLine("multi-" + multi.Id, multi.Tooltip, cellWidth, rowTop, s);
         else
@@ -39,11 +28,6 @@ public sealed partial class SettingsLayout {
         ImGui.BeginGroup();
         var changed = DrawMultiSelectCombo(config, multi);
         ImGui.EndGroup();
-#if ATLAS14_PREVIEW
-        var controlMin = ImGui.GetItemRectMin(); var controlMax = ImGui.GetItemRectMax();
-        TestMultiRows.Add((multi.Id, new(labelMin.X, labelMin.Y, labelMax.X, labelMax.Y),
-            new(controlMin.X, controlMin.Y, controlMax.X, controlMax.Y), multi.Summary(config)));
-#endif
         ImGui.PopID();
         return changed;
     }
@@ -71,10 +55,6 @@ public sealed partial class SettingsLayout {
                     multi.Set(config, i, on);
                     changed = true;
                 }
-#if ATLAS14_PREVIEW
-                var itemMin = ImGui.GetItemRectMin(); var itemMax = ImGui.GetItemRectMax();
-                TestMultiItems.Add((multi.Id, i, new(itemMin.X, itemMin.Y, itemMax.X, itemMax.Y)));
-#endif
                 ImGui.PopID();
             }
             ImGui.EndCombo();

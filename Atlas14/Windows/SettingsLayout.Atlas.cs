@@ -2,19 +2,11 @@ using System;
 using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Windows;
 
 public sealed partial class SettingsLayout {
-#if ATLAS14_PREVIEW
-    internal string TestSearchHint = "";
-    internal int TestSelectedNav = -1;
-#endif
 
     private bool DrawAtlas(SystemConfig config, Func<string, string, bool>? drawExtension,
         Action<string>? resetExtension) {
@@ -36,12 +28,6 @@ public sealed partial class SettingsLayout {
         var navWidth = (compactNav ? 44 : 168) * scale;
         var navStart = ImGui.GetCursorScreenPos();
         var searchingNav = !filterTweaks && !string.IsNullOrWhiteSpace(Search);
-#if ATLAS14_PREVIEW
-        TestSearchHint = searchFace.Hint;
-        TestSelectedNav = -1;
-        TestRows.Clear(); TestPresetChips.Clear(); TestPresetRows.Clear(); TestMultiRows.Clear(); TestMultiItems.Clear(); TestNavigation = new(navStart.X, navStart.Y, navStart.X + navWidth, navStart.Y + available.Y);
-        TestSubTabs.Clear(); TestGroups.Clear(); TestShownTab = TestShownSubTab = -1; TestSearchResults = false;
-#endif
         if (UiMotion.Child("settings-navigation", new Vector2(navWidth, available.Y),
             ImGuiWindowFlags.NoScrollWithMouse)) {
             UiMotion.Scroll();
@@ -60,11 +46,6 @@ public sealed partial class SettingsLayout {
                     SelectedTab = index;
                     Search = "";
                 }
-#if ATLAS14_PREVIEW
-                if (current)
-                    TestSelectedNav = index;
-                TestTabs[index] = new(tab.Min.X, tab.Min.Y, tab.Min.X + tab.Size.X, tab.Min.Y + tab.Size.Y);
-#endif
                 tab.Draw(Tabs[index], current, TabIcons[index]);
             }
         }
@@ -72,10 +53,6 @@ public sealed partial class SettingsLayout {
         list.AddLine(navStart + new Vector2(navWidth, 0), navStart + new Vector2(navWidth, available.Y),
             ImGui.GetColorU32(AtlasTheme.Border));
         ImGui.SameLine(0, 12 * scale);
-#if ATLAS14_PREVIEW
-        var testContent = ImGui.GetCursorScreenPos(); TestContent = new(testContent.X, testContent.Y,
-            testContent.X + ImGui.GetContentRegionAvail().X, testContent.Y + available.Y);
-#endif
         var contentTab = UiMotion.Page("##settings-page", SelectedTab, out var pageAlpha, out var pageInput);
         if (UiMotion.Child("settings-content", new Vector2(0, available.Y),
             ImGuiWindowFlags.NoScrollWithMouse | (pageInput ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoInputs))) {
@@ -98,9 +75,6 @@ public sealed partial class SettingsLayout {
             else if (searching)
                 changed |= DrawSearchResults(config, drawExtension, resetExtension, scale, out found);
             else if (contentTab == EssentialsTab) {
-#if ATLAS14_PREVIEW
-                TestShownTab = EssentialsTab;
-#endif
                 changed |= DrawEssentials(config, scale);
             }
             else
@@ -117,9 +91,6 @@ public sealed partial class SettingsLayout {
         Action<string>? resetExtension, float scale, out bool found) {
         var changed = false;
         found = false;
-#if ATLAS14_PREVIEW
-        TestSearchResults = true;
-#endif
         foreach (var section in Sections) {
             var entries = VisibleCatalogue(config, section);
             var extension = ExtensionMatches(config, section, Search);
@@ -169,9 +140,6 @@ public sealed partial class SettingsLayout {
             ResetPage(config, tab, hasSubTabs ? sub : -1, resetExtension);
             changed = true;
         }
-#if ATLAS14_PREVIEW
-        TestShownTab = tab; TestShownSubTab = sub;
-#endif
         ImGui.Spacing();
         if (shownSubTabCount == 0)
             SettingsTheme.Helper("Nothing here applies to the current visual style.");
@@ -251,9 +219,6 @@ public sealed partial class SettingsLayout {
         if (group.Key == "Journal replacement") {
             var journal = SettingsQuestLogJournal.Draw(config);
             ImGui.Spacing();
-#if ATLAS14_PREVIEW
-            TestGroups.Add(group.Key);
-#endif
             return journal;
         }
         group.PrepareRows(config, searching);
@@ -272,9 +237,6 @@ public sealed partial class SettingsLayout {
         else
             open = SectionHeader.Settings(group.HeaderId, GroupLabel(group.Key), GroupIcon(group.Key),
                 ExpandedByDefault(group.Key), scale);
-#if ATLAS14_PREVIEW
-        TestGroups.Add(group.Key);
-#endif
         if (!open)
             return false;
         var cardStart = ImGui.GetCursorScreenPos();
@@ -315,10 +277,6 @@ public sealed partial class SettingsLayout {
                 chosenSubTab[tab] = sub;
                 result = sub;
             }
-#if ATLAS14_PREVIEW
-            var min = ImGui.GetItemRectMin(); var max = ImGui.GetItemRectMax();
-            TestSubTabs.Add((sub, new(min.X, min.Y, max.X, max.Y)));
-#endif
             x += chip + gap;
         }
         ImGui.PopID();
@@ -329,9 +287,6 @@ public sealed partial class SettingsLayout {
 
     private const string AdvancedLabel = "Show advanced";
     private const string AdvancedTip = "Show every fine-tuning setting. Search always finds them, switched on or not.";
-#if ATLAS14_PREVIEW
-    public Vector4 TestAdvancedToggle;
-#endif
 
     private bool DrawAdvancedToggle(SystemConfig config, float resetX, float titleEnd, float scale) {
         var full = 44 * scale + ImGui.CalcTextSize(AdvancedLabel).X;
@@ -342,10 +297,6 @@ public sealed partial class SettingsLayout {
         var changed = SettingsTheme.Toggle("##show-advanced", ref shown, labelled ? AdvancedLabel : null);
         if (!labelled)
             ChromeControls.Tooltip(AdvancedTip, scale: scale);
-#if ATLAS14_PREVIEW
-        var min = ImGui.GetItemRectMin(); var max = ImGui.GetItemRectMax();
-        TestAdvancedToggle = new(min.X, min.Y, max.X, max.Y);
-#endif
         if (changed)
             config.ShowAdvancedSettings = shown;
         return changed;

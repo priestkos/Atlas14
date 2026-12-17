@@ -1,11 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -27,11 +23,7 @@ public static partial class UiMotion {
     public static void ItemId(string id) => Item = ImGui.GetID(id);
     public static bool Child(string id, Vector2 size, ImGuiWindowFlags flags) {
         var bar = ScrollbarBegin(id, flags);
-#if ATLAS14_PREVIEW
-        var visible = ImGui.BeginChild(id, size, ImGuiChildFlags.None, flags);
-#else
         var visible = ImGui.BeginChild(id, size, false, flags);
-#endif
         ScrollbarEnd(bar, visible);
         return visible;
     }

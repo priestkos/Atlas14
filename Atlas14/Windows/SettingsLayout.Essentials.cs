@@ -3,11 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Windows;
 
@@ -30,9 +26,6 @@ public sealed partial class SettingsLayout {
     private readonly List<SettingsEntry> essentialRows = [];
     private readonly List<SettingsPreset> essentialPresets = [];
     private readonly List<SettingsMultiSelect> essentialMultis = [];
-#if ATLAS14_PREVIEW
-    public readonly Vector4[] TestLookChips = new Vector4[3];
-#endif
 
     private static (EssentialCard Card, SettingsEntry[] Entries, SettingsPreset[] Presets,
         SettingsMultiSelect[] MultiSelects)[] ResolveEssentials() =>
@@ -101,10 +94,6 @@ public sealed partial class SettingsLayout {
             ImGui.PushID(i);
             var clicked = SegmentedChip.Draw("##look", looks[i].Name, i == current,
                 new(ChipFaces.Regular, AtlasTheme.WarmAccent, new Vector2(width, height), scale, Centered: true));
-#if ATLAS14_PREVIEW
-            TestLookChips[i] = new(ImGui.GetItemRectMin().X, ImGui.GetItemRectMin().Y, ImGui.GetItemRectMax().X,
-                ImGui.GetItemRectMax().Y);
-#endif
             ImGui.PopID();
             if (clicked && i != current)
                 changed |= LookUndo.Apply(config, i, ImGui.GetTime());

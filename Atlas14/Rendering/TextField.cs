@@ -1,10 +1,6 @@
 using System;
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -49,9 +45,6 @@ public readonly record struct FieldOptions(FieldProfile Profile, Vector2 Size = 
 public readonly record struct FieldResult(bool Changed, bool Cleared, Vector4 ClearBounds);
 
 public static class TextField {
-#if ATLAS14_PREVIEW
-    internal static Action<string>? PreviewAfterInput;
-#endif
 
     public static FieldResult Draw(string id, ref string text, in FieldOptions options) {
         var face = options.Profile;
@@ -80,12 +73,7 @@ public static class TextField {
         try {
             ImGui.SetNextItemWidth(showClear ? MathF.Max(1, width - clearSize)
                 : options.Size == default ? -1 : width);
-#if ATLAS14_PREVIEW
-            changed = ImGui.InputTextWithHint(id, face.Hint, ref text, (uint)face.Capacity, face.Flags);
-            PreviewAfterInput?.Invoke(id);
-#else
             changed = ImGui.InputTextWithHint(id, face.Hint, ref text, face.Capacity, face.Flags);
-#endif
         }
         finally {
             ImGui.PopStyleColor(colors);

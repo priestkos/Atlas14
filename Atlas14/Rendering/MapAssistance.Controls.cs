@@ -1,7 +1,3 @@
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
-#endif
 
 namespace Atlas14.Rendering;
 

@@ -4,11 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Atlas14.Controllers;
 
-#if ATLAS14_PREVIEW
-using PaletteTexture = System.IntPtr;
-#else
 using PaletteTexture = Dalamud.Bindings.ImGui.ImTextureID;
-#endif
 
 namespace Atlas14.Rendering;
 

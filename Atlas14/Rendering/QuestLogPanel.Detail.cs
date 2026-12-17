@@ -1,9 +1,5 @@
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -125,9 +121,5 @@ public sealed partial class QuestLogPanel {
     }
 
     private static bool BeginDetail(Vector2 size, ImGuiWindowFlags flags) =>
-#if ATLAS14_PREVIEW
-        ImGui.BeginChild("##quest-detail", size, ImGuiChildFlags.AlwaysUseWindowPadding, flags);
-#else
         ImGui.BeginChild("##quest-detail", size, false, flags | ImGuiWindowFlags.AlwaysUseWindowPadding);
-#endif
 }

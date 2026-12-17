@@ -2,11 +2,7 @@ using System;
 using System.Numerics;
 using Atlas14.Classes;
 using Atlas14.Data;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using Dalamud.Bindings.ImGui;
-#endif
 
 namespace Atlas14.Rendering;
 
@@ -368,13 +364,8 @@ public sealed class MoveHandleInput {
 }
 
 internal static class DiagonalCursor {
-#if ATLAS14_PREVIEW
-    public const ImGuiMouseCursor NorthWestSouthEast = ImGuiMouseCursor.ResizeNWSE;
-    public const ImGuiMouseCursor NorthEastSouthWest = ImGuiMouseCursor.ResizeNESW;
-#else
     public const ImGuiMouseCursor NorthWestSouthEast = ImGuiMouseCursor.ResizeNwse;
     public const ImGuiMouseCursor NorthEastSouthWest = ImGuiMouseCursor.ResizeNesw;
-#endif
 }
 
 public static class MoveHandleScreen {

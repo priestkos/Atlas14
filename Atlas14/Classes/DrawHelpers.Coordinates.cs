@@ -1,15 +1,10 @@
 using System.Numerics;
-#if ATLAS14_PREVIEW
-using ImGuiNET;
-#else
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
-#endif
 using Atlas14.Rendering;
 
 namespace Atlas14.Classes;
 
 public static partial class DrawHelpers {
-#if !ATLAS14_PREVIEW
     public static Vector2 GetMapOffsetVector() => GetRawMapOffsetVector() * GetMapScaleFactor();
 
     public static unsafe Vector2 GetRawMapOffsetVector() =>
@@ -21,5 +16,4 @@ public static partial class DrawHelpers {
 
     public static Vector2 GetCombinedOffsetVector() => -GetMapOffsetVector() + GetMapCenterOffsetVector();
 
-#endif
 }
