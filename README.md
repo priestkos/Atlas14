@@ -12,6 +12,28 @@ A replacement for the FFXIV main map, with search, filters, travel cards, a Ques
 
 > **No support will be provided. This software is to be used as is, without warranty of any kind.**
 
+## Screenshots
+
+These images are **mock-ups** (HTML rendered to PNG). They are not real in-game captures and do not show the actual FFXIV client UI; the maps are illustrated stand-ins, not the game's map art.
+
+| | |
+| --- | --- |
+| ![Region map mock-up](docs/screenshots/01-region-map-zone-click.png) | **Region map** — La Noscea with the toolbar, the location card and the coordinates. Limsa Lominsa Upper Decks lights up under the cursor and the cursor turns into a hand; a click opens that zone. |
+| ![Search mock-up](docs/screenshots/02-search-places.png) | **Search** — *noscea* typed in the toolbar's search field, the *All / Aetherytes / Zones / Quests / Markers* chips, and results with *Attuned* or *Not yet attuned* and a *Teleport · gil* button. |
+| ![Filters mock-up](docs/screenshots/03-filters.png) | **Filters** — the filter list under the eye button: *Players* hidden, *Fishing* highlighted, and the legend for click, Shift, Ctrl/Alt and right-click. |
+| ![Presets mock-up](docs/screenshots/04-presets.png) | **Presets** — the preset picker in the map controls menu (*Explore, Quests, Gather, Hunt, Travel, Minimal*) with *Travel* applied: aetherytes, exits and duties stand out, the rest are dimmed. |
+| ![World pin mock-up](docs/screenshots/05-world-pin.png) | **World pin** — *Pin details* after *Add pin here*: title, note, *Edge pointer*, *Only on Phoenix* (this world or all worlds), *Only for this character* (one character or everyone) and the pin colour. |
+| ![Aethernet guide mock-up](docs/screenshots/06-aethernet-guide-lifestream.png) | **Aethernet guide** — at the aethernet shard on the way to Culinarians' Guild, with *Let Lifestream take me there* (shown only while Lifestream is loaded). |
+| ![Quest Log mock-up](docs/screenshots/07-quest-log.png) | **Quest Log** — beside the map: *Accepted / Completed / Available*, story progress, Scenario and Side quests with levels; hovering a quest rings its marker. |
+| ![Settings mock-up](docs/screenshots/08-settings-text-size.png) | **Settings** — the seven tabs and the search field, Appearance → Look with *Text size* open (*Normal, Large, Larger*; Large is the default). |
+
+## Mock-up video
+
+A short **mock-up** walkthrough (not real gameplay) cross-fades through a click on a zone of the La Noscea region map, a place search, a Ctrl-click filter focus, the Travel preset, a world pin added from the right-click menu and the aethernet guide's Lifestream button, with bottom captions. The gold **Mock-up** label stays visible for the whole clip.
+
+- [mockup-walkthrough.mp4](docs/videos/mockup-walkthrough.mp4) (H.264, 1280×720, ~15 s)
+- [mockup-walkthrough.gif](docs/videos/mockup-walkthrough.gif) (preview)
+
 ## What it does
 
 - **A flat ImGui map in place of the game's.** Your usual map key or `/atlas map` opens it. It has two looks: Atlas14

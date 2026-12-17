@@ -1,0 +1,10 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Atlas14 mock-up: World pin</title>
+<link rel="stylesheet" href="common.css"><script src="mock.js"></script></head>
+<body><script>
+// PinOverlay editor after "Add pin here": title, note, edge pointer, world and character scope, colour
+const pin = `<div style="position:absolute;left:356px;top:258px">${icon("mapPin", "#f0bc59", 30, 2.4)}</div>`;
+const inner = limsaMarkers() + player(600, 352) + pin + pinEditor(410, 76, { thisWorld: true, mine: false, colour: 6, short: true });
+document.body.innerHTML = frame(mapWindow({ map: "limsa", loc: ["Limsa Lominsa", "Limsa Lominsa Upper Decks"], inner }),
+  "World pin: only on this world or all worlds, only this character or everyone");
+</script></body></html>

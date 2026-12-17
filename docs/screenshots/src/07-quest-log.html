@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Atlas14 mock-up: Quest Log</title>
+<link rel="stylesheet" href="common.css"><script src="mock.js"></script></head>
+<body><script>
+// QuestLogPanel beside the map: tabs, pin/search/close, scenario progress, sections with level and objective
+const W = 320, x = WIN.w - 14 - W, y = 14 + 44 + 8, h = WIN.h - y - 14 - 56 - 8;
+const tab = (t, on) => `<span style="height:30px;display:inline-flex;align-items:center;padding:0 8px;border-radius:6px;font-size:var(--fs-small);${on ? "background:#653c39;color:#fff" : "color:var(--text-2)"}">${t}</span>`;
+const btn = n => `<span style="width:30px;height:30px;display:inline-grid;place-items:center">${icon(n, "#bec6dc", 16)}</span>`;
+const quest = (name, lv, obj, prog, hov, duty) => `<div style="position:relative;height:56px;border-radius:6px;padding:8px 8px 0 38px;margin-bottom:4px;${hov ? "background:rgba(255,179,173,.12)" : ""}">
+  <span style="position:absolute;left:10px;top:16px">${icon("flag", "#ffc24d", 18)}</span>
+  <div style="display:flex;justify-content:space-between;font-size:var(--fs)"><span>${name}</span><span class="pill" style="color:#c8cfe3">Lv. ${lv}</span></div>
+  <div style="display:flex;justify-content:space-between;font-size:var(--fs-small);color:var(--muted);margin-top:2px"><span>${obj}</span><span style="color:var(--text)">${prog}</span></div></div>`;
+const head = t => `<div style="height:32px;display:flex;align-items:center;font-size:var(--fs-small);color:var(--text-2);letter-spacing:.04em">${t}</div>`;
+const panel = `<div class="surface solid" style="left:${x}px;top:${y}px;width:${W}px;height:${h}px;padding:12px;z-index:20">
+  <div style="display:flex;align-items:center;gap:4px">${tab("Accepted", true)}${tab("Completed")}${tab("Available")}<span style="margin-left:auto"></span>${btn("pin")}${btn("search")}${btn("x")}</div>
+  <div style="margin:10px 0 6px"><div style="display:flex;justify-content:space-between;font-size:var(--fs)"><span style="color:#ffc24d">${icon("book", "#ffc24d", 16)} A Realm Reborn</span><span>12%</span></div>
+    <div style="height:4px;border-radius:2px;background:rgba(255,194,77,.12);margin-top:8px"><div style="width:12%;height:4px;border-radius:2px;background:#ffc24d"></div></div></div>
+  ${head("Scenario")}${quest("It's Probably Pirates", 15, "Report back in Limsa Lominsa", "", true)}
+  ${head("Side quests")}${quest("Good for What Ales You", 14, "Deliver the order", "0/1")}${quest("Beauty Is Only Scalp Deep", 15, "Speak with the client", "")}${quest("Leves of Swiftperch", 10, "Travel to Swiftperch", "")}
+</div>`;
+const pulse = `<div style="position:absolute;left:${612 - 19}px;top:${286 - 19}px;width:38px;height:38px;border-radius:50%;border:1.5px solid rgba(184,230,255,.8)"></div>`;
+const inner = limsaMarkers() + player(600, 352) + pulse + panel + arrowCursor(x + 250, y + 168);
+document.body.innerHTML = frame(mapWindow({ map: "limsa", questOn: true, loc: ["Limsa Lominsa", "Limsa Lominsa Upper Decks"], inner }),
+  "Quest Log beside the map: hovering a quest rings its marker");
+</script></body></html>

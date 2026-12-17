@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Atlas14 mock-up: Search</title>
+<link rel="stylesheet" href="common.css"><script src="mock.js"></script></head>
+<body><script>
+// PaletteOverlay: inline search field in the toolbar, scope chips, rows with attunement pill and Teleport · fee
+const art = (a, b) => `linear-gradient(135deg, ${a}, ${b})`;
+const rows = [
+  { name: "Summerford Farms", detail: "Middle La Noscea", status: "Attuned", fee: "201 gil", art: art("#8fae7a", "#d8cfa0") },
+  { name: "Moraby Drydocks", detail: "Lower La Noscea", status: "Attuned", fee: "285 gil", art: art("#7f9fb0", "#d9c9a0") },
+  { name: "Costa del Sol", detail: "Eastern La Noscea", status: "Not yet attuned", art: art("#6fb0c0", "#f1e2b0") },
+  { name: "Camp Bronze Lake", detail: "Upper La Noscea", status: "Attuned", fee: "378 gil", art: art("#7a9a8a", "#c8b890") },
+  { name: "Middle La Noscea", detail: "La Noscea", art: art("#9aae80", "#cdbd94") },
+];
+const inner = limsaMarkers() + player(600, 352) + searchPanel(220, 66, 740, rows, 0) + arrowCursor(890, 120);
+document.body.innerHTML = frame(mapWindow({ map: "limsa", search: "noscea", loc: ["Limsa Lominsa", "Limsa Lominsa Upper Decks"], coords: false, inner }),
+  "Search places: attunement and the teleport fare on each result");
+</script></body></html>

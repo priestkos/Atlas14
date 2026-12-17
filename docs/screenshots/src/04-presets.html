@@ -1,0 +1,13 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Atlas14 mock-up: Presets</title>
+<link rel="stylesheet" href="common.css"><script src="mock.js"></script></head>
+<body><script>
+// Lens button menu (MapToolbarDrawing.Menu): the preset picker over the map controls; Travel preset applied
+const quiet = {}; for (let i = 0; i < 20; i++) quiet[i] = "Quiet";
+[3, 4, 14].forEach(i => quiet[i] = "Loud");   // Lens.cs: Travel = Transport, Links, Duties loud; the rest quiet
+const lx = toolbarButtonX(1) - 120;
+const inner = limsaMarkers(quiet) + player(600, 352) + lensMenu(lx, 66, "Travel", "Travel")
+  + arrowCursor(lx + 70, 66 + 48 + 4 * 32 + 22);
+document.body.innerHTML = frame(mapWindow({ map: "limsa", toolbarActive: 1, tint: PRESET_TINT.Travel, loc: ["Limsa Lominsa", "Limsa Lominsa Upper Decks"], inner }),
+  "Presets: Explore, Quests, Gather, Hunt, Travel, Minimal; Travel lifts aetherytes, exits and duties");
+</script></body></html>

@@ -1,0 +1,13 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Atlas14 mock-up: Aethernet guide</title>
+<link rel="stylesheet" href="common.css"><script src="mock.js"></script></head>
+<body><script>
+// MapAssistance.Guide: standing at the aethernet shard, the guide offers Lifestream for the aethernet step
+const ring = (x, y, r, a, w) => `<div style="position:absolute;left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;border-radius:50%;border:${w}px solid rgba(184,230,255,${a})"></div>`;
+const inner = limsaMarkers() + player(560, 352, 10)
+  + ring(588, 330, 16, .95, 2.5) + ring(800, 300, 13, .55, 1.5)
+  + guidePanel(430, 66, 320)
+  + arrowCursor(640, 178);
+document.body.innerHTML = frame(mapWindow({ map: "limsa", loc: ["Limsa Lominsa", "Limsa Lominsa Upper Decks"], inner }),
+  "Aethernet guide: \u201cLet Lifestream take me there\u201d appears when Lifestream is loaded");
+</script></body></html>

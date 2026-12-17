@@ -1,0 +1,15 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Atlas14 mock-up: Filters</title>
+<link rel="stylesheet" href="common.css"><script src="mock.js"></script></head>
+<body><script>
+// FilterBarDrawing popover under the Filters (eye) button: Players hidden, Fishing highlighted (right-click)
+const states = { 9: "Hidden", 13: "Loud" };
+const px = toolbarButtonX(2) - 148, py = 66;
+const chipX = px + 11 + 5 * 40, chipY = py + 11;   // "Players" is the 6th chip shown here
+const inner = limsaMarkers(states) + player(600, 352)
+  + filterPopover(px, py, states, { hover: 9 })
+  + tooltip(px + 312, chipY + 4, "Players", "Hidden")
+  + arrowCursor(chipX + 20, chipY + 22);
+document.body.innerHTML = frame(mapWindow({ map: "limsa", toolbarActive: 2, filterDot: true, loc: ["Limsa Lominsa", "Limsa Lominsa Upper Decks"], inner }),
+  "Filters: Players hidden, Fishing highlighted; Shift, Ctrl/Alt and right-click shown in the legend");
+</script></body></html>

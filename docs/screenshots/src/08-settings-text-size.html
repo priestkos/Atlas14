@@ -1,0 +1,37 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Atlas14 mock-up: Settings</title>
+<link rel="stylesheet" href="common.css"><script src="mock.js"></script></head>
+<body><script>
+// Settings window, Atlas14 look (Windows/SettingsLayout.Atlas.cs): search, tab rail, Appearance > Look
+const tabs = [["Essentials", "house"], ["Appearance", "eye"], ["Map", "compass"], ["Controls", "layers"], ["Tweaks", "wrench"], ["Advanced", "settings"], ["Changelog", "sparkles"]];
+const rail = tabs.map(([t, ic], i) => (i === 6 ? '<div class="sep"></div>' : "") + `<div style="height:38px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:6px;font-size:var(--fs);${i === 1 ? "background:#653c39;color:#fff" : "color:var(--text)"}">${icon(ic, i === 1 ? "#ffdad7" : "#bec6dc", 16)}${t}</div>`).join("");
+const chip = (t, on) => `<span style="height:28px;display:inline-flex;align-items:center;padding:0 12px;border-radius:14px;font-size:var(--fs-small);${on ? "background:rgba(232,192,141,.18);color:#e8c08d;border:1px solid rgba(232,192,141,.5)" : "color:var(--text);border:1px solid var(--border-solid)"}">${t}</span>`;
+const toggle = on => `<span style="width:40px;height:22px;border-radius:11px;display:inline-block;position:relative;background:${on ? "#ffb3ad" : "#303540"}"><span style="position:absolute;top:3px;${on ? "right:3px;background:#680012" : "left:3px;background:#8891a5"};width:16px;height:16px;border-radius:50%"></span></span>`;
+const combo = (v, open) => `<div class="combo" style="width:220px;height:34px;${open ? "outline:1px solid #ffb3ad" : ""}">${v}<span class="arrow">▼</span></div>`;
+const row = (label, ctl) => `<div style="display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 14px;font-size:var(--fs)"><span>${label}</span>${ctl}</div>`;
+const group = (ic, title, rows) => `<div style="border:1px solid var(--border-solid);border-radius:8px;background:rgba(27,32,42,.6);margin-bottom:10px">
+  <div style="height:38px;display:flex;align-items:center;gap:8px;padding:0 14px;font-size:var(--fs);font-weight:600;border-bottom:1px solid var(--border)">${icon(ic, "#e8c08d", 16)}${title}<span style="margin-left:auto;color:var(--text-2);font-size:12px">▼</span></div>${rows}</div>`;
+const slider = `<span style="width:220px;height:34px;border-radius:6px;background:#303540;position:relative;display:inline-block;font-size:14px">
+  <span style="position:absolute;left:${4 + 0.15 * 196}px;top:5px;width:16px;height:24px;border-radius:4px;background:#ffb3ad"></span><span style="position:absolute;width:100%;text-align:center;top:7px">12 px</span></span>`;
+const content = `<div style="display:flex;align-items:center;font-size:17px;font-weight:600;height:36px">Appearance
+    <span style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:var(--fs);font-weight:400">${toggle(false)}Show advanced</span>
+    <span style="width:36px;height:36px;display:grid;place-items:center;margin-left:10px">${icon("repeat", "#bec6dc", 16)}</span></div>
+  <div style="display:flex;gap:4px;margin:8px 0 12px">${chip("Look", true)}${chip("Frame & glass")}${chip("Map colour")}</div>
+  ${group("eye", "Style", row("Visual style", combo("Atlas14")) + row("Circular map", toggle(false)) + row("Text size", combo("Large", true)))}
+  ${group("eye", "Map style", row("Accent colour", `<span style="width:220px;height:34px;border-radius:6px;background:#ffb3ad;display:inline-block"></span>`) + row("Atlas14 frame style", toggle(true)) + row("Corner radius", slider))}`;
+const list = `<div class="combo-list" style="left:530px;top:350px;width:220px"><div>Normal</div><div class="sel">Large</div><div class="hov">Larger</div></div>`;
+const tip = `<div class="tooltip" style="left:724px;top:378px;width:250px;white-space:normal;line-height:1.35">Text in the map's menus, cards and panels and in this window. Normal is the original size.</div>`;
+const win = `<div class="imgui-window" style="left:150px;top:56px;width:780px;height:608px">
+  <div class="imgui-titlebar"><span>Atlas14</span><span class="x">✕</span></div>
+  <div style="padding:12px 14px">
+    <div class="field" style="height:40px;border-radius:8px;padding-left:12px;gap:10px;background:#252a35">${icon("search", "#bec6dc", 14)}<span class="hint">Search settings...</span></div>
+    <div style="display:flex;margin-top:12px;height:520px">
+      <div style="width:168px;padding-right:10px;border-right:1px solid var(--border)"><div style="font-size:12px;color:var(--text-2);letter-spacing:.1em;margin:4px 10px 8px">SETTINGS</div>${rail}</div>
+      <div style="flex:1;padding-left:12px;overflow:hidden">${content}</div>
+    </div></div>
+  ${list}
+</div>`;
+const mapBehind = mapWindow({ map: "limsa", loc: ["Limsa Lominsa", "Limsa Lominsa Upper Decks"], coords: false, inner: limsaMarkers() + player(600, 352) });
+document.body.innerHTML = frame(mapBehind.replace('id="mapwin" style="', 'id="mapwin" style="filter:brightness(.55);') + win + arrowCursor(150 + 610, 56 + 432),
+  "Settings: Appearance \u2192 Look \u2192 Text size (Normal, Large, Larger; Large is the default)");
+</script></body></html>

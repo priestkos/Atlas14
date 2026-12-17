@@ -1,0 +1,10 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Atlas14 mock-up: Region map</title>
+<link rel="stylesheet" href="common.css"><script src="mock.js"></script></head>
+<body><script>
+// La Noscea region map: the zone under the cursor lights up (ZoneAreaStyle.HoverGlow) and the cursor turns into a hand
+const inner = handCursor(492, 482);
+document.body.innerHTML = frame(mapWindow({ map: "region", lit: "upperDecks", loc: ["", "La Noscea"],
+  coords: { player: ["--", ""], cursor: ["X 10.9", "Y 15.2"], time: "ET 14:32" }, inner }),
+  "Region map: Limsa Lominsa Upper Decks lights up under the cursor; a click opens it");
+</script></body></html>

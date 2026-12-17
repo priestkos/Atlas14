@@ -1,0 +1,8 @@
+{
+  "name": "atlas14-screenshot-render",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node render-screenshots.mjs"
+  }
+}

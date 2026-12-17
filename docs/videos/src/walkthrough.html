@@ -1,0 +1,140 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Atlas14 mock-up walkthrough</title>
+<link rel="stylesheet" href="../../screenshots/src/common.css">
+<script src="../../screenshots/src/mock.js"></script>
+<style>
+  .scene { position: absolute; inset: 0; }
+</style></head>
+<body>
+<div class="game-backdrop"></div>
+<div id="stage"></div>
+<div class="caption" id="caption"></div>
+<div class="mockup-banner">Mock-up</div>
+<script>
+// Timed beats (seconds). Neighbouring beats overlap by ~0.4 s and cross-fade.
+const BEATS = [
+  { start: 0.0, end: 3.2, caption: "Region map: the zone under the cursor lights up, a click opens it", draw: region },
+  { start: 2.8, end: 6.2, caption: "Search places: attunement and the teleport fare", draw: search },
+  { start: 5.8, end: 8.8, caption: "Filters: Ctrl-click focuses one kind of marker and dims the rest", draw: filters },
+  { start: 8.4, end: 10.8, caption: "Presets: Explore, Quests, Gather, Hunt, Travel, Minimal", draw: presets },
+  { start: 10.4, end: 13.2, caption: "World pins: this world or all worlds, this character or everyone", draw: pins },
+  { start: 12.8, end: 15.0, caption: "Aethernet guide: \u201cLet Lifestream take me there\u201d", draw: guide },
+];
+const LOC = ["Limsa Lominsa", "Limsa Lominsa Upper Decks"];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+function path(t, pts) { // pts: [time, x, y] ascending
+  if (t <= pts[0][0]) return pts[0].slice(1);
+  for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) {
+    const [t0, x0, y0] = pts[i - 1], [t1, x1, y1] = pts[i], k = ease((t - t0) / (t1 - t0));
+    return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k];
+  }
+  return pts[pts.length - 1].slice(1);
+}
+function click(t, at, x, y) {
+  const k = (t - at) / .35;
+  if (k < 0 || k > 1) return "";
+  return `<div class="click-ring" style="left:${x}px;top:${y}px;transform:scale(${.6 + k * .9});opacity:${1 - k}"></div>`;
+}
+
+function region(t) {
+  const [x, y] = path(t, [[0, 820, 300], [1.9, 492, 482]]);
+  const lit = t > 1.6;
+  const cur = lit ? handCursor(x, y) : arrowCursor(x, y);
+  return mapWindow({ map: "region", lit: lit ? "upperDecks" : null, loc: ["", "La Noscea"],
+    coords: { player: ["--", ""], cursor: [`X ${(10 + x / 400).toFixed(1)}`, `Y ${(14 + y / 400).toFixed(1)}`], time: "ET 14:32" },
+    inner: cur + click(t, 2.4, x, y) });
+}
+
+function search(t) {
+  const s = t - 2.8;
+  const bx = toolbarButtonX(0), by = 36;
+  const typed = "noscea".slice(0, clamp(Math.floor((s - 1.1) / .12), 0, 6));
+  const open = s > .9;
+  const [x, y] = path(s, [[0, 700, 380], [.75, bx, by], [1.6, bx + 4, by + 4], [2.4, 840, 210]]);
+  const art = (a, b) => `linear-gradient(135deg, ${a}, ${b})`;
+  const rows = [
+    { name: "Summerford Farms", detail: "Middle La Noscea", status: "Attuned", fee: "201 gil", art: art("#8fae7a", "#d8cfa0") },
+    { name: "Moraby Drydocks", detail: "Lower La Noscea", status: "Attuned", fee: "285 gil", art: art("#7f9fb0", "#d9c9a0") },
+    { name: "Costa del Sol", detail: "Eastern La Noscea", status: "Not yet attuned", art: art("#6fb0c0", "#f1e2b0") },
+    { name: "Camp Bronze Lake", detail: "Upper La Noscea", status: "Attuned", fee: "378 gil", art: art("#7a9a8a", "#c8b890") },
+  ];
+  const panel = typed.length >= 3 ? searchPanel(220, 66, 740, rows, s > 2.3 ? 0 : -1) : "";
+  return mapWindow({ map: "limsa", search: open ? typed : null, toolbarActive: open ? 0 : null, loc: LOC, coords: !open,
+    inner: limsaMarkers() + player(600, 352) + panel + arrowCursor(x, y) + click(s, .8, bx, by) });
+}
+
+function filters(t) {
+  const s = t - 5.8;
+  const bx = toolbarButtonX(2), by = 36;
+  const px = bx - 166, py = 66;
+  const open = s > .8;
+  const chip = [px + 11 + 8 * 40 - 7 * 40 + 18, py + 11 + 40 + 18]; // Fishing: 9th chip shown -> row 2, column 2
+  const focus = s > 1.9;
+  const states = {};
+  if (focus) for (let i = 0; i < 20; i++) states[i] = i === 13 ? "Normal" : "Quiet";
+  const [x, y] = path(s, [[0, 600, 420], [.6, bx, by], [1.4, chip[0], chip[1]]]);
+  const pop = open ? filterPopover(px, py, states, { hover: s > 1.4 ? 13 : -1, focus: focus ? 13 : -1 }) : "";
+  const tip = focus ? tooltip(px + 312, py + 50, "Fishing", "In focus") : "";
+  const keys = s > 1.6 && s < 2.4 ? `<div class="tooltip" style="left:${x + 22}px;top:${y + 20}px;color:#e8c08d">Ctrl + click</div>` : "";
+  return mapWindow({ map: "limsa", toolbarActive: open ? 2 : null, filterDot: focus, loc: LOC,
+    inner: limsaMarkers(states) + player(600, 352) + pop + tip + keys + arrowCursor(x, y) + click(s, .7, bx, by) + click(s, 1.9, chip[0], chip[1]) });
+}
+
+function presets(t) {
+  const s = t - 8.4;
+  const bx = toolbarButtonX(1), by = 36;
+  const lx = bx - 138;
+  const chosen = s > 1.6;
+  const comboOpen = s > .9 && !chosen;
+  const menu = s > .5 && !chosen ? lensMenu(lx, 66, "Explore", comboOpen ? (s > 1.2 ? "Travel" : "Explore") : null) : "";
+  const travelRow = [lx + 70, 66 + 48 + 4 * 32 + 20];
+  const [x, y] = path(s, [[0, 860, 120], [.45, bx, by], [.85, lx + 120, 84], [1.3, travelRow[0], travelRow[1]], [2.3, 760, 420]]);
+  const st = {};
+  if (chosen) { for (let i = 0; i < 20; i++) st[i] = "Quiet"; [3, 4, 14].forEach(i => st[i] = "Loud"); }
+  return mapWindow({ map: "limsa", toolbarActive: s > .5 && !chosen ? 1 : null, tint: chosen ? PRESET_TINT.Travel : null, loc: LOC,
+    inner: limsaMarkers(st) + player(600, 352) + menu + arrowCursor(x, y) + click(s, .45, bx, by) + click(s, .85, lx + 120, 84) + click(s, 1.55, travelRow[0], travelRow[1]) });
+}
+
+function pins(t) {
+  const s = t - 10.4;
+  const at = [360, 262];
+  const menuOpen = s > .45 && s < 1.25;
+  const editor = s > 1.2;
+  const pinRow = [at[0] + 6 + 110, at[1] + 6 + 6 + 36 + 18];
+  const [x, y] = path(s, [[0, 760, 420], [.35, at[0], at[1]], [.6, at[0], at[1]], [1.0, pinRow[0], pinRow[1]], [1.6, 470, 420], [1.95, 434, 343]]);
+  const checked = s > 2.05;
+  const pin = `<div style="position:absolute;left:${at[0] - 15}px;top:${at[1] - 28}px">${icon("mapPin", "#f0bc59", 30, 2.4)}</div>`;
+  return mapWindow({ map: "limsa", loc: LOC,
+    inner: limsaMarkers() + player(600, 352) + (editor ? pin : "") + (menuOpen ? contextMenu(at[0] + 6, at[1] + 6, s > .95 ? "Add pin here" : null) : "")
+      + (editor ? pinEditor(410, 76, { thisWorld: checked, mine: false, colour: 6, short: true, title: "Meet at the Aftcastle" }) : "")
+      + arrowCursor(x, y) + click(s, .4, at[0], at[1]) + click(s, 1.12, pinRow[0], pinRow[1]) + click(s, 2.0, 434, 343) });
+}
+
+function guide(t) {
+  const s = t - 12.8;
+  const pulse = .5 + .5 * Math.sin(s * 4);
+  const ring = (x, y, r, a, w) => `<div style="position:absolute;left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px;border-radius:50%;border:${w}px solid rgba(184,230,255,${a})"></div>`;
+  const [x, y] = path(s, [[0, 700, 420], [1.0, 640, 178]]);
+  return mapWindow({ map: "limsa", loc: LOC,
+    inner: limsaMarkers() + player(560, 352, 10) + ring(588, 330, 12 + 5 * pulse, .95, 2.5) + ring(800, 300, 13, .55, 1.5)
+      + guidePanel(430, 66, 320) + arrowCursor(x, y) + click(s, 1.6, 640, 178) });
+}
+
+// Only the static mock markup above is written into the page (no outside input).
+window.seekWalkthrough = function (t) {
+  let html = "", caption = "", best = -1;
+  BEATS.forEach((b, i) => {
+    if (t < b.start || t > b.end) return;
+    const fadeIn = i === 0 ? 1 : clamp((t - b.start) / .4, 0, 1);
+    const fadeOut = i === BEATS.length - 1 ? 1 : clamp((b.end - t) / .4, 0, 1);
+    const a = Math.min(fadeIn, fadeOut);
+    html += `<div class="scene" style="opacity:${a}">${b.draw(t)}</div>`;
+    if (a >= .5 || best < 0) { caption = b.caption; best = i; }
+  });
+  document.getElementById("stage").innerHTML = html;
+  document.getElementById("caption").textContent = caption;
+};
+seekWalkthrough(0);
+</script>
+</body></html>
