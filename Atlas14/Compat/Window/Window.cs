@@ -31,8 +31,6 @@ public abstract class Window : Dalamud.Interface.Windowing.Window {
     public IDalamudPluginInterface PluginInterface { get; set; } = null!;
     public WindowManager ParentWindowManager { get; set; } = null!;
 
-    public string? AdditionalInfoTooltip { get; set; }
-
     public WindowFlags WindowFlags { get; set; }
 
     protected Window(string windowName, Vector2 size, bool fixedSize = false) : base(windowName) {

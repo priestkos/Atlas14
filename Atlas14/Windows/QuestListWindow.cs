@@ -21,8 +21,8 @@ public class QuestListWindow : Window {
         new UnacceptedQuestsTabItem(),
     ]);
 
-    public QuestListWindow() : base("Atlas14 Quest List Window", new Vector2(300.0f, 500.0f)) {
-        AdditionalInfoTooltip = "Current zone only";
+    // The "?" title-bar hint ("Current zone only") is gone; the title carries it. ### keeps the window id unchanged.
+    public QuestListWindow() : base("Quests in this zone###Atlas14 Quest List Window", new Vector2(300.0f, 500.0f)) {
     }
 
     protected override void DrawContents() {

@@ -83,19 +83,6 @@ public class WindowManager : IDisposable {
 
         pluginInterface.Inject(window);
 
-        // KamiLib's info button: a "?" that only shows the window's AdditionalInfoTooltip on hover. Added only to
-        // windows that have one, so no window shows a "?" that does nothing.
-        if (window.AdditionalInfoTooltip is { Length: > 0 })
-            window.TitleBarButtons.Add(new TitleBarButton {
-            Icon = FontAwesomeIcon.Question,
-            ShowTooltip = () => {
-                if (window.AdditionalInfoTooltip is { } info)
-                    ImGui.SetTooltip(info);
-            },
-            IconOffset = new Vector2(3.0f, 1.0f),
-            Priority = -1,
-        });
-
         if (window.WindowFlags.HasFlag(WindowFlags.OpenImmediately)) {
             var isLoggedIn = ClientState.IsLoggedIn;
             var requiresLoggedIn = window.WindowFlags.HasFlag(WindowFlags.RequireLoggedIn);
