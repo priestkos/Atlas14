@@ -7,17 +7,6 @@ namespace Atlas14.Rendering;
 public sealed partial class MapAssistance {
     private const float PanelPadding = 12;
 
-    internal static Vector2 ConstrainPanel(Vector2 position, Vector2 size) {
-        var (min, max) = Classes.MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-        if (MapDrawContext.Current.Config.MapCircle) {
-            var inset = (max - min) * .14644661f;
-            min += inset;
-            max -= inset;
-        }
-        var margin = new Vector2(AtlasTheme.Inset * AtlasTheme.ChromeScale);
-        return Vector2.Clamp(position, min + margin, Vector2.Max(min + margin, max - size - margin));
-    }
-
     internal void Panel(string id, Vector2 pos, Vector2 size, Action content, bool scroll = false,
         bool interactive = true, Vector2? pivot = null, bool mousePassthrough = false,
         float padding = PanelPadding, bool resetScroll = false, bool fadeScrollbar = true, bool flattenNavigation = false) {

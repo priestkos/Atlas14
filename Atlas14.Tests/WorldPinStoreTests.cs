@@ -36,6 +36,11 @@ public class PinRuleTests {
         Assert.True(PinRules.ShowsOnMap(ward, 213, new PinPlace(339, 91, 4, Me)));
         Assert.False(PinRules.ShowsOnMap(ward, 213, new PinPlace(339, 91, 5, Me)));
     }
+    // Moved from the tests of PinVisibility, an unused duplicate of these rules removed in the sweep
+    [Fact] public void NoWardPinShowsInEveryWard() =>
+        Assert.True(PinRules.ShowsOnMap(Pin(territory: 339), 213, new PinPlace(339, 91, 7, Me)));
+    [Fact] public void EveryonePinIgnoresCharacter() =>
+        Assert.True(PinRules.ShowsHere(Pin(), Here with { CharacterHash = null }));
 
     [Fact]
     public void ScopedThisWorldUsesTheCurrentWorldForANewPin() {

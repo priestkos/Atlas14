@@ -8,7 +8,6 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Atlas14.Compat.Window;
 using Atlas14.Data;
-using Atlas14.Extensions;
 using Atlas14.Rendering;
 
 namespace Atlas14.Windows;

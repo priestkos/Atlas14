@@ -37,15 +37,6 @@ public sealed partial class SettingsLayout {
             Array.ConvertAll(card.MultiIds ?? [], id => Array.Find(MultiSelects, multi => multi.Id == id)
                 ?? throw new InvalidOperationException("Essentials multi-select not in the catalog: " + id))));
 
-    internal static (string Title, SettingsEntry[] Entries)[] EssentialEntries() =>
-        Array.ConvertAll(ResolveEssentials(), card => (card.Card.Title, card.Entries));
-
-    internal static (string Title, SettingsPreset[] Presets)[] EssentialPresets() =>
-        Array.ConvertAll(ResolveEssentials(), card => (card.Card.Title, card.Presets));
-
-    internal static (string Title, SettingsMultiSelect[] MultiSelects)[] EssentialMultiSelects() =>
-        Array.ConvertAll(ResolveEssentials(), card => (card.Card.Title, card.MultiSelects));
-
     private bool DrawEssentials(SystemConfig config, float scale) {
         var cards = ResolveEssentials();
         var changed = false;

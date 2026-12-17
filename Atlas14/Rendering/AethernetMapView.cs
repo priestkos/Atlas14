@@ -14,7 +14,6 @@ public sealed class AethernetMapView {
     private float width, target;
 
     public bool Active => active;
-    public float TargetWidth => target;
     public float Width => width;
 
     public void Reset() => active = false;

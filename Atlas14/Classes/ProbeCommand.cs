@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Atlas14.Compat.CommandManager;
 using Atlas14.Pins;
@@ -19,7 +18,6 @@ internal sealed class ProbeCommand : IDisposable {
     // Lifestream registers its IPC with ECommons EzIPC.Init(this), whose prefix is the plugin's internal name: that
     // is inferred from the ECommons default, which is why the probe calls one harmless query to confirm it.
     internal const string LifestreamBusy = "Lifestream.IsBusy";
-    private const int MaxFiles = 5000;
 
     [PluginService] private IChatGui ChatGui { get; set; } = null!;
     [PluginService] private IPlayerState PlayerState { get; set; } = null!;

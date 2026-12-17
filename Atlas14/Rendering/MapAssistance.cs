@@ -9,7 +9,6 @@ namespace Atlas14.Rendering;
 
 public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlaces places, Func<bool> canTravel,
     Func<string>? blockedReason = null) {
-    public ITravelProvider Provider => available ? provider : NullTravelProvider.Instance;
 
     public ITravelPlaces Places => places;
 
@@ -197,8 +196,6 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
         pending = null;
         return Message = TeleportFare.Changed;
     }
-
-    public static string Route(PlaceEntry place) => place.Subtitle + " > " + place.Name;
 
     internal bool DrawCompactTravel(IMapWindowHost host) {
         if (!host.Config.IsAtlas || MapDrawContext.Current.IsPvP || !host.Renderer.ViewportReady)

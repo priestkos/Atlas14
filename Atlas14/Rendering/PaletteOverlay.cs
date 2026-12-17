@@ -42,9 +42,6 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
     private int questFilter, searchedQuestFilter = -1;
     private readonly int[] questCounts = new int[questFilters.Length];
     private readonly Vector4[] questChipBounds = new Vector4[questFilters.Length];
-    public QuestBucket? SelectedQuestBucket => questFilters[questFilter];
-    public IReadOnlyList<int> QuestCounts => questCounts;
-    public IReadOnlyList<Vector4> QuestChipBounds => questChipBounds;
     private readonly Dictionary<string, long> recent = new();
     private string query = "", searched = "", message = "";
     private string queryInputId = "##place-query";
@@ -144,8 +141,6 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
     private int browserSelection;
     private PlaceResult?[] nearby = new PlaceResult?[NearbyCards.Length];
     private string?[] nearbyTitles = new string?[NearbyCards.Length];
-    public uint? BrowsedExpansion => expansion;
-    public int BrowserSelection => browserSelection;
     public IReadOnlyList<PaletteExpansion> Expansions => expansions;
     public Vector2 FirstResultCenter { get; private set; }
     public Vector2 ConfirmationCenter { get; private set; }

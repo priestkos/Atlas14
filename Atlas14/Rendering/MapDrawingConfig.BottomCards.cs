@@ -16,11 +16,4 @@ public partial class MapDrawingConfig {
     public LocationPlacement LocationPlacement = LocationPlacement.Floating;
     public bool LocationAnchorExplicit;
     public bool CoordinateAnchorExplicit;
-    public void ResetBottomCards() {
-        LocationCardShows = LocationCardContent.ZoneAndArea;
-        CoordinatesShow = CoordinateContent.Both;
-        LocationPlacement = LocationPlacement.Floating;
-        LocationAnchor = CoordinateAnchor = ChromeAnchor.BottomCenter;
-        LocationAnchorExplicit = CoordinateAnchorExplicit = false;
-    }
 }

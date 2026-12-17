@@ -105,7 +105,7 @@ public partial class MapRenderer {
             questName ??= "";
             fateName ??= "";
             var hunting = enemyHunting.Contains(npc.NameId);
-            enemies.Draw(center, context.GlobalScale, context.Config.AccentColor, questName.Length > 0 || fateName.Length > 0 || hunting, engaged, context.Config);
+            enemies.Draw(center, context.GlobalScale, questName.Length > 0 || fateName.Length > 0 || hunting, engaged, context.Config);
             var distance = Vector2.DistanceSquared(center, ImGui.GetMousePos());
             if (distance < nearest) {
                 nearest = distance;

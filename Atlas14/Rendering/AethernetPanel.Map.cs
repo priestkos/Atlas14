@@ -48,18 +48,11 @@ public sealed partial class AethernetPanel {
     public uint MapShown { get; private set; }
     public AethernetMapState MapState { get; private set; }
     public Vector4 MapCrop { get; private set; }
-    public uint MapHoverId => paneHoverId;
-    public string GuideLabelText => guideLabel.Bounds.Z > guideLabel.Bounds.X ? guideLabel.Drawn : "";
-    public Vector4 GuideLabelBounds => guideLabel.Bounds;
-    public string LitLabelText => litLabel.Bounds.Z > litLabel.Bounds.X ? litLabel.Drawn : "";
-    public Vector4 LitLabelBounds => litLabel.Bounds;
     public DrawTexture MapTexture { get; private set; }
     public uint MapGuideDrawn { get; private set; }
     public uint MapLitId { get; private set; }
     public IReadOnlyList<MapMarkerBounds> MapMarkers => drawnMarkers;
     public Vector4 MapDefaultCrop { get; private set; }
-    public bool MapViewMoved => mapView.Active;
-    public bool MapDragging => dragging;
     public Vector4 MapResetBounds { get; private set; }
 
     public static float ColumnWidth(float scale) => (Width - 2 * Pad) * scale;

@@ -95,20 +95,5 @@ public static partial class WindowEdgeZones {
         _ => Vector2.Zero,
     };
 
-    public static (Vector2 Min, Vector2 Max) Rectangle(WindowEdgeZone zone, Vector2 min, Vector2 max, float scale) {
-        var (corner, band) = Metrics(max - min, scale);
-        return zone switch {
-            WindowEdgeZone.MoveNorth => (new(min.X + corner, min.Y), new(max.X - corner, min.Y + band)),
-            WindowEdgeZone.MoveSouth => (new(min.X + corner, max.Y - band), new(max.X - corner, max.Y)),
-            WindowEdgeZone.MoveWest => (new(min.X, min.Y + corner), new(min.X + band, max.Y - corner)),
-            WindowEdgeZone.MoveEast => (new(max.X - band, min.Y + corner), new(max.X, max.Y - corner)),
-            WindowEdgeZone.CornerNW => (min, min + new Vector2(corner)),
-            WindowEdgeZone.CornerNE => (new(max.X - corner, min.Y), new(max.X, min.Y + corner)),
-            WindowEdgeZone.CornerSE => (max - new Vector2(corner), max),
-            WindowEdgeZone.CornerSW => (new(min.X, max.Y - corner), new(min.X + corner, max.Y)),
-            _ => (Vector2.Zero, Vector2.Zero),
-        };
-    }
-
     private static bool Finite(Vector2 v) => float.IsFinite(v.X) && float.IsFinite(v.Y);
 }

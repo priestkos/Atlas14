@@ -24,7 +24,7 @@ needed by Gratis was copied into Atlas14/Compat, with small one-call helpers
 inlined at their call sites. Its original license is retained unchanged in
 licenses/KamiLib-LICENSE. Existing authorship and license notices remain applicable.
 
-Geist (Regular, Medium, SemiBold) and Geist Mono Regular, by Vercel, are
+Geist Regular, by Vercel, is
 bundled from the official v1.8.2 release under the SIL Open Font License 1.1:
 https://github.com/vercel/geist-font/releases/tag/v1.8.2
 The complete license and copyright notice are in Atlas14/Assets/Fonts/OFL.txt.

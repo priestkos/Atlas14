@@ -84,12 +84,6 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         deleteConfirm.Clear();
     }
 
-    public void EditText(string newTitle, string newNote, int newColour) {
-        title = newTitle;
-        note = newNote;
-        colour = newColour;
-    }
-
     public PinChange SaveEditor() {
         if (Draft == null)
             return PinChange.Invalid;

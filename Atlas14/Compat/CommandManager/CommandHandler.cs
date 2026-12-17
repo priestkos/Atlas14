@@ -16,7 +16,6 @@
 */
 
 using System.Linq;
-using Dalamud.Plugin.Services;
 using Dalamud.Utility;
 
 namespace Atlas14.Compat.CommandManager;

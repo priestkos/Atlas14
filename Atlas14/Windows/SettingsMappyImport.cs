@@ -41,8 +41,6 @@ public static class MappyImport {
 
     private static readonly HashSet<string> AllowedSet = new(Allowed.SelectMany(g => g.Keys));
 
-    public static IEnumerable<string> AllowedKeys => AllowedSet;
-
     public static string? SourcePath() {
         try {
             var own = ConfigDirectory();

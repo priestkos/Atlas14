@@ -1,5 +1,4 @@
-﻿using System.Linq;
-using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+﻿using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Dalamud.Utility;
 using Atlas14.Extensions;
 

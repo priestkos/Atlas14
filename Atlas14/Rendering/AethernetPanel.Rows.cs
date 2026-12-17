@@ -143,7 +143,6 @@ public sealed partial class AethernetPanel {
     }
 
     private AethernetEntry? DrawList(Vector2 size, float s, double now) {
-        var context = MapDrawContext.Current;
         AethernetEntry? hovered = null;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, Vector2.Zero);

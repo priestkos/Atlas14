@@ -119,8 +119,6 @@ public sealed partial class SettingsLayout {
     internal static (int Tab, int Sub) Home(string section, string group) =>
         Homes.TryGetValue(section + "/" + group, out var home) ? home : SectionHome(section);
 
-    internal static bool HasHome(string section, string group) => Homes.ContainsKey(section + "/" + group);
-    internal static IReadOnlyCollection<string> HomeKeys => Homes.Keys;
 
     public int SelectedTab;
     private readonly int[] chosenSubTab = new int[Tabs.Length];
@@ -135,13 +133,6 @@ public sealed partial class SettingsLayout {
             caches[i] = new();
         return caches;
     }
-
-    public int SelectedSubTab {
-        get => chosenSubTab[SelectedTab];
-        set => chosenSubTab[SelectedTab] = value;
-    }
-
-    public int SubTabOf(int tab) => chosenSubTab[tab];
 
     public void SelectTab(int tab, int sub = -1) {
         SelectedTab = Math.Clamp(tab, 0, Tabs.Length - 1);

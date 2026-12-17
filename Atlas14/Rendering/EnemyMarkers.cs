@@ -19,7 +19,7 @@ public sealed class EnemyMarkers {
         targetable && combatant && hostile && !dummy && hp > 0 && float.IsFinite(distanceSquared)
         && distanceSquared < 22500;
 
-    public bool Draw(Vector2 center, float scale, Vector4 accent, bool needed, bool engaged = false,
+    public bool Draw(Vector2 center, float scale, bool needed, bool engaged = false,
         MapDrawingConfig? config = null) {
         if (!Enabled || Shown >= MarkerLimit || !float.IsFinite(center.X) || !float.IsFinite(center.Y))
             return false;

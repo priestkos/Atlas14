@@ -174,7 +174,7 @@ public sealed class SharedFatePanel {
         var parent = ImGui.GetWindowDrawList();
         var alpha = context.Chrome.ControlsAlpha(host.Config);
         if (alpha * ImGui.GetStyle().Alpha >= .05f)
-            DrawToggle(parent, host, alpha, s);
+            DrawToggle(parent, alpha, s);
         Opacity = UiMotion.Visibility(ImGui.GetID("##shared-fate-panel-visibility-" + motionEpoch), IsOpen);
         var avoided = (corner with { Panel = panel }).AvoidChrome(MapToolbarDrawing.LastBounds, MapWindowDrawing.TitleBounds,
             MapWindowDrawing.CoordinateBounds, s);
@@ -213,7 +213,7 @@ public sealed class SharedFatePanel {
         finally { ImGui.EndChild(); ImGui.PopStyleVar(6); ImGui.PopStyleColor(3); }
     }
 
-    private void DrawToggle(ImDrawListPtr parent, IMapWindowHost host, float alpha, float s) {
+    private void DrawToggle(ImDrawListPtr parent, float alpha, float s) {
         using var fade = FrameScopes.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * alpha, true);
         var min = new Vector2(toggle.X, toggle.Y);
         var size = new Vector2(toggle.Z - toggle.X, toggle.W - toggle.Y);

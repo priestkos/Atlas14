@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Numerics;
-using System.Text;
 using Atlas14.Controllers;
 using Atlas14.Pins;
 
@@ -100,7 +98,6 @@ public sealed class PinStore {
         var clean = Sanitize(pin);
         return pins.ContainsKey(clean.Id) || pins.Values.Any(p => Equivalent(p, clean));
     }
-    public bool Has(Guid id) => pins.ContainsKey(id);
     internal bool IsCurrent(UserPin pin) => pins.TryGetValue(pin.Id, out var saved) && saved == pin;
 
     public PinChange Put(UserPin raw) {

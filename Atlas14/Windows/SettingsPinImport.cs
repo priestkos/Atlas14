@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using Atlas14.Controllers;
-using Atlas14.Data;
 using Atlas14.Pins;
 using Atlas14.Rendering;
 using Dalamud.Bindings.ImGui;
@@ -19,7 +18,7 @@ internal static class PinImportPanel {
     private static Guid armed;
     private static string status = "";
 
-    public static bool Draw(SystemConfig config) {
+    public static bool Draw() {
         var store = TravelIntegration.Assistance.PinLayer?.Store;
         if (store == null) {
             ImGui.TextDisabled("Pins are not ready yet.");

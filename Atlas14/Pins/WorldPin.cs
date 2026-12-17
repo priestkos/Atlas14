@@ -51,24 +51,6 @@ public sealed record WorldPin {
 /// <summary>Where the player is now, as the visibility rule needs it.</summary>
 public readonly record struct PinPlace(uint TerritoryId, uint WorldId, sbyte WardId, string? CharacterHash);
 
-public static class PinVisibility {
-    /// <summary>
-    /// True when <paramref name="pin"/> belongs on the map of <paramref name="place"/>: same territory, the world
-    /// matches unless the pin is for all worlds, the ward matches unless the pin has none, and the pin is the
-    /// current character's or everyone's. Same rules as WukLamark's map service.
-    /// </summary>
-    public static bool Shows(WorldPin pin, PinPlace place) {
-        if (pin.TerritoryId != place.TerritoryId)
-            return false;
-        if (pin.WorldScope == PinWorldScope.ThisWorld && pin.WorldId != place.WorldId)
-            return false;
-        if (pin.WardId >= 0 && pin.WardId != place.WardId)
-            return false;
-        return pin.Owner == PinOwner.Everyone
-            || (place.CharacterHash is { Length: > 0 } hash && string.Equals(pin.OwnerHash, hash, StringComparison.Ordinal));
-    }
-}
-
 public static class CharacterHash {
     /// <summary>
     /// Atlas14's own owner key for "Mine" pins: the first 16 hex digits of SHA-256 over <c>"Atlas14:" + content id</c>.

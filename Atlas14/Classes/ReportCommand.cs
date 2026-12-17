@@ -28,11 +28,6 @@ internal sealed class ReportCommand : IDisposable {
         Service.PluginInterface.UiBuilder.Draw += OnDraw;
     }
 
-    private string BuildText() {
-        TextDrawing.SampleDiagnostics();
-        return DiagnosticReport.Build(new Context(logs));
-    }
-
     private void OnDraw() {
         if (!pending || disposed)
             return;

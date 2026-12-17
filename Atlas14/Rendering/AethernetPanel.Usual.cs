@@ -21,7 +21,6 @@ public sealed partial class AethernetPanel {
     private int usualHoverKey = -1;
     private string usualHoverText = "";
 
-    public IReadOnlyList<UsualDrawn> UsualMarkersDrawn => usualDrawn;
     public UsualMarker? UsualHover { get; private set; }
     public string UsualLabel { get; private set; } = "";
     public Vector4 UsualLabelBounds { get; private set; }

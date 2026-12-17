@@ -34,10 +34,6 @@ public sealed class MarkerBatch {
     public int DistanceChecks { get; private set; }
     public int DissolvedClusters { get; private set; }
 
-    internal bool IsStandalone(int index) => entries[index].Root == index && entries[index].Count == 1;
-    internal int RootOf(int index) => entries[index].Root;
-    internal int CountAt(int index) => entries[index].Count;
-    internal bool ClusterOverlapsProtected(int index) => OverlapsProtected(entries[index].Center, BadgeHalfSize);
 
     private static string[] BuildCounts() {
         var values = new string[4097];

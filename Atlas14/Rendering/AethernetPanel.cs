@@ -62,9 +62,7 @@ public sealed partial class AethernetPanel {
     public AethernetView View => view;
     public string Query => query;
     public string Message => message;
-    public bool IsDismissed => dismissed;
     public bool Busy => !double.IsNaN(sentAt);
-    public bool KeyboardCaptured => swallowEscape;
     public int Chosen { get; private set; }
     public Vector4 WindowBounds { get; private set; }
     public Vector4 CloseBounds { get; private set; }
@@ -75,10 +73,6 @@ public sealed partial class AethernetPanel {
     public int HeadingsDrawn { get; private set; }
     public int SelectedIndex => hasSelection ? AethernetModel.Find(view, selectedId) : -1;
     public bool IsLit => lit;
-    public uint LitId => litId;
-
-    public static bool IsEligible(MapDrawingConfig config, bool isPvP, IAethernetSource source) =>
-        config.UseAethernetWindow && config.IsAtlas && !isPvP && source.Open && source.Snapshot is not null;
 
     public static void PushStyle() {
         var s = LayoutScale(ImGui.GetMainViewport().Size);
@@ -113,7 +107,7 @@ public sealed partial class AethernetPanel {
         return new(MathF.Round((display.X - size.X) / 2), MathF.Round(MathF.Max(0, (display.Y - size.Y) / 2)));
     }
 
-    public bool Update(MapDrawingConfig config, bool isPvP, double now) {
+    public bool Update(MapDrawingConfig config, bool isPvP) {
         swallowEscape &= ImGui.IsKeyDown(ImGuiKey.Escape);
         if (swallowEscape)
             ImGui.SetNextFrameWantCaptureKeyboard(true);
@@ -313,7 +307,7 @@ public sealed partial class AethernetPanel {
     private AethernetEntry? Target(AethernetEntry? hovered) =>
         hovered ?? (hasSelection && SelectedIndex is >= 0 and var i ? view.Choosable[i].Entry : null);
 
-    public void Draw(MapDrawingConfig config, double now) {
+    public void Draw(double now) {
         suppressChoice = Busy;
         Refresh();
         if (Busy && now - sentAt > SendTimeout) {

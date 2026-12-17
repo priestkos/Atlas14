@@ -12,7 +12,6 @@ public sealed class MapFrameTrace {
     public int MotionAdvances { get; private set; }
     public int IdCollisions { get; private set; }
     public int DuplicateChrome { get; private set; }
-    public int WidgetCount => widgets.Count;
     public void BeginFrame(int value) {
         if (frame == value)
             return;

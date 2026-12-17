@@ -20,7 +20,6 @@ public static class LocationMenuDrawing {
     private const string Popup = "Atlas_Location_Menu";
     private const float UpSize = 28, UpInset = AtlasTheme.Gap;
     private static string upName = "", upTooltip = "";
-    private static Vector4 upBounds;
     private static readonly Dictionary<string, long> Recent = new();
     private static MapDrawContext? context;
     private static int frame = -2, serial, revision = -1;
@@ -42,7 +41,6 @@ public static class LocationMenuDrawing {
     public static IReadOnlyList<PlaceResult> Results => results;
     public static string Query => query;
     public static Vector4 CardBounds { get; private set; }
-    public static Vector4 UpBounds => Current ? upBounds : Vector4.Zero;
     public static Vector4 PopoverBounds { get; private set; }
     public static Vector4 SearchBounds { get; private set; }
     private static bool Current => ReferenceEquals(context, MapDrawContext.Current)
@@ -67,7 +65,7 @@ public static class LocationMenuDrawing {
         if (frame == ImGui.GetFrameCount() && ReferenceEquals(context, MapDrawContext.Current))
             return;
         frame = -2;
-        CardBounds = PopoverBounds = SearchBounds = upBounds = default;
+        CardBounds = PopoverBounds = SearchBounds = default;
         rows.Clear();
         open = focus = closing = cardPressed = false;
     }
@@ -85,7 +83,7 @@ public static class LocationMenuDrawing {
         closing = cardPressed = false;
         swallowEscape &= ImGui.IsKeyDown(ImGuiKey.Escape);
         CardBounds = card;
-        PopoverBounds = SearchBounds = upBounds = Vector4.Zero;
+        PopoverBounds = SearchBounds = Vector4.Zero;
         rows.Clear();
         if (!current.Config.IsAtlas || current.IsPvP || current.LocationMenu is not { } source) {
             open = false;
@@ -112,7 +110,6 @@ public static class LocationMenuDrawing {
                 cardPressed = ImGui.IsItemActive();
                 ImGui.PopID();
                 ImGui.PopStyleVar();
-                upBounds = new(at.X, at.Y, at.X + size.X, at.Y + size.Y);
                 ImGui.SetCursorScreenPos(origin);
             }
         }

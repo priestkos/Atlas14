@@ -44,6 +44,4 @@ public sealed partial class PlaceIndexGame {
         }
     }
 
-    public static uint WeatherComparisonHook(long unix, IReadOnlyList<(byte Rate, uint WeatherId)> rates) =>
-        WeatherForecast.Pick(rates, WeatherForecast.Target(unix));
 }

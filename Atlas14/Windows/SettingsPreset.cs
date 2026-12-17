@@ -56,13 +56,6 @@ public sealed class SettingsPreset {
         return Custom;
     }
 
-    public int Matching(SystemConfig config) {
-        var count = 0;
-        foreach (var matcher in matchers)
-            count += matcher(config) ? 1 : 0;
-        return count;
-    }
-
     public void Apply(SystemConfig config, int choice) {
         foreach (var (entry, value) in writes[choice])
             entry.Set(config, value);

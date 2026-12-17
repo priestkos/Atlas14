@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;

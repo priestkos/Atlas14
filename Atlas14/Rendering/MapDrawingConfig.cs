@@ -29,8 +29,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public bool SpotlightGuideLine = true;
     public bool SpotlightHideOthers = true;
 
-    public void ResetViewport() => ScaleWithFrame = ClampToMap = FitSmallRoomsToContent = true;
-
     public MarkerSettings Markers = new();
     public string ActiveLens = "Explore";
     public global::System.Collections.Generic.List<Lens> CustomLenses = [];
@@ -49,10 +47,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
 
     public bool ReduceMotion = false;
     public MotionSettings Motion = new();
-    public void ResetMotion() {
-        ReduceMotion = false;
-        Motion = new MotionSettings();
-    }
 
     public int VisualStyle = 0;
     public int MarkerStyle = 1;
@@ -90,37 +84,13 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public ChromeAnchor CoordinateAnchor = ChromeAnchor.BottomCenter;
     public ChromeAnchor TravelCardAnchor = ChromeAnchor.TopCenter;
 
-    public void ResetChromeLayout() {
-        ChromeScale = 1;
-        RestoreOpacityOnHover = false;
-        ToolbarAnchor = ChromeAnchor.TopCenter;
-        ToolbarAnchorExplicit = false;
-        FilterBarAnchor = ChromeAnchor.BottomLeft;
-        ResetBottomCards();
-        TravelCardAnchor = ChromeAnchor.TopCenter;
-    }
-
-    public void ResetChromeVisibility() {
-        var defaults = new MapDrawingConfig();
-        AutoHideChrome = defaults.AutoHideChrome;
-        ChromeIdleDelay = defaults.ChromeIdleDelay;
-        ChromeFadeDurationMs = defaults.ChromeFadeDurationMs;
-        ChromeTitleMinAlpha = defaults.ChromeTitleMinAlpha;
-        ChromeControlsMinAlpha = defaults.ChromeControlsMinAlpha;
-        PinChrome = defaults.PinChrome;
-        ResetChromeLayout();
-    }
-
     public bool NeutralFrame = true;
     public FramePreset FramePreset = FramePreset.Hairline;
-    public void ResetFramePreset() => FramePreset = global::Atlas14.Rendering.FramePreset.Hairline;
     public float FlatCornerRadius = 12;
     public bool CompactTitle = true;
-    public bool StyledCoordinates = true;
     public int FrameFont = 0;
     public bool FeatherEnabled = false;
     public float FeatherWidth = 25;
-    [JsonIgnore] public string FeatherShape => MapCircle ? "Circle" : "Rounded rectangle";
     public bool RingEnabled = true;
     public float RingThickness = 5.9f;
     public Vector4 RingColorA = new(.943128f, .151973f, .151973f, .12f);
@@ -138,30 +108,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public float GlassHighlight = .21f;
     public bool GlassGrain = false;
     public float GlassGrainIntensity = .028f;
-
-    public void ResetFrameMaterials() {
-        var defaults = new MapDrawingConfig();
-        ResetFramePreset();
-        FeatherEnabled = defaults.FeatherEnabled;
-        FeatherWidth = defaults.FeatherWidth;
-        RingEnabled = defaults.RingEnabled;
-        RingThickness = defaults.RingThickness;
-        RingColorA = defaults.RingColorA;
-        RingColorB = defaults.RingColorB;
-        RingAccentColor = defaults.RingAccentColor;
-        RingAngle = defaults.RingAngle;
-        RingSweepWidth = defaults.RingSweepWidth;
-        RingIntensity = defaults.RingIntensity;
-        RingRotate = defaults.RingRotate;
-        RingRotationSpeed = defaults.RingRotationSpeed;
-        GlassEnabled = defaults.GlassEnabled;
-        GlassBlur = defaults.GlassBlur;
-        GlassBlurRadius = defaults.GlassBlurRadius;
-        GlassTintOpacity = defaults.GlassTintOpacity;
-        GlassHighlight = defaults.GlassHighlight;
-        GlassGrain = defaults.GlassGrain;
-        GlassGrainIntensity = defaults.GlassGrainIntensity;
-    }
 
     [JsonIgnore] public bool IsAtlas => VisualStyle == 0;
     [JsonIgnore] public bool UseCustomWindowChrome => HideWindowFrame || (IsAtlas && NeutralFrame);

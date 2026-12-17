@@ -5,7 +5,6 @@ using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Atlas14.Compat.Classes;
 using Atlas14.Compat.Extensions;
-using Atlas14.Classes;
 using MapType = FFXIVClientStructs.FFXIV.Client.UI.Agent.MapType;
 
 namespace Atlas14.Controllers;

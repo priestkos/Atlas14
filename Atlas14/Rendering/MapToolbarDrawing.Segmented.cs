@@ -1,7 +1,6 @@
 using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Atlas14.Classes;
 
 namespace Atlas14.Rendering;
 

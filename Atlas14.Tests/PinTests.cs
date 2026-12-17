@@ -4,32 +4,6 @@ using Xunit;
 
 namespace Atlas14.Tests;
 
-public class PinVisibilityTests {
-    private static readonly PinPlace Home = new(TerritoryId: 132, WorldId: 91, WardId: -1, CharacterHash: "AAAA");
-
-    private static WorldPin Pin(PinWorldScope scope = PinWorldScope.ThisWorld, PinOwner owner = PinOwner.Everyone,
-        uint territory = 132, uint world = 91, sbyte ward = -1, string? hash = "AAAA") =>
-        new() { TerritoryId = territory, WorldId = world, WorldScope = scope, Owner = owner, WardId = ward, OwnerHash = hash };
-
-    [Fact] public void ThisWorldPinShowsOnItsWorld() => Assert.True(PinVisibility.Shows(Pin(), Home));
-    [Fact] public void ThisWorldPinHiddenOnAnotherWorld() => Assert.False(PinVisibility.Shows(Pin(), Home with { WorldId = 72 }));
-    [Fact] public void AllWorldsPinShowsOnAnotherWorld() => Assert.True(PinVisibility.Shows(Pin(PinWorldScope.AllWorlds), Home with { WorldId = 72 }));
-    [Fact] public void OtherTerritoryHiddenEvenForAllWorlds() => Assert.False(PinVisibility.Shows(Pin(PinWorldScope.AllWorlds, territory: 133), Home));
-    [Fact] public void WardPinOnlyInItsWard() {
-        Assert.True(PinVisibility.Shows(Pin(ward: 3), Home with { WardId = 3 }));
-        Assert.False(PinVisibility.Shows(Pin(ward: 3), Home with { WardId = 4 }));
-        Assert.False(PinVisibility.Shows(Pin(ward: 3), Home));
-    }
-    [Fact] public void NoWardPinShowsInEveryWard() => Assert.True(PinVisibility.Shows(Pin(), Home with { WardId = 7 }));
-    [Fact] public void MinePinOnlyForItsCharacter() {
-        Assert.True(PinVisibility.Shows(Pin(owner: PinOwner.Mine), Home));
-        Assert.False(PinVisibility.Shows(Pin(owner: PinOwner.Mine), Home with { CharacterHash = "BBBB" }));
-        Assert.False(PinVisibility.Shows(Pin(owner: PinOwner.Mine), Home with { CharacterHash = null }));
-        Assert.False(PinVisibility.Shows(Pin(owner: PinOwner.Mine, hash: null), Home with { CharacterHash = null }));
-    }
-    [Fact] public void EveryonePinIgnoresCharacter() => Assert.True(PinVisibility.Shows(Pin(), Home with { CharacterHash = null }));
-}
-
 public class CharacterHashTests {
     // Expected values computed outside .NET: Python hashlib.sha256(("Atlas14:" + str(id)).encode()).hexdigest()[:16].upper()
     [Theory]

@@ -24,8 +24,6 @@ public static class Sightseeing {
     }
 
     public static int MinuteFromHhmm(int time) => time / 100 * 60 + time % 100;
-    public static bool InWindow(int minute, int min, int max) => min == max
-        || (min < max ? minute >= min && minute < max : minute >= min || minute < max);
     public static string WindowText(int min, int max) => min == max ? "Available at any ET"
         : $"Available ET {min / 60:00}:{min % 60:00}-{max / 60:00}:{max % 60:00}";
     public static IEnumerable<PlaceEntry> Entries(IEnumerable<SightseeingRow> rows, uint territory,

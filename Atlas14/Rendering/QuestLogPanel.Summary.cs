@@ -8,8 +8,6 @@ namespace Atlas14.Rendering;
 public sealed partial class QuestLogPanel {
     private readonly List<Vector4> rewardBounds = [];
     private readonly ItemTooltipDrawing itemTooltip = new();
-    public IReadOnlyList<Vector4> RewardBounds => rewardBounds;
-    public Vector4 RewardMenuBounds => itemTooltip.MenuBounds;
     private const string AbandonLabel = "Abandon", ConfirmLabel = "Confirm abandon";
 
     private readonly record struct Footer(string MapLabel, bool ShowNote, float MapWidth, float AbandonWidth,

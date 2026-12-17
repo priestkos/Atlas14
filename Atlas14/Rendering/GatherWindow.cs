@@ -6,7 +6,6 @@ namespace Atlas14.Rendering;
 public readonly record struct GatherSlot(int StartHhmm, int DurationEtMinutes);
 
 public static class GatherWindow {
-    public const int NoWindow = 65535;
 
     public const int RarePopDurationEtMinutesPerUnit = 1;
 

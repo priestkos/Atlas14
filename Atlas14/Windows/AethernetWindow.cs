@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
@@ -30,7 +29,7 @@ public sealed class AethernetWindow : Window {
     public bool Showing { get; private set; }
 
     public override void PreOpenCheck() {
-        Showing = Panel.Update(System.SystemConfig, MapDrawContext.Current.IsPvP, ImGui.GetTime());
+        Showing = Panel.Update(System.SystemConfig, MapDrawContext.Current.IsPvP);
         IsOpen = Showing;
     }
 
@@ -56,7 +55,7 @@ public sealed class AethernetWindow : Window {
         theme = null;
     }
 
-    protected override void DrawContents() => Panel.Draw(System.SystemConfig, ImGui.GetTime());
+    protected override void DrawContents() => Panel.Draw(ImGui.GetTime());
 
     public void Release() {
         Panel.Release();

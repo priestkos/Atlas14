@@ -78,7 +78,7 @@ internal sealed class PaletteRowNames {
         var names = For(results);
         if (!names.Rows.TryGetValue(result, out var name)) {
             var coordinates = PaletteBrowser.Coordinates(result, results);
-            var title = PaletteBrowser.Name(result, results);
+            var title = PaletteBrowser.Name(result);
             var detail = PaletteBrowser.Detail(result.Place);
             var compact = result.Place.Kind == PlaceKind.Zone && detail.Length > 0 && title.Length > detail.Length + 1
                 && title[detail.Length] == ' ' && title.StartsWith(detail, StringComparison.Ordinal)

@@ -122,7 +122,7 @@ public static class PaletteBrowser {
                 || known.Add((r.Place.MapId, r.Place.SearchName, world))).ToArray();
     }
 
-    public static string Name(PlaceResult result, IReadOnlyList<PlaceResult> results) {
+    public static string Name(PlaceResult result) {
         var place = result.Place;
         var area = Detail(place);
         return place.SearchName is "aetheryte" or "aethernet" or "neutral" or "auto"

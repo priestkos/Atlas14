@@ -23,9 +23,6 @@ internal readonly record struct LinkCursor(Vector2 World, uint Map, uint Territo
 public static class CoordinateShare {
     public static Vector2 WorldToMap(Vector2 world, Vector2 offset, float factor) => new Vector2(1)
         + ((world + offset) * factor + new Vector2(1024)) * (41f / (2048 * factor));
-    public static Vector2 MapToWorld(Vector2 map, Vector2 offset, float factor) =>
-        ((map - Vector2.One) * (2048 * factor / 41f) - new Vector2(1024))
-        / factor - offset;
     internal static string Axis(float value) => value.ToString("0.0", CultureInfo.InvariantCulture);
     public static string Text(Vector2 point, string? mapName = null) {
         var coordinates = Axis(point.X) + ", " + Axis(point.Y);

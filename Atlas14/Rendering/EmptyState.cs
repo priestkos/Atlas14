@@ -9,7 +9,6 @@ public readonly record struct EmptyProfile(EmptyText Text, float FontSize = 0,
 
 public static class EmptyFaces {
     public static readonly EmptyProfile PaletteSearch = new(EmptyText.SecondaryWrapped, Spacing: true, Ink: AtlasTheme.Secondary);
-    public static readonly EmptyProfile PaletteRecent = new(EmptyText.SecondaryWrapped, 12, Ink: AtlasTheme.Secondary);
     public static readonly EmptyProfile PaletteBrowser = new(EmptyText.SecondaryWrapped, Ink: AtlasTheme.Secondary);
     public static readonly EmptyProfile Location = new(EmptyText.SecondaryWrapped, Ink: AtlasTheme.Secondary);
     public static readonly EmptyProfile Quest = new(EmptyText.SecondaryWrapped, Ink: AtlasTheme.Secondary);

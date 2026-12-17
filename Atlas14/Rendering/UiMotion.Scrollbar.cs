@@ -16,8 +16,6 @@ public static partial class UiMotion {
         public bool Grabbing;
     }
 
-    internal static float ScrollbarAlpha(uint key) => fades.TryGetValue(key, out var fade) ? fade.Alpha : 0;
-    internal static int ScrollbarRegions => fades.Count;
 
     public static uint ScrollbarBegin(string id, ImGuiWindowFlags flags = ImGuiWindowFlags.None) =>
         (flags & ImGuiWindowFlags.NoScrollbar) != 0 || !MapDrawContext.Current.Config.IsAtlas ? 0

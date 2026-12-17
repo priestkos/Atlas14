@@ -9,7 +9,6 @@ public sealed partial class QuestLogPanel {
     private bool detailKeyboard;
     private bool resetDetailScroll;
     public bool DetailOpen { get; private set; }
-    public uint DetailQuestId => DetailOpen ? detailQuest?.RowId ?? 0 : 0;
     public Vector4 DetailBounds => !suspended && (DetailOpen || detailOpacity > .001f) ? Layout.Detail : Vector4.Zero;
     public Vector4 DetailMapBounds { get; private set; }
     public Vector4 DetailCloseBounds { get; private set; }

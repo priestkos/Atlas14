@@ -11,8 +11,6 @@ public static class LabelLayout {
     private static MapDrawContext? owner;
 
     private static readonly List<(Vector2 Min, Vector2 Max)> reserved = [];
-    internal static IReadOnlyList<(Vector2 Min, Vector2 Max)> Reserved => reserved;
-    internal static IReadOnlyList<(Vector2 Min, Vector2 Max)> Placed => placed;
 
     public static void Begin() {
         frame = ImGui.GetFrameCount();

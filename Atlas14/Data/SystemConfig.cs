@@ -73,7 +73,6 @@ public class SystemConfig : Atlas14.Rendering.MapDrawingConfig {
     public Vector2 WindowSize = new(500.0f, 500.0f);
     public bool AlwaysShowToolbar = false;
     public bool ShowToolbarOnHover = true;
-    public bool AcceptedSpoilerWarning = false;
     public bool CenterOnFlag = true;
     public bool CenterOnGathering = true;
     public bool CenterOnQuest = true;
@@ -82,7 +81,6 @@ public class SystemConfig : Atlas14.Rendering.MapDrawingConfig {
     public bool ShowPlayers = true;
     public bool SetFlagOnFateClick = false;
     public float MapScale = 1.0f;
-    public bool AutoZoom = false;
     public bool ShowRegionLabel = true;
     public bool ShowMapLabel = true;
     public bool ShowAreaLabel = true;
@@ -94,7 +92,6 @@ public class SystemConfig : Atlas14.Rendering.MapDrawingConfig {
     public float SmallAreaTextOpacity = 1.0f;
     public bool ShowTextLabels = true;
     public bool ScaleTextWithZoom = false;
-    public float AutoZoomScaleFactor = 0.38f;
 
     public bool SuppressNativeMapOpenSound = false;
 

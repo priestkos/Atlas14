@@ -8,44 +8,12 @@ public static partial class MapToolbarDrawing {
     private const float MinLocationText = 48;
     private const string Hyphen = " ";
     internal const float MaxLocationBandWidth = 760;
-    private static int locationFrame = -1;
-    private static MapDrawContext? locationContext;
-    private static Vector4 locationBounds;
-    private static string locationShown = "", locationFull = "";
-    private static bool locationCut;
     private static readonly ActionLabelCache locationLabel = new();
 
     internal static string LocationTitle { get; set; } = "";
 
     public static bool LocationInToolbar(MapDrawingConfig config) => config.LocationPlacement == LocationPlacement.InToolbar
         && config.ShowTitleOnMap && !config.MapCircle && (config.IsAtlas || config.HideWindowFrame);
-
-    private static bool LocationCurrent => locationFrame == ImGui.GetFrameCount()
-        && ReferenceEquals(locationContext, MapDrawContext.Current);
-
-    public static Vector4 LocationBounds => LocationCurrent ? locationBounds : Vector4.Zero;
-
-    public static string LocationShown => LocationCurrent ? locationShown : "";
-
-    public static string LocationFull => LocationCurrent ? locationFull : "";
-
-    public static bool LocationCut => LocationCurrent && locationCut;
-
-    private static void BeginLocation() {
-        locationFrame = -1;
-        locationBounds = Vector4.Zero;
-        locationShown = locationFull = "";
-        locationCut = false;
-    }
-
-    private static void Located(Vector4 bounds, string shown, string full, bool cut) {
-        locationFrame = ImGui.GetFrameCount();
-        locationContext = MapDrawContext.Current;
-        locationBounds = bounds;
-        locationShown = shown;
-        locationFull = full;
-        locationCut = cut;
-    }
 
     private static bool FitLocation(float lead, float separator, float place, float available, string primary,
         out bool showLead, out string fitted) {
@@ -98,9 +66,7 @@ public static partial class MapToolbarDrawing {
             list.AddText(new(x, y), ImGui.GetColorU32(AtlasTheme.Primary), fitted);
         }
         var cut = !showLead && lead.Length > 0 || fitted != primary;
-        var full = lead.Length > 0 ? lead + Hyphen + primary : primary;
         var card = new Vector4(left, top, right, top + height);
-        Located(card, showLead ? lead + Hyphen + fitted : fitted, full, cut);
         ImGui.SetCursorScreenPos(new(left, top));
         LocationMenuDrawing.Draw(card, primary, region, secondary, cut);
     }
@@ -150,7 +116,6 @@ public static partial class MapToolbarDrawing {
         }
         var cut = !showLead && secondary.Length > 0 || fitted != primary;
         var full = secondary.Length > 0 ? secondary + Hyphen + primary : primary;
-        Located(new(left, top, right, top + height), showLead ? secondary + Hyphen + fitted : fitted, full, cut);
         var restore = ImGui.GetCursorScreenPos();
         ImGui.SetCursorScreenPos(new(left, top));
         ImGui.Dummy(new(right - left, height));

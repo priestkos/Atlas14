@@ -4,7 +4,6 @@ using System.Linq;
 using System.Numerics;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
-using Atlas14.Classes;
 using Atlas14.Rendering;
 using Lumina.Excel.Sheets;
 using MarkerInfo = Atlas14.Classes.MarkerInfo;

@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
-using Atlas14.Classes;
 using Lumina.Excel.Sheets;
 
 namespace Atlas14.Controllers;
