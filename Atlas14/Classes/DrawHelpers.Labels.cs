@@ -75,5 +75,15 @@ public static partial class DrawHelpers {
                         text, pixels: pixels);
         TextDrawing.Draw(list, position, ImGui.GetColorU32(MapDrawContext.Current.Config.MapLabelColor), text,
             pixels: pixels);
+        // A place name that links to another map (the "Thanalan" at the foot of La Noscea) opens it when clicked
+        if (marker is { OnLeftClicked: not null, IconFamily: MarkerIconFamily.Exit }
+            && !MapDrawContext.Current.WindowMoveInputBlocked) {
+            ImGui.SetCursorScreenPos(position);
+            ImGui.Dummy(size);
+            if (ImGui.IsItemHovered())
+                ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            ProcessInteractions(marker, clickOnRelease: true);
+            DrawTooltip(marker);
+        }
     }
 }

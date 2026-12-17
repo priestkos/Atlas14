@@ -90,6 +90,9 @@ public abstract class MapDrawContext {
     public abstract float MapSizeFactor { get; }
     public abstract DrawTexture GetIcon(uint id);
     internal virtual string? RegionIconPath(uint id) => null;
+    /// <summary>Painted pixels of a zone-area icon; null while loading or when unknown (then only the centre target clicks).</summary>
+    internal virtual ZoneShapeMask? ZoneMask(uint id) => null;
+    public ZoneHover ZoneHover { get; } = new();
     public virtual bool IconPlated(uint id) => false;
     public virtual DrawTexture GetExpansionCrest(uint id) => GetIcon(id);
     public abstract bool PrepareMarker(MarkerInfo marker);

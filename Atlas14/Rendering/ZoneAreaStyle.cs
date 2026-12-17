@@ -13,6 +13,7 @@ public static class ZoneAreaStyle {
     public const float IconScale = .42f;
     private static readonly Vector4 LightMapTint = new(1, 1, 1, .94f);
     private static readonly Vector4 DarkMapTint = new(.78f, .84f, .92f, .3f);
+    private static readonly Vector4 HoverGlow = new(1, 1, 1, .45f);
     private static readonly Vector3 Parchment = new(.66f, .59f, .42f);
     private static MapColourParameters? sampled;
     private static bool sampledDark;
@@ -63,6 +64,18 @@ public static class ZoneAreaStyle {
         if (center.X + half.X <= min.X || center.X - half.X >= max.X || center.Y + half.Y <= min.Y
             || center.Y - half.Y >= max.Y)
             return true;
+        // Only zones that link to a map (DataType 1) take part; shapes with no link (Cosmic Exploration overlays) never
+        // light up or swallow a click meant for a real zone
+        var mask = marker is { IconFamily: MarkerIconFamily.Exit, DataId: > 0 } ? context.ZoneMask(marker.IconId) : null;
+        var hovered = false;
+        if (mask is not null) {
+            var mouse = ImGui.GetMousePos();
+            context.ZoneHover.BeginFrame(ImGui.GetFrameCount(), mouse);
+            context.ZoneHover.Observe(new ZoneHover.Candidate(marker.IconId, marker.DataId ?? 0, center - half, size, mask));
+            hovered = context.ZoneHover.IsWinner(marker.IconId, marker.DataId ?? 0)
+                && mask.Contains(ZoneShapeMask.Uv(mouse, center - half, size)) && MapShape.Contains(mouse)
+                && ImGui.IsWindowHovered();
+        }
         var clip = !context.Config.MapCircle && MapShape.FeatherWidth > 0 && !MapShape.ContainsSymbol(center, half);
         var list = ImGui.GetWindowDrawList();
         if (clip) {
@@ -75,9 +88,27 @@ public static class ZoneAreaStyle {
                 DrawInCircle(list, texture, center - half, size, min, max, tint);
             else
                 list.AddImage(texture.Handle, center - half, center + half, Vector2.Zero, Vector2.One, tint);
+            if (hovered) {
+                // The zone under the mouse lights up, as on the game's own region map
+                var glow = ImGui.GetColorU32(HoverGlow);
+                if (context.Config.MapCircle)
+                    DrawInCircle(list, texture, center - half, size, min, max, glow);
+                else
+                    list.AddImage(texture.Handle, center - half, center + half, Vector2.Zero, Vector2.One, glow);
+            }
             context.MarkerRendering.Record(MarkerDrawPath.GameIcon, marker);
             context.MarkerRendering.RecordArea(marker, texture.Size, size);
-            if (MapShape.Contains(center)) {
+            if (mask is not null) {
+                // Clickable over its painted shape only: the item covers the texture, but exists only while the
+                // mouse is on this zone's shape and no smaller zone's shape (ZoneHover)
+                if (hovered) {
+                    ImGui.SetCursorPos(marker.Position + marker.Offset - half);
+                    ImGui.Dummy(size);
+                    ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                    drawn = true;
+                }
+            }
+            else if (MapShape.Contains(center)) {
                 var target = TargetHalf(context);
                 ImGui.SetCursorPos(marker.Position + marker.Offset - target);
                 ImGui.Dummy(target * 2);

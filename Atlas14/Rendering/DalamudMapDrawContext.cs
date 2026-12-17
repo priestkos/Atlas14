@@ -114,6 +114,29 @@ internal sealed partial class DalamudMapDrawContext : MapDrawContext, IDisposabl
         return regionIconPaths[id] = path;
     }
 
+    private readonly Dictionary<uint, global::System.Threading.Tasks.Task<ZoneShapeMask?>> zoneMasks = [];
+
+    // Read from the game's own icon file, off the draw thread: the 1024 px version decodes in a few ms, once per icon.
+    internal override ZoneShapeMask? ZoneMask(uint id) {
+        if (!zoneMasks.TryGetValue(id, out var task)) {
+            if (zoneMasks.Count >= 256)
+                zoneMasks.Clear();
+            zoneMasks[id] = task = global::System.Threading.Tasks.Task.Run(() => LoadZoneMask(id));
+        }
+        return task.IsCompletedSuccessfully ? task.Result : null;
+    }
+
+    private static ZoneShapeMask? LoadZoneMask(uint id) {
+        try {
+            var file = Service.DataManager.GetFile<Lumina.Data.Files.TexFile>($"ui/icon/{id / 1000 * 1000:000000}/{id:000000}.tex");
+            return file is null ? null : ZoneShapeMask.FromBgra(file.ImageData, file.Header.Width, file.Header.Height);
+        }
+        catch (Exception error) {
+            Service.Log.Warning(error, "[Atlas14] Could not read zone area {Icon}", id);
+            return null;
+        }
+    }
+
     public override DrawTexture GetIcon(uint id) {
         if (!Service.TextureProvider.TryGetFromGameIcon(new GameIconLookup(id), out var shared))
             return new DrawTexture(default, default);
