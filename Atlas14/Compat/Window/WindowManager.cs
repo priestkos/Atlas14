@@ -83,7 +83,10 @@ public class WindowManager : IDisposable {
 
         pluginInterface.Inject(window);
 
-        window.TitleBarButtons.Add(new TitleBarButton {
+        // KamiLib's info button: a "?" that only shows the window's AdditionalInfoTooltip on hover. Added only to
+        // windows that have one, so no window shows a "?" that does nothing.
+        if (window.AdditionalInfoTooltip is { Length: > 0 })
+            window.TitleBarButtons.Add(new TitleBarButton {
             Icon = FontAwesomeIcon.Question,
             ShowTooltip = () => {
                 if (window.AdditionalInfoTooltip is { } info)
