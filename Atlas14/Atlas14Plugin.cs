@@ -23,6 +23,7 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
     private readonly AethernetGame aethernetGame;
     private readonly AethernetWindow aethernetWindow;
     private long aethernetOpening = -1, aethernetGraceStart;
+    private readonly Atlas14.Classes.JitWarmup jitWarmup;
 
     public Atlas14Plugin(IDalamudPluginInterface pluginInterface) {
         pluginInterface.Create<Service>();
@@ -100,6 +101,15 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
             DisableDelegate = _ => System.WindowManager.GetWindow<FlagHistoryWindow>()?.Close(),
             ToggleDelegate = _ => System.WindowManager.GetWindow<FlagHistoryWindow>()?.UnCollapseOrToggle(),
         });
+
+        // Last, once everything above has loaded: compile the map's drawing code off the framework thread so the
+        // first open after a load or reload does not stall the game while the JIT runs.
+        jitWarmup = new Atlas14.Classes.JitWarmup(
+            Atlas14.Classes.JitWarmup.TypesOf(typeof(Atlas14Plugin).Assembly),
+            ["Atlas14.Rendering", "Atlas14.MapRenderer", "Atlas14.Windows", "Atlas14.Controllers", "Atlas14.Classes"],
+            result => Service.Log.Information(
+                "[Atlas14] Pre-compiled {Prepared} methods in {Milliseconds:0} ms off the game thread ({Failed} left for first use).",
+                result.Prepared, result.Milliseconds, result.Failed));
     }
 
     private unsafe void OpenMapWindow() => AgentMap.Instance()->Show();
@@ -129,6 +139,7 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
     }
 
     public void Dispose() {
+        Release("jit warm-up", jitWarmup.Dispose);
         Release("aethernet", () => {
             aethernetGame.Dispose();
             aethernetWindow.Release();

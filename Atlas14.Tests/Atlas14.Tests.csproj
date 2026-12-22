@@ -24,6 +24,7 @@
     <Compile Include="..\Atlas14\Rendering\MapDrawingConfig.TextSize.cs" Link="Rendering\MapDrawingConfig.TextSize.cs" />
     <Compile Include="..\Atlas14\Rendering\MapTextureDecode.cs" Link="Rendering\MapTextureDecode.cs" />
     <Compile Include="..\Atlas14\Rendering\MapLayerBlend.cs" Link="Rendering\MapLayerBlend.cs" />
+    <Compile Include="..\Atlas14\Classes\JitWarmup.cs" Link="Classes\JitWarmup.cs" />
     <Compile Include="..\KosLib\src\KosColor.cs" Link="KosLib\KosColor.cs" />
     <Compile Include="..\KosLib\src\MaterialKos.cs" Link="KosLib\MaterialKos.cs" />
   </ItemGroup>
