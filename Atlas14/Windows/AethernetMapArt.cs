@@ -14,7 +14,7 @@ namespace Atlas14.Windows;
 
 public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
     private sealed class Blend {
-        public Task<MapLayerPixels?>? Work;
+        public Task<Atlas14.MapRenderer.MapLayers?>? Work;
         public IDalamudTextureWrap? Texture;
         public bool Failed;
     }
@@ -40,7 +40,7 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
                 var foreground = path;
                 state = Blended(background, foreground, out original);
                 source = background + "|" + foreground;
-                load = () => Atlas14.MapRenderer.MapRenderer.LoadMapPixels(foreground, background);
+                load = () => Atlas14.MapRenderer.MapPixelStore.Wait(foreground, background).CompositePixels;
             }
             else {
                 var file = path;
@@ -54,7 +54,7 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
                 else if (error is not null)
                     state = AethernetMapState.Unavailable;
                 source = file;
-                load = () => Atlas14.MapRenderer.MapRenderer.LoadMapPixels(file);
+                load = () => Atlas14.MapRenderer.MapPixelStore.Wait(file).ForegroundPixels;
             }
             if (state == AethernetMapState.Ready && (original is null || original.Handle == default || original.Width < 16
                 || original.Height < 16))
@@ -95,14 +95,14 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
         var key = background + "|" + foreground;
         if (!blends.TryGetValue(key, out var blend)) {
             blends[key] = blend = new Blend();
-            blend.Work = Task.Run(() => Atlas14.MapRenderer.MapRenderer.BlendPixels(background, foreground));
+            blend.Work = Atlas14.MapRenderer.MapPixelStore.Get(foreground, background);
         }
         if (blend.Work is { IsCompleted: true } finished) {
             blend.Work = null;
-            if (finished.IsCompletedSuccessfully && finished.Result is { } pixels) {
+            if (finished.IsCompletedSuccessfully && finished.Result is { Composite: { } composite } pixels) {
                 try {
                     blend.Texture = Service.TextureProvider.CreateFromRaw(
-                        RawImageSpecification.Rgba32(pixels.Width, pixels.Height), pixels.Rgba);
+                        RawImageSpecification.Rgba32(pixels.Width, pixels.Height), composite);
                 }
                 catch (Exception error) { Service.Log.Warning(error, "Failed to upload aethernet map texture"); }
             }

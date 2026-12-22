@@ -22,12 +22,16 @@
     <Compile Include="..\Atlas14\Rendering\ZoneShapeMask.cs" Link="Rendering\ZoneShapeMask.cs" />
     <Compile Include="..\Atlas14\Rendering\MarkerIconFamily.cs" Link="Rendering\MarkerIconFamily.cs" />
     <Compile Include="..\Atlas14\Rendering\MapDrawingConfig.TextSize.cs" Link="Rendering\MapDrawingConfig.TextSize.cs" />
+    <Compile Include="..\Atlas14\Rendering\MapTextureDecode.cs" Link="Rendering\MapTextureDecode.cs" />
+    <Compile Include="..\Atlas14\Rendering\MapLayerBlend.cs" Link="Rendering\MapLayerBlend.cs" />
     <Compile Include="..\KosLib\src\KosColor.cs" Link="KosLib\KosColor.cs" />
     <Compile Include="..\KosLib\src\MaterialKos.cs" Link="KosLib\MaterialKos.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="xunit" Version="2.9.2" />
+    <!-- Same version Dalamud ships (dev distrib BCnEncoder.dll 2.2.1): the reference for MapTextureDecodeTests. -->
+    <PackageReference Include="BCnEncoder.Net" Version="2.2.1" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

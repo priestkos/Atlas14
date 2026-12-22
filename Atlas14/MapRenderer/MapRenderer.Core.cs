@@ -1,5 +1,6 @@
 using System;
-using System.IO;
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
@@ -37,10 +38,17 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
 
     public Vector2 DrawPosition => frame.DrawPosition;
 
-    private IDalamudTextureWrap? blendedTexture;
-    private string blendedPath = string.Empty;
-    private Task<Rendering.MapLayerPixels?>? blendedWork;
-    private readonly MapContentCache mapContents = new(path => LoadMapPixels(path));
+    // Uploaded blended textures for the last few layered maps, so going back to a map reuses its texture (and the
+    // colour cache's entry keyed by that texture) instead of decoding it again. 2048x2048 RGBA is 16 MB each.
+    private const int BlendedCapacity = 4;
+    private sealed class BlendedSlot {
+        public Task<MapLayers?>? Work;
+        public IDalamudTextureWrap? Texture;
+        public long Used;
+    }
+    private readonly Dictionary<string, BlendedSlot> blended = [];
+    private long blendedUse;
+    private readonly MapContentCache mapContents = new();
     private readonly Rendering.MapTerrain terrain = new(ReadTerrain);
     private readonly Rendering.TerrainTrace terrainTrace = new();
     private static Rendering.TerrainSheet ReadTerrain(uint mapId) =>
@@ -64,7 +72,10 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
         cameraHeading.Dispose();
         mapColours.Dispose();
         mapContents.Dispose();
-        blendedTexture?.Dispose();
+        foreach (var slot in blended.Values)
+            slot.Texture?.Dispose();
+        blended.Clear();
+        MapPixelStore.Clear();
     }
 
     public void CenterOnGameObject(IGameObject obj) =>
@@ -154,37 +165,23 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
         var failed = false;
         var foregroundPath = paths.Foreground;
         var layered = paths.Background.Length > 0;
+        string? layerBackground = layered ? paths.Background : null;
         contentBounds = System.SystemConfig.IsAtlas && System.SystemConfig.FitSmallRoomsToContent
-            ? mapContents.Get(selected, foregroundPath)
+            ? mapContents.Get(selected, foregroundPath,
+                () => MapPixelStore.Wait(foregroundPath, layerBackground).ForegroundPixels)
             : null;
+        var blendPending = false;
         if (layered) {
             var backgroundPath = paths.Background;
             var source = backgroundPath + "|" + foregroundPath;
-            if (blendedPath != source) {
-                blendedTexture?.Dispose();
-                blendedTexture = null;
-                blendedPath = source;
-                var background = backgroundPath;
-                var foreground = foregroundPath;
-                blendedWork = Task.Run(() => BlendPixels(background, foreground));
-            }
-
-            if (blendedWork is { IsCompleted: true } finished) {
-                blendedWork = null;
-                if (finished.IsCompletedSuccessfully && finished.Result is { } pixels) {
-                    try {
-                        blendedTexture = Service.TextureProvider.CreateFromRaw(
-                            RawImageSpecification.Rgba32(pixels.Width, pixels.Height), pixels.Rgba);
-                    }
-                    catch (Exception error) { Service.Log.Warning(error, "Failed to upload map texture"); }
-                }
-            }
-
-            failed = blendedWork == null && blendedTexture == null;
-            if (blendedTexture is not null) {
+            var slot = BlendedFor(source, foregroundPath, backgroundPath);
+            blendPending = slot.Work != null;
+            failed = !blendPending && slot.Texture == null;
+            if (slot.Texture is { } blendedTexture) {
                 nativeTextureReady = Rendering.MapTerrain.Ready(new(blendedTexture.Handle, blendedTexture.Size));
                 if (nativeTextureReady)
-                    DrawColouredMapImage(blendedTexture, source, () => LoadMapPixels(foregroundPath, backgroundPath));
+                    DrawColouredMapImage(blendedTexture, source,
+                        () => MapPixelStore.Wait(foregroundPath, backgroundPath).CompositePixels);
                 else
                     failed = true;
             }
@@ -196,48 +193,47 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
                 var original = new Rendering.DrawTexture(texture.Handle, texture.Size);
                 nativeTextureReady = Rendering.MapTerrain.Ready(original);
                 if (nativeTextureReady) {
-                    if (layered && blendedWork != null) {
+                    if (layered && blendPending) {
                         terrainTrace.Display(original.Size, original);
                         frame.DrawMapImage(original);
                     } else
-                        DrawColouredMapImage(texture, foregroundPath, () => LoadMapPixels(foregroundPath));
+                        DrawColouredMapImage(texture, foregroundPath,
+                            () => MapPixelStore.Wait(foregroundPath, layerBackground).ForegroundPixels);
                 }
             }
-            failed = (!layered || blendedWork == null) && (error != null || texture != null && !nativeTextureReady);
+            failed = (!layered || !blendPending) && (error != null || texture != null && !nativeTextureReady);
         }
         var availability = Rendering.UnavailableReason.MapState(nativeTextureReady, changing, hasMap, hasPath, failed);
-        terrainTrace.End(availability, layered, useForeground, blendedWork != null, frame.ViewportReady);
+        terrainTrace.End(availability, layered, useForeground, blendPending, frame.ViewportReady);
         Rendering.UnavailableDrawing.Map(availability);
     }
 
-    internal static Rendering.MapLayerPixels? BlendPixels(string vanillaBgPath, string vanillaFgPath) {
-        try {
-            var bgFile = GetTexFile(vanillaBgPath);
-            var fgFile = GetTexFile(vanillaFgPath);
-
-            if (bgFile is null || fgFile is null) {
-                Service.Log.Warning("Failed to load map textures");
-                return null;
+    private BlendedSlot BlendedFor(string source, string foreground, string background) {
+        if (!blended.TryGetValue(source, out var slot)) {
+            // Drop failed slots (so a map whose files were missing is tried again when it is next opened, as before)
+            // and the least recently used ones beyond the capacity. The slot drawn this frame is never the one evicted.
+            foreach (var pair in blended.Where(pair => pair.Value is { Work: null, Texture: null }).ToArray()) {
+                blended.Remove(pair.Key);
+                MapPixelStore.Forget(pair.Key);
             }
-
-            return Rendering.MapLayerBlend.BlendOrForeground(
-                new(bgFile.Header.Width, bgFile.Header.Height, bgFile.GetRgbaImageData()),
-                new(fgFile.Header.Width, fgFile.Header.Height, fgFile.GetRgbaImageData()));
+            while (blended.Count >= BlendedCapacity) {
+                var oldest = blended.MinBy(pair => pair.Value.Used);
+                oldest.Value.Texture?.Dispose();
+                blended.Remove(oldest.Key);
+            }
+            blended[source] = slot = new BlendedSlot { Work = MapPixelStore.Get(foreground, background) };
         }
-        catch (Exception error) {
-            Service.Log.Warning(error, "Failed to blend map textures");
-            return null;
+        slot.Used = ++blendedUse;
+        if (slot.Work is { IsCompleted: true } finished) {
+            slot.Work = null;
+            if (finished.IsCompletedSuccessfully && finished.Result is { Composite: { } composite } layers) {
+                try {
+                    slot.Texture = Service.TextureProvider.CreateFromRaw(
+                        RawImageSpecification.Rgba32(layers.Width, layers.Height), composite);
+                }
+                catch (Exception error) { Service.Log.Warning(error, "Failed to upload map texture"); }
+            }
         }
+        return slot;
     }
-
-    private static TexFile? GetTexFile(string rawPath) {
-        var path = Service.TextureSubstitutionProvider.GetSubstitutedPath(rawPath);
-
-        if (Path.IsPathRooted(path)) {
-            return Service.DataManager.GameData.GetFileFromDisk<TexFile>(path);
-        }
-
-        return Service.DataManager.GetFile<TexFile>(path);
-    }
-
 }

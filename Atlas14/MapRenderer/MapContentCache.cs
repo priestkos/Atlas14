@@ -6,10 +6,10 @@ using Atlas14.Rendering;
 
 namespace Atlas14.MapRenderer;
 
-internal sealed class MapContentCache(Func<string, MapColourPixels> load) : IDisposable {
+internal sealed class MapContentCache : IDisposable {
     private readonly Dictionary<(uint Map, string Path), Task<MapContentBounds?>> entries = [];
     private bool disposed;
-    public MapContentBounds? Get(uint map, string path) {
+    public MapContentBounds? Get(uint map, string path, Func<MapColourPixels> load) {
         if (disposed)
             return null;
         var key = (map, path);
@@ -20,7 +20,7 @@ internal sealed class MapContentCache(Func<string, MapColourPixels> load) : IDis
                 entries.Remove(entries.First(pair => pair.Value.IsCompleted).Key);
             work = Task.Run(() => {
                 try {
-                    var pixels = load(path);
+                    var pixels = load();
                     return MapContent.Scan(pixels.Rgba, pixels.Width, pixels.Height);
                 }
                 catch (Exception error) {
