@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Atlas14.Classes;
 
 namespace Atlas14.Controllers;
 
@@ -12,7 +13,7 @@ namespace Atlas14.Controllers;
 /// </summary>
 internal static class LifestreamIpc {
     private const string Prefix = "Lifestream.";
-    private static long checkedAt = long.MinValue;
+    private static readonly RefreshTimer check = new(1000);
     private static bool loaded;
     public static string LastError { get; private set; } = "";
 
@@ -21,11 +22,8 @@ internal static class LifestreamIpc {
         get {
             if (!System.SystemConfig.LifestreamButtons)
                 return false;
-            var now = Environment.TickCount64;
-            if (now - checkedAt > 1000) {
-                checkedAt = now;
+            if (check.Due(Environment.TickCount64))
                 loaded = Service.PluginInterface.InstalledPlugins.Any(p => p.InternalName == "Lifestream" && p.IsLoaded);
-            }
             return loaded;
         }
     }
