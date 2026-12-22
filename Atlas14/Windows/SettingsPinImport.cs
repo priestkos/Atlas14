@@ -29,6 +29,8 @@ internal static class PinImportPanel {
         if (store.LoadProblems.Count > 0)
             ImGui.TextColored(AtlasTheme.WarmAccent, $"{store.LoadProblems.Count} pin files could not be read: "
                 + string.Join(", ", store.LoadProblems.Take(3)));
+        if (store.MigrationProblem is { } migration)
+            ImGui.TextColored(AtlasTheme.WarmAccent, migration);
         DrawOtherWorlds(store);
         if (wuk == null || gratis == null) {
             if (ImGui.Button("Look for WukLamark and Gratis pins")) {

@@ -60,7 +60,12 @@ public sealed class PinFiles(string directory) {
 
     public string PathOf(Guid id) => Path.Combine(Directory, id.ToString("N") + ".json");
 
-    public bool Save(UserPin pin, out string? error) => Write(PathOf(pin.Id), JsonSerializer.Serialize(pin, Options), out error);
+    /// <summary>A pin file with this id exists, whether or not it could be read.</summary>
+    public bool Exists(Guid id) => File.Exists(PathOf(id));
+
+    /// <param name="flush">Also wait until the disk has the data: for a pin whose only other copy is about to go.</param>
+    public bool Save(UserPin pin, out string? error, bool flush = false) =>
+        Write(PathOf(pin.Id), JsonSerializer.Serialize(pin, Options), out error, flush);
 
     public bool Delete(Guid id, out string? error) {
         error = null;
@@ -92,12 +97,15 @@ public sealed class PinFiles(string directory) {
     public bool WriteLedger(ISet<string> ledger, out string? error) =>
         Write(Path.Combine(Directory, LedgerName), JsonSerializer.Serialize(ledger.OrderBy(k => k, StringComparer.Ordinal), Options), out error);
 
-    private bool Write(string path, string text, out string? error) {
+    private bool Write(string path, string text, out string? error, bool flush = false) {
         error = null;
         var temp = path + ".tmp";
         try {
             global::System.IO.Directory.CreateDirectory(Directory);
-            File.WriteAllText(temp, text);
+            using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None)) {
+                stream.Write(global::System.Text.Encoding.UTF8.GetBytes(text));
+                stream.Flush(flush);
+            }
             File.Move(temp, path, overwrite: true);
             return true;
         }

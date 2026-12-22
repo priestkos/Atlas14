@@ -31,7 +31,7 @@ internal sealed class TravelIntegration {
         Ui.PinLayer = new PinOverlay(new PinStore(files, PinPlaceReader.Current, () => System.SystemConfig, SystemConfig.Save,
             () => System.MapWindow.PlacePalette.Invalidate(),
             id => Service.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Map>().GetRowOrDefault(id) != null,
-            PinPlaceReader.WorldName),
+            PinPlaceReader.WorldName, report: problem => Service.Log.Warning($"[Atlas14] {problem}")),
             place => System.MapWindow.PlacePalette.Show(place));
         System.MapWindow.PlacePalette.Pins = () => Ui.PinLayer.Store.Entries;
         Ui.CapturePinKeys = () => {

@@ -25,6 +25,9 @@
     <Compile Include="..\Atlas14\Rendering\MapTextureDecode.cs" Link="Rendering\MapTextureDecode.cs" />
     <Compile Include="..\Atlas14\Rendering\MapLayerBlend.cs" Link="Rendering\MapLayerBlend.cs" />
     <Compile Include="..\Atlas14\Classes\JitWarmup.cs" Link="Classes\JitWarmup.cs" />
+    <Compile Include="..\Atlas14\Classes\RetryBackoff.cs" Link="Classes\RetryBackoff.cs" />
+    <Compile Include="..\Atlas14\Rendering\PinStore.cs" Link="Rendering\PinStore.cs" />
+    <Compile Include="..\Atlas14\Rendering\MapDrawingConfig.Pins.cs" Link="Rendering\MapDrawingConfig.Pins.cs" />
     <Compile Include="..\KosLib\src\KosColor.cs" Link="KosLib\KosColor.cs" />
     <Compile Include="..\KosLib\src\MaterialKos.cs" Link="KosLib\MaterialKos.cs" />
   </ItemGroup>
