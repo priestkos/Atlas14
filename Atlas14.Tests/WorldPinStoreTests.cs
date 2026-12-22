@@ -143,7 +143,8 @@ public sealed class PinFileTests : IDisposable {
         Assert.True(files.WriteLedger(new HashSet<string> { "gratis:" + pin.Id.ToString("N") }, out _));
         Assert.True(files.Delete(pin.Id, out _));
         Assert.Empty(files.Load([])); // the ledger file is not read as a pin
-        Assert.Contains("gratis:" + pin.Id.ToString("N"), files.ReadLedger());
+        Assert.True(files.ReadLedger(out var ledger, out _));
+        Assert.Contains("gratis:" + pin.Id.ToString("N"), ledger);
     }
 
     [Fact] public void MissingFolderIsEmpty() => Assert.Empty(new PinFiles(dir).Load([]));

@@ -17,6 +17,7 @@ internal static class PinImportPanel {
     private static int fresh;
     private static Guid armed;
     private static string status = "";
+    private static string? ledgerProblem;
 
     public static bool Draw() {
         var store = TravelIntegration.Assistance.PinLayer?.Store;
@@ -40,7 +41,7 @@ internal static class PinImportPanel {
                 else {
                     wuk = PinImportSources.WukLamark(configs, Service.PlayerState.ContentId);
                     gratis = PinImportSources.Gratis(configs);
-                    fresh = store.CountNew(wuk.Pins.Concat(gratis.Pins));
+                    fresh = store.CountNew(wuk.Pins.Concat(gratis.Pins), out ledgerProblem);
                     status = "";
                 }
             }
@@ -48,14 +49,15 @@ internal static class PinImportPanel {
         else {
             var all = wuk.Pins.Concat(gratis.Pins).ToList();
             ImGui.TextUnformatted($"WukLamark: {Found(wuk)}. Gratis: {Found(gratis)}.");
-            if (all.Count > 0)
+            if (all.Count > 0 && ledgerProblem == null)
                 ImGui.TextUnformatted(fresh == 0 ? "All of them are already in Atlas14."
                     : $"{fresh} of them are new to Atlas14.");
             ImGui.BeginDisabled(fresh == 0);
             if (ImGui.Button(fresh == 1 ? "Import 1 pin" : $"Import {fresh} pins")) {
-                var (added, already, failed) = store.Import(all);
-                status = $"Imported {added} pins." + (already > 0 ? $" {already} were imported before." : "")
-                    + (failed > 0 ? $" {failed} could not be saved ({store.LastError})." : "");
+                var result = store.Import(all);
+                ledgerProblem = result.LedgerError;
+                status = $"Imported {result.Added} pins." + (result.Already > 0 ? $" {result.Already} were imported before." : "")
+                    + (result.Failed > 0 ? $" {result.Failed} could not be saved ({store.LastError})." : "");
                 wuk = gratis = null;
             }
             ImGui.EndDisabled();
@@ -63,12 +65,34 @@ internal static class PinImportPanel {
             if (ImGui.Button("Cancel"))
                 wuk = gratis = null;
         }
+        DrawLedgerProblem(store);
         if (status.Length > 0)
             ImGui.TextColored(AtlasTheme.Crystal, status);
         ImGui.TextDisabled("WukLamark and Gratis are only read, never changed. A pin you delete after the import "
             + "does not come back.");
         ImGui.PopTextWrapPos();
         return false;
+    }
+
+    /// <summary>The list of imported pins could not be saved or read: say so, and offer the way out.</summary>
+    private static void DrawLedgerProblem(PinStore store) {
+        if (store.LedgerUnsaved) {
+            ImGui.TextColored(AtlasTheme.WarmAccent, $"The list of imported pins could not be saved"
+                + (ledgerProblem == null ? ". " : $" ({ledgerProblem}). ")
+                + "Until it is, a pin you delete could come back with a later import.");
+            if (ImGui.Button("Save the list again"))
+                ledgerProblem = store.SaveLedger();
+        }
+        else if (ledgerProblem != null) {
+            ImGui.TextColored(AtlasTheme.WarmAccent, $"The list of pins imported before could not be read ({ledgerProblem}), "
+                + "so nothing can be imported. Try again later, or start a new list: the old file is kept, but pins you "
+                + "imported and then deleted can be imported again.");
+            if (ImGui.Button("Start a new list")) {
+                ledgerProblem = store.StartNewLedger();
+                wuk = gratis = null;
+                status = "";
+            }
+        }
     }
 
     /// <summary>Your This world pins on other worlds, with a Lifestream button (two clicks) to go there.</summary>

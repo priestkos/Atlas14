@@ -8,6 +8,12 @@ using Atlas14.Pins;
 
 namespace Atlas14.Rendering;
 
+/// <summary>
+/// Pins added, pins imported or saved before, pins that could not be written; and, apart from those, why the list of
+/// imported pins could not be read (then nothing was imported) or saved. Null when the list is fine.
+/// </summary>
+public sealed record PinImportResult(int Added, int Already, int Failed, string? LedgerError);
+
 public enum PinChange {
     Saved, Duplicate, Limit, Invalid, WriteFailed
 }
@@ -31,6 +37,8 @@ public sealed class PinStore {
     private readonly Action<string>? report;
     private readonly RetryBackoff moveRetry = new(5_000, 300_000);
     private readonly Dictionary<Guid, UserPin> pins = [];
+    /// <summary>Import ledger entries that are not in the ledger file yet, because writing it failed.</summary>
+    private readonly HashSet<string> unsavedLedger = [];
     private MapDrawingConfig? bound;
     private bool movePending, moveUnsaved;
     private (uint Map, PinPlace Place, int Revision) cacheKey = (0, default, -1);
@@ -212,11 +220,13 @@ public sealed class PinStore {
 
     /// <summary>
     /// The one-time import: adds the candidates that were never imported before and are not saved yet, then records
-    /// every candidate in the ledger. Returns (added, already imported or saved, failed writes).
+    /// every candidate in the ledger. With a ledger that cannot be read it imports nothing and leaves the file alone,
+    /// since pins you deleted would come back.
     /// </summary>
-    public (int Added, int Already, int Failed) Import(IEnumerable<UserPin> candidates) {
+    public PinImportResult Import(IEnumerable<UserPin> candidates) {
+        if (!ReadLedger(out var ledger, out var unreadable))
+            return new(0, 0, 0, unreadable);
         var list = candidates.Select(Sanitize).Where(p => Valid(p) && validMap(p.MapId)).ToList();
-        var ledger = files.ReadLedger();
         var (add, already) = PinRules.NewImports(list, ledger, pins.ContainsKey);
         var failed = 0;
         foreach (var pin in add) {
@@ -229,14 +239,37 @@ public sealed class PinStore {
         foreach (var pin in list)
             if (pins.ContainsKey(pin.Id))
                 ledger.Add(PinRules.LedgerKey(pin));
-        if (!files.WriteLedger(ledger, out var error))
-            LastError = error;
-        return (add.Count - failed, already, failed);
+        return new(add.Count - failed, already, failed, WriteLedger(ledger));
     }
 
-    /// <summary>How many of these pins an <see cref="Import"/> would add now.</summary>
-    public int CountNew(IEnumerable<UserPin> candidates) => PinRules.NewImports(
-        candidates.Select(Sanitize).Where(p => Valid(p) && validMap(p.MapId)), files.ReadLedger(), pins.ContainsKey).Add.Count;
+    /// <summary>How many of these pins an <see cref="Import"/> would add now. 0 with an error when the ledger is unreadable.</summary>
+    public int CountNew(IEnumerable<UserPin> candidates, out string? ledgerError) => ReadLedger(out var ledger, out ledgerError)
+        ? PinRules.NewImports(candidates.Select(Sanitize).Where(p => Valid(p) && validMap(p.MapId)), ledger, pins.ContainsKey).Add.Count
+        : 0;
+
+    /// <summary>The last import is not in the ledger file yet: <see cref="SaveLedger"/> tries again.</summary>
+    public bool LedgerUnsaved => unsavedLedger.Count > 0;
+
+    /// <summary>Writes the entries a failed write left behind. Returns the error, or null.</summary>
+    public string? SaveLedger() => ReadLedger(out var ledger, out var error) ? WriteLedger(ledger) : error;
+
+    /// <summary>Keeps an unreadable ledger under another name and starts a new one. Returns the error, or null.</summary>
+    public string? StartNewLedger() => files.SetLedgerAside(out var error) ? null : error;
+
+    private bool ReadLedger(out HashSet<string> ledger, out string? error) {
+        var read = files.ReadLedger(out ledger, out error);
+        ledger.UnionWith(unsavedLedger);
+        return read;
+    }
+
+    private string? WriteLedger(HashSet<string> ledger) {
+        if (files.WriteLedger(ledger, out var error)) {
+            unsavedLedger.Clear();
+            return null;
+        }
+        unsavedLedger.UnionWith(ledger);
+        return error;
+    }
 
     private bool Write(UserPin pin, bool flush = false) {
         if (!files.Save(pin, out var error, flush)) {
