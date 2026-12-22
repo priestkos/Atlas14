@@ -29,6 +29,11 @@ public static class Changelog {
     public static IReadOnlyList<ChangelogRelease> Releases { get; } = Array.AsReadOnly(new[] {
         // Atlas14's own history starts here. Credits for the code it builds on are in README.md and NOTICE.md
         // (kept out of the in-app text by the user's decision, 2026-12-17).
+        new ChangelogRelease("0.1.0.1", "22 Dec 2026", "A smoother first map open", [
+            new(ChangeKind.Improved, [
+                "The first map open after the game starts or Atlas14 reloads stalls the game far less: Atlas14 now prepares its code in the background right after it loads.",
+                "Each map's artwork is decoded once and shared, so opening a map with a colour preset uses much less memory."]),
+        ]),
         new ChangelogRelease("0.1.0.0", "17 Dec 2026", "Atlas14", [
             new(ChangeKind.New, [
                 "A flat map in place of the game's: search, filters, travel cards, the Quest Log and FATEs.",

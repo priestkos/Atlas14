@@ -113,6 +113,13 @@ Atlas14 cannot tell which of your characters it belongs to.
 `GetNumberOfInstances`, `GetCurrentInstance` and `ChangeInstance`, with the `Lifestream.` prefix. Each call is guarded.
 If a call fails, Atlas14 shows the failure and does not try again.
 
+**Loading.** Dalamud loads a plugin fresh each time, so none of its code is compiled yet. Right after loading, Atlas14
+compiles its own methods on a low-priority background thread, map drawing first (`Classes/JitWarmup.cs`). This logs one
+line: `Pre-compiled N methods in N ms`. Before this, the first map open after a load compiled about 440 methods on the
+game thread, measured at 426 ms. Map artwork is decoded once per map and shared by the blended texture, the colour
+presets and the small-room scan (`MapRenderer/MapPixelStore.cs`). BC1 maps go through Atlas14's own decoder
+(`Rendering/MapTextureDecode.cs`), which gives the same bytes as Lumina's path in one array.
+
 ## Commands
 
 | Command | Effect |
@@ -182,9 +189,14 @@ dotnet build Atlas14/Atlas14.csproj -c Release    # zip in Atlas14/bin/Release/A
 - Zone clicks on region maps: a hit counts only on a painted pixel of the zone's shape, and the smaller shape wins
   where two overlap. Checked offline against the installed game's maps: 81 zones that link to a map, on 43 maps, can
   all be reached by a click (a click on the zone's centre, as before, missed or opened the wrong map for 27 of them).
+- The BC1 map decoder against BCnEncoder 2.2.1, the library Dalamud ships: random blocks, every red endpoint pair and
+  the integer rounding. The in-place layer blend is checked against the old one. All 2,105 BC1 map textures in the
+  installed game were also compared offline, outside the test suite: all 2,105 byte-identical.
+- The background compile: a prepared method does not compile again on its first call (checked against one that was
+  not prepared), no static constructor runs, methods with no code of their own are skipped, and it stops when cancelled.
 
 ```
-dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release    # 111 tests
+dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release    # 124 tests
 ```
 
 ## Limits
@@ -205,6 +217,13 @@ dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release    # 111 tests
 - The licence notice is at the bottom of Settings → Changelog. Credits are in this README and NOTICE.md only.
 - Gratis's visual tests and preview harness were never part of its repository, so the map drawing itself has no
   off-game test.
+- Two hitches after a reload remain, to look at later. Both were seen once in `dalamud.log` on 2026-12-22 and have
+  not been traced:
+  - `QuestLogGame::Update` took 101 ms right after loading, 3.7 s before the background compile finished, so it may
+    still have been compiling on the game thread. Not checked.
+  - A `UiBuilder(Atlas14)` frame took 138 ms, 1.3 s after the background compile finished (8,785 methods, 0 left).
+    The first map open used to take 429 ms. Its own code was already compiled, so the cause is something else and is
+    not known yet.
 
 ## Layout
 
