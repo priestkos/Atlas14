@@ -45,6 +45,7 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
         public Task<MapLayers?>? Work;
         public IDalamudTextureWrap? Texture;
         public long Used;
+        public readonly RetryBackoff Retry = new(2_000, 300_000);
     }
     private readonly Dictionary<string, BlendedSlot> blended = [];
     private long blendedUse;
@@ -175,7 +176,7 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
             var backgroundPath = paths.Background;
             var source = backgroundPath + "|" + foregroundPath;
             var slot = BlendedFor(source, foregroundPath, backgroundPath);
-            blendPending = slot.Work != null;
+            blendPending = slot.Work != null && !slot.Retry.Failing; // a retry keeps showing what the failure shows
             failed = !blendPending && slot.Texture == null;
             if (slot.Texture is { } blendedTexture) {
                 nativeTextureReady = Rendering.MapTerrain.Ready(new(blendedTexture.Handle, blendedTexture.Size));
@@ -224,6 +225,12 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
             blended[source] = slot = new BlendedSlot { Work = MapPixelStore.Get(foreground, background) };
         }
         slot.Used = ++blendedUse;
+        if (slot is { Work: null, Texture: null } && slot.Retry.Due(Environment.TickCount64)) {
+            // The last try failed: the stores keep that result, so clear it before asking for a new decode.
+            MapPixelStore.Forget(source);
+            mapContents.ForgetEmpty(foreground);
+            slot.Work = MapPixelStore.Get(foreground, background);
+        }
         if (slot.Work is { IsCompleted: true } finished) {
             slot.Work = null;
             if (finished.IsCompletedSuccessfully && finished.Result is { Composite: { } composite } layers) {
@@ -233,6 +240,10 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
                 }
                 catch (Exception error) { Service.Log.Warning(error, "Failed to upload map texture"); }
             }
+            if (slot.Texture is null)
+                slot.Retry.Fail(Environment.TickCount64);
+            else
+                slot.Retry.Succeed();
         }
         return slot;
     }

@@ -34,6 +34,13 @@ internal sealed class MapContentCache : IDisposable {
         return work.IsCompletedSuccessfully ? work.Result : null;
     }
 
+    // Scan again a map whose scan gave nothing: its art could not be decoded then, and is being tried again now.
+    public void ForgetEmpty(string path) {
+        foreach (var pair in entries.Where(pair => pair.Key.Path == path
+                     && pair.Value is { IsCompletedSuccessfully: true, Result: null }).ToArray())
+            entries.Remove(pair.Key);
+    }
+
     public void Dispose() {
         disposed = true;
         entries.Clear();

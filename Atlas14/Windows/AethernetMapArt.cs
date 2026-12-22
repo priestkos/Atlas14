@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
+using Atlas14.Classes;
 using Atlas14.Extensions;
 using Atlas14.Rendering;
 using SheetAetheryte = Lumina.Excel.Sheets.Aetheryte;
@@ -21,7 +22,7 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
 
     private readonly Dictionary<uint, (AethernetMapInfo? Info, string Path)> maps = [];
     private readonly Dictionary<uint, bool> main = [];
-    private readonly HashSet<uint> failed = [];
+    private readonly Dictionary<uint, RetryBackoff> failed = [];
     private readonly Dictionary<string, Blend> blends = [];
 
     public AethernetMapInfo? Info(uint mapId) => Row(mapId).Info;
@@ -29,7 +30,9 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
     public AethernetMapState Texture(uint mapId, out DrawTexture texture) {
         texture = default;
         var path = Row(mapId).Path;
-        if (path.Length == 0 || failed.Contains(mapId))
+        if (path.Length == 0)
+            return AethernetMapState.Unavailable;
+        if (failed.TryGetValue(mapId, out var retry) && !retry.Due(Environment.TickCount64))
             return AethernetMapState.Unavailable;
         try {
             IDalamudTextureWrap? original;
@@ -61,8 +64,8 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
                 state = AethernetMapState.Unavailable;
             if (state != AethernetMapState.Ready) {
                 if (state == AethernetMapState.Unavailable)
-                    failed.Add(mapId);
-                return state;
+                    Fail(mapId);
+                return retry is null ? state : AethernetMapState.Unavailable; // no flicker while trying again
             }
             var shown = original!;
             if (System.MapRenderer?.MapColours is { } colours) {
@@ -72,13 +75,20 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
                 shown = coloured ?? original!;
             }
             texture = new DrawTexture(shown.Handle, shown.Size);
+            failed.Remove(mapId);
             return AethernetMapState.Ready;
         }
         catch (Exception exception) {
             Service.Log.Warning(exception, "Aethernet map texture {Path} failed", path);
         }
-        failed.Add(mapId);
+        Fail(mapId);
         return AethernetMapState.Unavailable;
+    }
+
+    private void Fail(uint mapId) {
+        if (!failed.TryGetValue(mapId, out var retry))
+            failed[mapId] = retry = new RetryBackoff(2_000, 300_000);
+        retry.Fail(Environment.TickCount64);
     }
 
     private static string OpenInAgent(uint mapId, ref string path) {
@@ -93,8 +103,12 @@ public sealed unsafe class AethernetMapArt : IAethernetMapSource, IDisposable {
     private AethernetMapState Blended(string background, string foreground, out IDalamudTextureWrap? texture) {
         texture = null;
         var key = background + "|" + foreground;
-        if (!blends.TryGetValue(key, out var blend)) {
+        if (!blends.TryGetValue(key, out var blend))
             blends[key] = blend = new Blend();
+        else if (blend.Failed)
+            Atlas14.MapRenderer.MapPixelStore.Forget(key); // Texture() comes here again only when a retry is due
+        if (blend is { Work: null, Texture: null }) {
+            blend.Failed = false;
             blend.Work = Atlas14.MapRenderer.MapPixelStore.Get(foreground, background);
         }
         if (blend.Work is { IsCompleted: true } finished) {
