@@ -6,6 +6,17 @@ using Atlas14.Data;
 namespace Atlas14.Windows;
 
 public partial class MapWindow {
+    private unsafe void ShowFromCommand() {
+        var allowed = Controllers.IntegrationsController.ShouldShowMap();
+        if (!allowed) return;
+        var map = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentMap.Instance();
+        if (map == null) return;
+        if (Rendering.MapVisibilityRules.NeedsShow(allowed, map->AddonId != 0, System.SystemConfig.KeepOpen))
+            map->Show();
+        if (map->AddonId != 0 || System.SystemConfig.KeepOpen)
+            UnCollapseOrShow();
+    }
+
     private void RegisterCommands() {
         ChromeDiagnosticCommand.Register();
         MotionDiagnosticCommand.Register();
@@ -13,9 +24,12 @@ public partial class MapWindow {
         System.CommandManager.RegisterCommand(new ToggleCommandHandler {
             UseShowHideText = true,
             BaseActivationPath = "/map",
-            EnableDelegate = _ => System.MapWindow.UnCollapseOrShow(),
+            EnableDelegate = _ => ShowFromCommand(),
             DisableDelegate = _ => System.MapWindow.Close(),
-            ToggleDelegate = _ => System.MapWindow.UnCollapseOrToggle(),
+            ToggleDelegate = _ => {
+                if (IsOpen) UnCollapseOrToggle();
+                else ShowFromCommand();
+            },
         });
 
         System.CommandManager.RegisterCommand(new CommandHandler {

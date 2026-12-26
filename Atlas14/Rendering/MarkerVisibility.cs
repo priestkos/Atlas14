@@ -119,6 +119,13 @@ public sealed class MarkerVisibility {
         if (!MapDrawContext.Current.Config.IsAtlas || ZoneAreaStyle.IsZoneArea(marker))
             return Vector2.One;
         var group = Group(marker);
+        if (initialized && group == MarkerGroup.Transport && !Peek) {
+            var preset = states[(int)group];
+            var manual = Overrides[(int)group];
+            if (MapVisibilityRules.Preset(MarkerIcon.Family(marker), preset,
+                    MapDrawContext.Current.Config.LensAuto, manual) != (manual ?? preset))
+                return Vector2.One;
+        }
         var priority = IsPriority(marker);
         if (priority && State(group, true) != MarkerVisibilityState.Hidden && values[(int)group * 2 + 1].X == 0)
             return Vector2.One;

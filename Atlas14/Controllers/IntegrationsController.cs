@@ -148,12 +148,15 @@ public unsafe partial class IntegrationsController : IDisposable {
             return false;
         if (System.SystemConfig.HideBetweenAreas && Service.Condition.IsBetweenAreas())
             return false;
-        if (System.SystemConfig.HideWithGameGui && !IsNamePlateAddonVisible())
-            return false;
-        if (System.SystemConfig.HideWithGameGui && Control.Instance()->TargetSystem.TargetModeIndex is 1)
-            return false;
+        if (!System.SystemConfig.HideWithGameGui)
+            return true;
 
-        return true;
+        var nameplatesHidden = !IsNamePlateAddonVisible();
+        var targeting = Control.Instance()->TargetSystem.TargetModeIndex is 1;
+        var node = nameplatesHidden || targeting
+            ? Service.GameGui.GetAddonByName<AddonGathering>("Gathering") : null;
+        return Rendering.MapVisibilityRules.AllowUi(Service.GameGui.GameUiHidden, nameplatesHidden, targeting,
+            node != null && node->IsReady && node->IsVisible);
     }
 
     private static bool IsNamePlateAddonVisible() =>

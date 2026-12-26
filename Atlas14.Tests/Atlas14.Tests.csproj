@@ -21,6 +21,7 @@
     <Compile Include="..\Atlas14\Rendering\ViewportMath.cs" Link="Rendering\ViewportMath.cs" />
     <Compile Include="..\Atlas14\Rendering\MapContent.cs" Link="Rendering\MapContent.cs" />
     <Compile Include="..\Atlas14\Rendering\MarkerGroups.cs" Link="Rendering\MarkerGroups.cs" />
+    <Compile Include="..\Atlas14\Rendering\MapVisibilityRules.cs" Link="Rendering\MapVisibilityRules.cs" />
     <Compile Include="..\Atlas14\Rendering\ZoneShapeMask.cs" Link="Rendering\ZoneShapeMask.cs" />
     <Compile Include="..\Atlas14\Rendering\MarkerIconFamily.cs" Link="Rendering\MarkerIconFamily.cs" />
     <Compile Include="..\Atlas14\Rendering\MapDrawingConfig.TextSize.cs" Link="Rendering\MapDrawingConfig.TextSize.cs" />
