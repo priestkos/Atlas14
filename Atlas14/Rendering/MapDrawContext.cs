@@ -77,6 +77,15 @@ public abstract class MapDrawContext {
     public abstract float GlobalScale { get; }
     public abstract float MapSizeFactor { get; }
     public abstract DrawTexture GetIcon(uint id);
+
+    public void DrawIconSlot(uint id, Vector2 size) {
+        var icon = GetIcon(id);
+        if (icon.Size.X > 0)
+            ImGui.Image(icon.Handle, size);
+        else
+            ImGui.Dummy(size);
+    }
+
     internal virtual string? RegionIconPath(uint id) => null;
     /// <summary>Painted pixels of a zone-area icon; null while loading or when unknown (then only the centre target clicks).</summary>
     internal virtual ZoneShapeMask? ZoneMask(uint id) => null;

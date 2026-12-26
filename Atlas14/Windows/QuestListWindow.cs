@@ -64,7 +64,7 @@ public unsafe class UnacceptedQuestsTabItem : ITabItem {
                     }
 
                     ImGui.SetCursorScreenPos(cursorStart);
-                    ImGui.Image(Service.TextureProvider.GetFromGameIcon(marker.IconId).GetWrapOrEmpty().Handle,
+                    Rendering.MapDrawContext.Current.DrawIconSlot(marker.IconId,
                         ImGuiHelpers.ScaledVector2(ElementHeight, ElementHeight));
 
                     ImGui.SameLine();
@@ -118,7 +118,7 @@ public unsafe class AcceptedQuestsTabItem : ITabItem {
                     };
 
                     ImGui.SetCursorScreenPos(cursorStart);
-                    ImGui.Image(Service.TextureProvider.GetFromGameIcon(iconId).GetWrapOrEmpty().Handle,
+                    Rendering.MapDrawContext.Current.DrawIconSlot(iconId,
                         ImGuiHelpers.ScaledVector2(ElementHeight, ElementHeight));
 
                     ImGui.SameLine();

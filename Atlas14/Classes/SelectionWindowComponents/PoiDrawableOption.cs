@@ -24,7 +24,7 @@ public class PoiDrawableOption : DrawableOption {
 
         var xOffset = (Width - Height) / 2.0f;
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + xOffset);
-        ImGui.Image(Service.TextureProvider.GetFromGameIcon((uint)MapMarker.Icon).GetWrapOrEmpty().Handle,
+        Rendering.MapDrawContext.Current.DrawIconSlot((uint)MapMarker.Icon,
             new Vector2(Height, Height));
     }
 

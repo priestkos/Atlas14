@@ -24,8 +24,7 @@ public class AetheryteDrawableOption : DrawableOption {
 
         var xOffset = (Width - Height) / 2.0f;
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + xOffset);
-        ImGui.Image(Service.TextureProvider.GetFromGameIcon(Aetheryte.IsAetheryte ? 60453
-            : 60430).GetWrapOrEmpty().Handle,
+        Rendering.MapDrawContext.Current.DrawIconSlot(Aetheryte.IsAetheryte ? 60453u : 60430u,
             new Vector2(Height, Height));
     }
 

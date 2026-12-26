@@ -51,7 +51,8 @@ internal sealed class PaletteGameImages : IDisposable {
             await loaders.WaitAsync(token).ConfigureAwait(false);
             acquired = true;
             if (iconId != 0)
-                return await Service.TextureProvider.GetFromGameIcon(iconId).RentAsync(token).ConfigureAwait(false);
+                return Service.TextureProvider.TryGetFromGameIcon(iconId, out var shared)
+                    ? await shared.RentAsync(token).ConfigureAwait(false) : null;
             if (artPath.Length > 0) {
                 try {
                     return await Service.TextureProvider.GetFromGame(artPath).RentAsync(token).ConfigureAwait(

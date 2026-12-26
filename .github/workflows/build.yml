@@ -60,3 +60,6 @@ jobs:
 
       - name: Run the unit tests
         run: dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release
+
+      - name: Check icon settings with missing textures
+        run: dotnet run --project tests/IconGrid -c Release

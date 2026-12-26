@@ -16,43 +16,63 @@ internal static class IconOverridesPanel {
     private static global::System.Collections.Generic.Dictionary<uint, IconOverride>? mappyFound;
     private static int mappyEntries;
     private static uint[] icons = [];
-    private static (int Seen, int Count) iconsKey = (-1, -1);
+    private static int seenRevision = -1;
+    private static uint[] overrideIds = [];
 
     public static bool Draw(SystemConfig config) {
+        ImGui.PushTextWrapPos(0);
+        try { return DrawPanel(config); }
+        finally { ImGui.PopTextWrapPos(); }
+    }
+
+    private static bool DrawPanel(SystemConfig config) {
         var map = config.IconOverrides ??= [];
         var changed = false;
-        ImGui.PushTextWrapPos(0);
         ImGui.TextDisabled("Pick an icon you have seen on the map, then hide it, resize it, tint it, or turn off its "
             + "tooltip or clicks. Your flag and your target are never hidden.");
-        if (iconsKey != (IconOverridesSeen.Revision, map.Count)) {
-            iconsKey = (IconOverridesSeen.Revision, map.Count);
-            icons = IconOverridesSeen.All.Concat(map.Keys).Distinct().Order().ToArray();
+        if (seenRevision != IconOverridesSeen.Revision || !overrideIds.SequenceEqual(map.Keys)) {
+            seenRevision = IconOverridesSeen.Revision;
+            overrideIds = map.Keys.ToArray();
+            icons = IconOverridesSeen.All.Concat(overrideIds).Where(id => id != 0).Distinct().Order().ToArray();
+            if (Array.BinarySearch(icons, selected) < 0)
+                selected = 0;
         }
         if (icons.Length == 0)
             ImGui.TextUnformatted("Open the map first: icons show here once they have been on the map.");
         var size = new Vector2(30 * SettingsTheme.Scale);
         var columns = Math.Max(1, (int)(ImGui.GetContentRegionAvail().X / (size.X + ImGui.GetStyle().ItemSpacing.X)));
-        if (ImGui.BeginChild("##icon-grid", new Vector2(0, MathF.Min(4, (icons.Length + columns - 1) / columns + .2f)
-                * (size.Y + ImGui.GetStyle().ItemSpacing.Y)), false)) {
-            for (var i = 0; i < icons.Length; i++) {
-                if (i % columns != 0)
-                    ImGui.SameLine();
-                var id = icons[i];
-                var texture = Service.TextureProvider.GetFromGameIcon(id).GetWrapOrEmpty();
-                var start = ImGui.GetCursorScreenPos();
-                if (ImGui.Selectable($"##icon-{id}", selected == id, ImGuiSelectableFlags.None, size))
-                    selected = selected == id ? 0 : id;
-                ImGui.GetWindowDrawList().AddImage(texture.Handle, start, start + size);
-                if (map.TryGetValue(id, out var o) && !o.IsDefault)
-                    ImGui.GetWindowDrawList().AddCircleFilled(start + size - new Vector2(4), 3 * SettingsTheme.Scale,
-                        ImGui.GetColorU32(AtlasTheme.WarmAccent));
-                if (ImGui.IsItemHovered())
-                    ImGui.SetTooltip(map.TryGetValue(id, out var h) && !h.IsDefault ? $"Icon {id} (changed)" : $"Icon {id}");
+        var visible = ImGui.BeginChild("##icon-grid", new Vector2(0, MathF.Min(4, (icons.Length + columns - 1) / columns + .2f)
+                * (size.Y + ImGui.GetStyle().ItemSpacing.Y)), false);
+        try {
+            if (visible) {
+                for (var i = 0; i < icons.Length; i++) {
+                    if (i % columns != 0)
+                        ImGui.SameLine();
+                    var id = icons[i];
+                    var start = ImGui.GetCursorScreenPos();
+                    if (ImGui.Selectable($"##icon-{id}", selected == id, ImGuiSelectableFlags.None, size))
+                        selected = selected == id ? 0 : id;
+                    if (!ImGui.IsItemVisible())
+                        continue;
+                    var texture = MapDrawContext.Current.GetIcon(id);
+                    if (texture.Size.X > 0)
+                        ImGui.GetWindowDrawList().AddImage(texture.Handle, start, start + size);
+                    else
+                        ImGui.GetWindowDrawList().AddText(start + (size - ImGui.CalcTextSize("?")) / 2,
+                            ImGui.GetColorU32(AtlasTheme.Crystal), "?");
+                    if (map.TryGetValue(id, out var o) && o is { IsDefault: false })
+                        ImGui.GetWindowDrawList().AddCircleFilled(start + size - new Vector2(4), 3 * SettingsTheme.Scale,
+                            ImGui.GetColorU32(AtlasTheme.WarmAccent));
+                    if (ImGui.IsItemHovered())
+                        ImGui.SetTooltip(map.TryGetValue(id, out var h) && h is { IsDefault: false } ? $"Icon {id} (changed)" : $"Icon {id}");
+                }
             }
         }
-        ImGui.EndChild();
-        if (selected != 0) {
-            var setting = map.TryGetValue(selected, out var found) ? found : new IconOverride();
+        finally { ImGui.EndChild(); }
+        if (selected != 0 && map.Count >= IconOverrides.MaxEntries && !map.ContainsKey(selected))
+            ImGui.TextDisabled($"Icon limit reached ({IconOverrides.MaxEntries}). Reset another icon before adding one.");
+        else if (selected != 0) {
+            var setting = IconOverrides.Find(map, selected) ?? new IconOverride();
             var edit = setting.Copy();
             ImGui.TextUnformatted($"Icon {selected}");
             changed |= ImGui.Checkbox("Hide this icon", ref edit.Hide);
@@ -111,12 +131,18 @@ internal static class IconOverridesPanel {
             ImGui.TextUnformatted($"Mappy lists {mappyEntries} icons; {mappyFound.Count} of them are changed from Mappy's defaults.");
             ImGui.BeginDisabled(mappyFound.Count == 0);
             if (ImGui.Button(mappyFound.Count == 1 ? "Copy 1 icon setting" : $"Copy {mappyFound.Count} icon settings")) {
-                foreach (var (id, value) in mappyFound)
-                    if (map.ContainsKey(id) || map.Count < IconOverrides.MaxEntries)
-                        map[id] = value;
-                mappyStatus = $"Copied {mappyFound.Count} icon settings from Mappy. Mappy is not changed.";
+                var copied = 0;
+                foreach (var (id, value) in mappyFound) {
+                    if (!map.ContainsKey(id) && map.Count >= IconOverrides.MaxEntries)
+                        continue;
+                    map[id] = value;
+                    copied++;
+                }
+                mappyStatus = copied == mappyFound.Count
+                    ? $"Copied {copied} icon settings from Mappy. Mappy is not changed."
+                    : $"Copied {copied} of {mappyFound.Count} icon settings. Icon limit reached.";
                 mappyFound = null;
-                changed = true;
+                changed |= copied > 0;
             }
             ImGui.EndDisabled();
             ImGui.SameLine();
@@ -125,7 +151,6 @@ internal static class IconOverridesPanel {
         }
         if (mappyStatus.Length > 0)
             ImGui.TextColored(AtlasTheme.Crystal, mappyStatus);
-        ImGui.PopTextWrapPos();
         return changed;
     }
 }

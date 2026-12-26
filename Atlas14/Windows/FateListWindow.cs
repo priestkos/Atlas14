@@ -3,7 +3,6 @@ using System.Drawing;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Atlas14.Compat.Window;
@@ -74,8 +73,7 @@ public class FateListWindow : Window {
     private static void DrawFateInfo(FateListEntry fate, long now) {
         using (ImRaii.Child($"image_child_{fate.Id}", new Vector2(ElementHeight, ElementHeight), false,
             ImGuiWindowFlags.NoInputs)) {
-            ImGui.Image(Service.TextureProvider.GetFromGameIcon(new GameIconLookup { IconId = fate.IconId })
-                .GetWrapOrEmpty().Handle, new Vector2(ElementHeight, ElementHeight));
+            Rendering.MapDrawContext.Current.DrawIconSlot(fate.IconId, new Vector2(ElementHeight, ElementHeight));
         }
         ImGui.SameLine();
         using (ImRaii.Child($"text_child_{fate.Id}", new Vector2(ImGui.GetContentRegionAvail().X, ElementHeight),

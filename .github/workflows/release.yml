@@ -135,6 +135,10 @@ jobs:
         if: steps.auto.outputs.skip != 'true'
         run: dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release
 
+      - name: Check icon settings with missing textures
+        if: steps.auto.outputs.skip != 'true'
+        run: dotnet run --project tests/IconGrid -c Release
+
       - name: Build Atlas14
         if: steps.auto.outputs.skip != 'true'
         shell: pwsh

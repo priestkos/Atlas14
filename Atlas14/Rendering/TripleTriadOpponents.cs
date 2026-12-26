@@ -23,5 +23,5 @@ public static class TripleTriadOpponents {
 
     public static PlaceEntry Entry(TripleTriadOpponent row) => new($"triad:{row.Id}:{row.NpcId}",
         PlaceKind.Marker, "Triple Triad: " + row.Name, "Not yet beaten", row.MapId, row.TerritoryId,
-        row.World, Aliases: "triple triad cards opponent") { Icon = 71103 };
+        row.World, Aliases: "triple triad cards opponent") { Icon = 71101 };
 }

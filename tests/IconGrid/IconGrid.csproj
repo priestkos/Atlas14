@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Atlas14/Windows/SettingsIconOverrides.cs" />
+    <Compile Include="../../Atlas14/Classes/IconOverridesSeen.cs" />
+    <Compile Include="../../Atlas14/Rendering/IconOverrides.cs" />
+  </ItemGroup>
+</Project>

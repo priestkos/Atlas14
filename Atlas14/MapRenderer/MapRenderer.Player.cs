@@ -54,8 +54,9 @@ public partial class MapRenderer {
             return;
         var drawTexture = default(Rendering.DrawTexture);
         if (Rendering.MapDrawContext.Current.Config is not { IsAtlas: true, FlatPlayer: true }) {
-            var texture = Service.TextureProvider.GetFromGameIcon(60443).GetWrapOrEmpty();
-            drawTexture = new Rendering.DrawTexture(texture.Handle, texture.Size);
+            drawTexture = Rendering.MapDrawContext.Current.GetIcon(60443);
+            if (drawTexture.Size.X <= 0)
+                return;
         }
 
         Rendering.PlayerDrawing.DrawPlayerIcon(position, drawTexture, angle, Scale);
