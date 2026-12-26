@@ -21,3 +21,8 @@ docs/LEARNINGS.md
 docs/PRODUCT-GOAL.md
 docs/UI-STANDARDS.md
 docs/adr/
+
+.env*
+*.key
+*.token
+*.pem

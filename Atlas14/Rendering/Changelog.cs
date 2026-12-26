@@ -29,6 +29,14 @@ public static class Changelog {
     public static IReadOnlyList<ChangelogRelease> Releases { get; } = Array.AsReadOnly(new[] {
         // Atlas14's own history starts here. Credits for the code it builds on are in README.md and NOTICE.md
         // (kept out of the in-app text by the user's decision, 2026-12-17).
+        new ChangelogRelease("0.1.0.3", "26 Dec 2026", "Gathering and walking routes", [
+            new(ChangeKind.New, [
+                "With MappingTheRealm 2.0, use /atlas mtr preview to see a walking route to your flag for up to 30 seconds. It won't move you. Clear it with /atlas mtr off."]),
+            new(ChangeKind.Fixed, [
+                "You can open the map at a gathering node. Automatic presets no longer dim aetherytes or aethernet shards.",
+                "Missing icons no longer interrupt map or settings drawing. The Triple Triad marker now uses an available icon.",
+                "Fixed circular map input, settings presets, pin sharing and travel confirmation."]),
+        ]),
         new ChangelogRelease("0.1.0.1", "22 Dec 2026", "A smoother first map open", [
             new(ChangeKind.Improved, [
                 "The first map open after the game starts or Atlas14 reloads stalls the game far less: Atlas14 now prepares its code in the background right after it loads.",

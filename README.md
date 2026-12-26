@@ -126,6 +126,8 @@ presets and the small-room scan (`MapRenderer/MapPixelStore.cs`). BC1 maps go th
 | --- | --- |
 | `/atlas` | Open settings |
 | `/atlas map` | Open or close the map |
+| `/atlas mtr preview` | Preview a walking route to your flag on the current map for up to 30 seconds with MappingTheRealm 2.0. Does not move your character. |
+| `/atlas mtr off` | Clear the route preview |
 | `/atlas journal` | Open or close the Quest Log |
 | `/atlas whatsnew` | Show what changed in the latest version |
 | `/atlas link` | Print a clickable map link to the spot under your cursor (or to you) and copy it |
@@ -177,6 +179,7 @@ dotnet build Atlas14/Atlas14.csproj -c Release    # zip in Atlas14/bin/Release/A
 
 `Atlas14.Tests` compiles Atlas14's pure files without Dalamud and runs them under xUnit. The tests cover:
 
+- Circular map input, pin sharing and map visibility at gathering nodes.
 - The filter groups: each of the 20 filters has a name, the first 12 keep their saved positions, and every new
   filter is part of exactly one old filter. A copy of the old grouping is in the test and compared against every icon
   family. An old 12-entry preset gives each new filter its parent's state.
@@ -196,7 +199,9 @@ dotnet build Atlas14/Atlas14.csproj -c Release    # zip in Atlas14/bin/Release/A
   not prepared), no static constructor runs, methods with no code of their own are skipped, and it stops when cancelled.
 
 ```
-dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release    # 124 tests
+dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release    # 170 tests
+dotnet run --project tests/IconGrid -c Release
+dotnet run --project tests/MtrPreview -c Release
 ```
 
 ## Limits
