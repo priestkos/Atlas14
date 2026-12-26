@@ -20,6 +20,7 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
     private readonly Atlas14.Classes.PerfCommand perfCommand;
     private readonly Atlas14.Classes.ProbeCommand probeCommand;
     private readonly AddonJournalController journalController;
+    private readonly MtrOverlay mtrOverlay;
     private readonly AethernetGame aethernetGame;
     private readonly AethernetWindow aethernetWindow;
     private long aethernetOpening = -1, aethernetGraceStart;
@@ -41,6 +42,8 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
 
         System.ConfigWindow = new ConfigurationWindow();
         System.MapWindow = new MapWindow();
+        mtrOverlay = new MtrOverlay();
+        System.MapRenderer.DrawRoutePreview = mtrOverlay.Draw;
         Rendering.MapDrawContext.Current.Assistance = TravelIntegration.Assistance;
 
         System.WindowManager = new WindowManager(Service.PluginInterface);
@@ -140,6 +143,8 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
 
     public void Dispose() {
         Release("jit warm-up", jitWarmup.Dispose);
+        System.MapRenderer.DrawRoutePreview = null;
+        Release("MTR preview", mtrOverlay.Dispose);
         Release("aethernet", () => {
             aethernetGame.Dispose();
             aethernetWindow.Release();

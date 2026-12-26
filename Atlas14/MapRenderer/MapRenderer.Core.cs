@@ -114,8 +114,10 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
         DrawPlayer();
     }
     void Rendering.IMapRendererHost.DrawTextMarkers() => DrawStaticTextMarkers();
+    internal Action<Rendering.MapRendererFrame>? DrawRoutePreview { get; set; }
     void Rendering.IMapRendererHost.CollectMarkers() {
         Rendering.MapDrawContext.Current.SynchronizePvp();
+        if (nativeTextureReady) DrawRoutePreview?.Invoke(frame);
         using (Rendering.BenchmarkProbe.Measure(Rendering.BenchmarkSection.Enemies)) DrawEnemies();
         using (Rendering.BenchmarkProbe.Measure(Rendering.BenchmarkSection.StaticMarkers)) DrawStaticMapMarkers();
         using (Rendering.BenchmarkProbe.Measure(Rendering.BenchmarkSection.DynamicMarkers)) DrawDynamicMarkers();
