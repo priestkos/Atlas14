@@ -115,6 +115,7 @@ public sealed partial class MapWindowFrame {
         }
 
         MapDrawOffset = ImGui.GetCursorScreenPos();
+        bool mouseOverFrame;
         var ghostEnabled = host.Config.IsAtlas && host.Config.GhostMode;
         var opacity = ghostEnabled ? Ghost.Opacity : host.ShouldFade ? host.Config.FadePercent : 1;
         using var fade = FrameScopes.PushStyle(ImGuiStyleVar.Alpha, opacity, host.Config.IsAtlas || host.ShouldFade);
@@ -128,7 +129,7 @@ public sealed partial class MapWindowFrame {
             MapShape.Update(ImGui.GetWindowSize());
             PrepareCorner(host, ImGui.GetWindowPos(), ImGui.GetWindowSize());
 
-            var mouseOverFrame = !paletteInput && !questInput && ChromeVisibility.IsMapFrameHovered();
+            mouseOverFrame = !paletteInput && !questInput && ChromeVisibility.IsMapFrameHovered();
             var activity = ChromeActivity.None;
             if (moveBlocked)
                 activity |= ChromeActivity.WindowMove;
@@ -204,7 +205,7 @@ public sealed partial class MapWindowFrame {
             HoveredFlags |= HoverFlags.WindowInnerFrame;
         }
 
-        ProcessInputs(host, questInput);
+        ProcessInputs(host, questInput, mouseOverFrame);
     }
 
     private void DrawMapElements(IMapWindowHost host) {
@@ -277,7 +278,7 @@ public sealed partial class MapWindowFrame {
         return false;
     }
 
-    private void ProcessInputs(IMapWindowHost host, bool panelInput) {
+    private void ProcessInputs(IMapWindowHost host, bool panelInput, bool mouseOverFrame) {
         if (panelInput || host.Config.IsAtlas && !host.Renderer.ViewportReady
             || host.Config.IsAtlas && (MapDrawContext.Current.QuestLog.InputActive
                 || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive)) {
@@ -315,11 +316,13 @@ public sealed partial class MapWindowFrame {
                 return;
             }
         }
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
+        // EndChild leaves a rectangular item, including the invisible margins of a circular map.
+        var canStart = !host.Config.IsAtlas || mouseOverFrame;
+        if (canStart && ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
             ImGui.OpenPopup("Atlas_Context_Menu");
         }
         else {
-            if (HoveredFlags.Any()) {
+            if (canStart && HoveredFlags.Any()) {
                 if (!host.Config.LockWindow && host.Config.EnableShiftDragMove && ImGui.GetIO().KeyShift) {
                     host.Flags &= ~ImGuiWindowFlags.NoMove;
                 }

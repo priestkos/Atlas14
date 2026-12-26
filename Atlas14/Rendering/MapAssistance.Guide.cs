@@ -37,7 +37,13 @@ public sealed partial class MapAssistance {
         if (!place.IsShard || PlayerOnMap && places.Context.MapId == place.MapId)
             return new(place, places.Access(place));
         var hub = GuideHub(place.HubId);
-        return hub == null ? null : new(hub, places.Access(hub));
+        if (hub == null)
+            return null;
+        var access = places.Access(hub);
+        // A city network can span several maps. On its hub map the guide can start on foot.
+        if (PlayerOnMap && places.Context.MapId == hub.MapId && hub.World != null && access.Attuned)
+            return new(place, places.Access(place));
+        return new(hub, access);
     }
 
     private PlaceEntry? GuideHub(uint id) {

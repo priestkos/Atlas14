@@ -35,14 +35,18 @@ public sealed partial class SettingsLayout {
             && entry.Matches(search)).ToArray();
     }
 
+    // Resetting an earlier field (e.g. NeutralFrame) can hide other rows in the same operation.
+    private static SettingsEntry[] ResetCandidates(SystemConfig config, string? section = null) =>
+        Entries.Where(entry => (section == null || entry.Section == section) && (entry.Visible(config)
+            || entry.Path is "CenterOnFlag" or "CenterOnGathering" or "CenterOnQuest")).ToArray();
+
     public static void Reset(SystemConfig config, string section) {
         if (section == "Tweaks") {
             foreach (var tweak in TweakCatalog.All)
                 tweak.Reset(config);
             return;
         }
-        var entries = Entries.Where(entry => entry.Section == section && (entry.Visible(config)
-            || entry.Path is "CenterOnFlag" or "CenterOnGathering" or "CenterOnQuest"));
+        var entries = ResetCandidates(config, section);
         var defaults = new SystemConfig();
         foreach (var entry in entries)
             entry.Reset(config, defaults);

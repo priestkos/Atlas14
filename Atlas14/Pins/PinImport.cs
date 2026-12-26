@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Atlas14.Rendering;
 
@@ -16,6 +18,11 @@ public sealed record ImportScan(IReadOnlyList<WorldPin> Pins, IReadOnlyList<stri
     public int ThisWorld => Pins.Count(p => p.WorldScope == PinWorldScope.ThisWorld);
     public int Everyone => Pins.Count(p => p.Owner == PinOwner.Everyone);
     public int Mine => Pins.Count(p => p.Owner == PinOwner.Mine);
+}
+
+// A random id for an old marker with no id would bypass the import ledger on every scan.
+internal static class LegacyPinId {
+    public static Guid From(string key) => new(SHA256.HashData(Encoding.UTF8.GetBytes(key)).AsSpan(0, 16));
 }
 
 public static class WukLamarkImport {
@@ -73,15 +80,21 @@ public static class WukLamarkImport {
                     skipped.Add($"marker {name}: personal to another character");
                     continue;
                 }
+                if (!m.TryGetProperty("Position", out var pos) || pos.ValueKind != JsonValueKind.Object
+                    || !float.IsFinite(Float(pos, "X", float.NaN)) || !float.IsFinite(Float(pos, "Z", float.NaN))) {
+                    skipped.Add($"marker {name}: invalid coordinates");
+                    continue;
+                }
+                var id = GuidOf(m, "Id").GetValueOrDefault();
                 pins.Add(new WorldPin {
-                    Id = GuidOf(m, "Id") ?? global::System.Guid.NewGuid(),
+                    Id = id != Guid.Empty ? id : LegacyPinId.From("wuklamark:" + name),
                     Name = Str(m, "Name") is { Length: > 0 } n ? n : "Imported pin",
                     Note = Str(m, "Notes") ?? "",
                     TerritoryId = UInt(m, "TerritoryId"),
                     MapId = UInt(m, "MapId"),
                     WorldId = UInt(m, "WorldId"),
                     WardId = (sbyte)Math.Clamp(Int(m, "WardId", -1), sbyte.MinValue, sbyte.MaxValue),
-                    Position = Vec3(m, "Position"),
+                    Position = new Vector3(Float(pos, "X"), Float(pos, "Y"), Float(pos, "Z")),
                     WorldScope = effective.AllWorlds ? PinWorldScope.AllWorlds : PinWorldScope.ThisWorld,
                     Owner = effective.Shared ? PinOwner.Everyone : PinOwner.Mine,
                     OwnerHash = effective.Shared ? null : ours,
@@ -91,7 +104,8 @@ public static class WukLamarkImport {
                     GameIconId = icon.SourceType == 1 ? icon.GameIconId ?? 0 : 0,
                     Size = icon.Size,
                     ShowWithin = icon.VisibilityRadius,
-                    CreatedAt = m.TryGetProperty("CreatedAt", out var c) && c.TryGetDateTime(out var at) ? at.ToUniversalTime() : DateTime.UtcNow,
+                    CreatedAt = m.TryGetProperty("CreatedAt", out var c) && c.ValueKind == JsonValueKind.String
+                        && c.TryGetDateTime(out var at) ? at.ToUniversalTime() : DateTime.UtcNow,
                     Source = "wuklamark",
                 });
             }
@@ -145,8 +159,6 @@ public static class WukLamarkImport {
         return x;
     }
     private static Guid? GuidOf(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String && global::System.Guid.TryParse(v.GetString(), out var g) ? g : null;
-    private static Vector3 Vec3(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Object
-        ? new Vector3(Float(v, "X"), Float(v, "Y"), Float(v, "Z")) : Vector3.Zero;
 }
 
 public static class GratisPinImport {
@@ -210,8 +222,6 @@ public static class GratisPinImport {
                         continue;
                     }
                     var pin = PinRecords.Sanitize(new UserPin {
-                        Id = item.TryGetProperty("Id", out var id) && id.ValueKind == JsonValueKind.String
-                            && id.TryGetGuid(out var guid) ? guid : Guid.Empty,
                         MapId = mapId,
                         X = Number(item, "X"),
                         Y = Number(item, "Y"),
@@ -227,6 +237,11 @@ public static class GratisPinImport {
                         Owner = PinOwner.Everyone,
                         Source = "gratis",
                     });
+                    // Key id-less records by cleaned fields, not JSON order, indentation or list position.
+                    pin.Id = item.TryGetProperty("Id", out var id) && id.ValueKind == JsonValueKind.String
+                        && Guid.TryParse(id.GetString(), out var guid) && guid != Guid.Empty ? guid
+                        : LegacyPinId.From(FormattableString.Invariant(
+                            $"gratis:{mapId}:{pin.X:R}:{pin.Y:R}:{pin.Colour}:{pin.Pointer}:{pin.Title}\0{pin.Note}"));
                     if (PinRecords.Valid(pin))
                         pins.Add(pin);
                     else

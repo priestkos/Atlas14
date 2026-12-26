@@ -327,9 +327,14 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
         if (confirming is { } quote && (!results.Any(row => row.Place == quote.Target && row.Access.Attuned)
             || quote.Target.IsShard && !snapshot.Contains(quote.Destination)))
             ExpireQuote();
-        if (NearestPlaces.Parse(query, out _) && context.Player == null) {
-            confirming = null;
-            message = "Player position is unavailable on the selected map.";
+        if (NearestPlaces.Parse(query, out _)) {
+            const string missingPosition = "Player position is unavailable on the selected map.";
+            if (context.Player == null) {
+                confirming = null;
+                message = missingPosition;
+            }
+            else if (message == missingPosition)
+                message = "";
         }
         selected = Math.Clamp(selected, 0, Math.Max(0, results.Length - 1));
     }

@@ -41,10 +41,11 @@ public sealed partial class SettingsLayout {
             DrawHelperLine("preset-" + preset.Id, preset.Tooltip, cellWidth, rowTop, s);
         else
             ChromeControls.Tooltip(preset.Tooltip, scale: s);
-        if (!stacked)
+        if (!stacked) {
             ImGui.TableNextColumn();
+            ImGui.SetCursorPosY(rowTop);
+        }
         ImGui.SetNextItemWidth(-1);
-        ImGui.SetCursorPosY(rowTop);
         ImGui.BeginGroup();
         var changed = DrawPresetChoices(config, preset, current, s);
         ImGui.EndGroup();

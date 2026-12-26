@@ -243,7 +243,7 @@ public sealed partial class AethernetPanel {
             if (TypedChar() is var typed && typed != (char)0 && query.Length < FilterCapacity - 1)
                 query += typed;
             else if (query.Length > 0 && ImGui.IsKeyPressed(ImGuiKey.Backspace))
-                query = query[..^1];
+                query = query[..global::System.Globalization.StringInfo.ParseCombiningCharacters(query)[^1]];
         }
     }
 

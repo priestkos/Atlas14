@@ -187,11 +187,7 @@ public sealed partial class SettingsLayout {
     public static void ResetPage(SystemConfig config, int tab, int sub, Action<string>? resetExtension = null) {
         _ = config.FilterOptions;
         var defaults = new SystemConfig();
-        foreach (var entry in Entries) {
-            if (!entry.Visible(config) && entry.Path is not ("CenterOnFlag" or "CenterOnGathering" or "CenterOnQuest"))
-                continue;
-            if (entry.Path is "WindowPresets" or "CustomLenses")
-                continue;
+        foreach (var entry in ResetCandidates(config)) {
             var home = Home(entry.Section, entry.Group);
             if (home.Tab == tab && (sub < 0 || home.Sub == sub))
                 entry.Reset(config, defaults);

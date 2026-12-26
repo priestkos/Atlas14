@@ -26,7 +26,7 @@ public static class ViewportMath {
         var small = config.IsAtlas
             && (config.ViewportSmallMap || MathF.Max(texture.X, texture.Y) <= 1024
                 || content?.IsSmall(texture) == true);
-        frame = Vector2.Max(Vector2.One, HalfFrame(frame, small && config.MapCircle) * 2);
+        frame = Vector2.Max(Vector2.One, HalfFrame(frame, config.IsAtlas && config.MapCircle) * 2);
         var cover = MinimumScale(frame, texture, false);
         var contain = MathF.Max(.001f,
             MathF.Min(MathF.Max(1, frame.X - 32) / texture.X, MathF.Max(1, frame.Y - 32) / texture.Y));
@@ -46,7 +46,7 @@ public static class ViewportMath {
         if (!config.ClampToMap && !config.IsAtlas)
             return (scale, offset);
         var limits = Limits(config, frame, texture);
-        var circle = config.MapCircle && limits.Small;
+        var circle = config.IsAtlas && config.MapCircle;
         scale = Math.Clamp(float.IsFinite(scale) ? scale : limits.Fit, limits.Minimum, limits.Maximum);
         if (!float.IsFinite(offset.X) || !float.IsFinite(offset.Y))
             offset = Vector2.Zero;

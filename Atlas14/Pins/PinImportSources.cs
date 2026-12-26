@@ -68,7 +68,8 @@ public static class PinImportSources {
             return null;
         try {
             using var doc = JsonDocument.Parse(File.ReadAllText(file.FullName));
-            return doc.RootElement.TryGetProperty("DefaultTemplate", out var t) ? t.GetRawText() : null;
+            return doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("DefaultTemplate", out var t)
+                ? t.GetRawText() : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) {
             return null;

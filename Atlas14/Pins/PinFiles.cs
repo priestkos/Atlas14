@@ -39,7 +39,7 @@ public sealed class PinFiles(string directory) {
                     continue;
                 }
                 var pin = JsonSerializer.Deserialize<UserPin>(File.ReadAllText(path), Options);
-                if (pin == null || !Guid.TryParseExact(name, "N", out var id) || pin.Id != id) {
+                if (pin == null || !Guid.TryParseExact(name, "N", out var id) || id == Guid.Empty || pin.Id != id) {
                     problems.Add(name + ": not a pin file");
                     continue;
                 }
@@ -64,8 +64,8 @@ public sealed class PinFiles(string directory) {
     public bool Exists(Guid id) => File.Exists(PathOf(id));
 
     /// <param name="flush">Also wait until the disk has the data: for a pin whose only other copy is about to go.</param>
-    public bool Save(UserPin pin, out string? error, bool flush = false) =>
-        Write(PathOf(pin.Id), JsonSerializer.Serialize(pin, Options), out error, flush);
+    public bool Save(UserPin pin, out string? error, bool flush = false, bool overwrite = true) =>
+        Write(PathOf(pin.Id), JsonSerializer.Serialize(pin, Options), out error, flush, overwrite);
 
     public bool Delete(Guid id, out string? error) {
         error = null;
@@ -123,7 +123,7 @@ public sealed class PinFiles(string directory) {
     public bool WriteLedger(ISet<string> ledger, out string? error) =>
         Write(Path.Combine(Directory, LedgerName), JsonSerializer.Serialize(ledger.OrderBy(k => k, StringComparer.Ordinal), Options), out error);
 
-    private bool Write(string path, string text, out string? error, bool flush = false) {
+    private bool Write(string path, string text, out string? error, bool flush = false, bool overwrite = true) {
         error = null;
         var temp = path + ".tmp";
         try {
@@ -132,7 +132,7 @@ public sealed class PinFiles(string directory) {
                 stream.Write(global::System.Text.Encoding.UTF8.GetBytes(text));
                 stream.Flush(flush);
             }
-            File.Move(temp, path, overwrite: true);
+            File.Move(temp, path, overwrite);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) {

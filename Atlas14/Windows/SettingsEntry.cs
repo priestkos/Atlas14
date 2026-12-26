@@ -80,7 +80,7 @@ public sealed class SettingsEntry {
     }
 
     public void Reset(SystemConfig config, SystemConfig defaults) {
-        if (Path is "Profiles" or "PinData")
+        if (Path is "Profiles" or "PinData" or "WindowPresets" or "CustomLenses")
             return;
         Set(config, Value(defaults));
         if (Path == "ToolbarAnchor")

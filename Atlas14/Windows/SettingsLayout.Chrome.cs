@@ -113,7 +113,7 @@ public sealed partial class SettingsLayout {
             }
             ImGui.SetNextItemWidth(-1);
             using (var disabled = UiMotion.Disabled("##setting-enabled", entry.Enabled(config))) {
-                if (essentials && entry.Path == "VisualStyle")
+                if (!stacked && essentials && entry.Path == "VisualStyle")
                     ImGui.SetCursorPosY(rowTop);
                 ImGui.BeginGroup();
                 changed |= essentials && entry.Path == "VisualStyle" ? DrawLookChips(config, s) : entry.Draw(config);

@@ -1,0 +1,56 @@
+// Run in an isolated checkout with the Dalamud dev distribution: dotnet run --file tests/SettingsRegression.cs
+#:project ../Atlas14/Atlas14.csproj
+#:property TargetFramework=net10.0-windows
+#:property PublishAot=false
+using Atlas14.Data;
+using Atlas14.Windows;
+
+var dev = Environment.GetEnvironmentVariable("DALAMUD_HOME") ?? Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "XIVLauncher", "addon", "Hooks", "dev");
+System.Runtime.Loader.AssemblyLoadContext.Default.Resolving += (context, name) => {
+    var file = Path.Combine(dev, name.Name + ".dll");
+    return File.Exists(file) ? context.LoadFromAssemblyPath(file) : null;
+};
+var failures = 0;
+void Check(bool ok, string description) {
+    Console.WriteLine($"{(ok ? "PASS" : "FAIL")} {description}");
+    if (!ok) failures++;
+}
+
+var config = new SystemConfig { ZoomLocked = true };
+config.WindowPresetOptions.Presets.Add(new() { Slot = 1, Name = "Raid", Size = new(500, 500) });
+config.WindowPresets.OpenAt = 1;
+SettingsLayout.Reset(config, "Map");
+Check(!config.ZoomLocked && config.WindowPresetOptions.Find(1)?.Name == "Raid" && config.WindowPresets.OpenAt == 1,
+    "Map section reset keeps saved window presets and opening slot");
+config.CustomLenses.Add(new() { Name = "Gathering" });
+config.ActiveLens = "Gathering";
+SettingsLayout.Reset(config, "Filters");
+Check(config.ActiveLens == new SystemConfig().ActiveLens && config.CustomLenses.SingleOrDefault()?.Name == "Gathering",
+    "Filters section reset deselects but keeps the saved preset");
+config.NeutralFrame = false;
+config.FramePreset = Atlas14.Rendering.FramePreset.Hairline;
+config.RingThickness = 8;
+Check(SettingsLayout.Find(config, "Appearance", "RingThickness").Length > 0, "Ring thickness starts visible");
+SettingsLayout.Reset(config, "Appearance");
+Check(config.RingThickness == new SystemConfig().RingThickness, "Appearance reset restores initially visible ring settings");
+config.NeutralFrame = false;
+config.FramePreset = Atlas14.Rendering.FramePreset.Hairline;
+config.RingThickness = 8;
+SettingsLayout.ResetPage(config, SettingsLayout.AppearanceTab, -1);
+Check(config.RingThickness == new SystemConfig().RingThickness, "Whole tab reset restores initially visible ring settings");
+foreach (var preset in SettingsLayout.Presets) {
+    for (var i = 0; i < preset.ChoiceCount; ++i) {
+        var source = new SystemConfig();
+        preset.Apply(source, i);
+        var slot = ProfileManager.Save(source, "Test");
+        var baseline = ProfileCodec.Encode("Test", ProfileCodec.Capture(source));
+        source.ZoomLocked = !source.ZoomLocked;
+        var before = ProfileCodec.Encode("Test", ProfileCodec.Capture(source));
+        Check(preset.Current(source) == i && ProfileManager.Apply(source, slot) > 0
+            && ProfileCodec.Encode("Test", ProfileCodec.Capture(source)) == baseline
+            && ProfileManager.Undo(source) && ProfileCodec.Encode("Test", ProfileCodec.Capture(source)) == before,
+            $"Profile round trip and undo: {preset.Id}/{i}");
+    }
+}
+return failures;

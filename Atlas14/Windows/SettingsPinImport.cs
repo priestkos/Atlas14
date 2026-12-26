@@ -15,7 +15,7 @@ namespace Atlas14.Windows;
 internal static class PinImportPanel {
     private static ImportFound? wuk, gratis;
     private static int fresh;
-    private static Guid armed;
+    private static readonly ArmedConfirm travel = new();
     private static string status = "";
     private static string? ledgerProblem;
 
@@ -112,16 +112,13 @@ internal static class PinImportPanel {
             ImGui.BulletText($"{pin.Title} ({store.WorldName(pin.WorldId)})");
             if (lifestream) {
                 ImGui.SameLine();
-                if (ImGui.SmallButton(armed == pin.Id ? "Click again to travel" : $"Go to {store.WorldName(pin.WorldId)}")) {
-                    if (armed != pin.Id)
-                        armed = pin.Id;
-                    else {
-                        armed = Guid.Empty;
-                        status = LifestreamIpc.ChangeWorld(pin.WorldId)
-                            ? $"Lifestream is taking you to {store.WorldName(pin.WorldId)}."
-                            : LifestreamIpc.LastError.Length > 0 ? $"Lifestream did not answer ({LifestreamIpc.LastError})."
-                            : "Lifestream is busy or cannot go to that world.";
-                    }
+                var key = $"{pin.Id}:{pin.WorldId}:{here.WorldId}:{here.CharacterHash}";
+                if (ImGui.SmallButton(travel.IsArmed(key) ? "Click again to travel" : $"Go to {store.WorldName(pin.WorldId)}")
+                    && travel.Click(key)) {
+                    status = LifestreamIpc.ChangeWorld(pin.WorldId)
+                        ? $"Lifestream is taking you to {store.WorldName(pin.WorldId)}."
+                        : LifestreamIpc.LastError.Length > 0 ? $"Lifestream did not answer ({LifestreamIpc.LastError})."
+                        : "Lifestream is busy or cannot go to that world.";
                 }
             }
             ImGui.PopID();

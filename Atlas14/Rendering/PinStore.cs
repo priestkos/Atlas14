@@ -272,7 +272,8 @@ public sealed class PinStore {
     }
 
     private bool Write(UserPin pin, bool flush = false) {
-        if (!files.Save(pin, out var error, flush)) {
+        // Only edits may replace a file. A new id can collide with a pin that failed to load.
+        if (!files.Save(pin, out var error, flush, overwrite: pins.ContainsKey(pin.Id))) {
             LastError = error;
             return false;
         }
@@ -292,5 +293,8 @@ public sealed class PinStore {
 
     private static bool Equivalent(UserPin a, UserPin b) => a.MapId == b.MapId
         && Vector2.DistanceSquared(a.World, b.World) < .0001f && a.Title == b.Title && a.Note == b.Note
-        && a.Colour == b.Colour;
+        && a.Colour == b.Colour && a.Tint == b.Tint
+        && a.Owner == b.Owner && a.OwnerHash == b.OwnerHash
+        && a.WorldScope == b.WorldScope && (a.WorldScope == PinWorldScope.AllWorlds || a.WorldId == b.WorldId)
+        && a.WardId == b.WardId && (a.WardId < 0 || a.TerritoryId == b.TerritoryId);
 }

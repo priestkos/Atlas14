@@ -17,13 +17,16 @@ public static class PinShareCode {
         using var stream = new MemoryStream();
         using (var json = new Utf8JsonWriter(stream, new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })) {
             json.WriteStartObject();
-            json.WriteNumber("v", 1);
+            // Keep palette pins byte-compatible with v1. Only custom colours need the v2 field.
+            json.WriteNumber("v", pin.Tint == 0 ? 1 : 2);
             json.WriteNumber("m", pin.MapId);
             json.WriteNumber("x", pin.X);
             json.WriteNumber("y", pin.Y);
             json.WriteString("t", pin.Title);
             json.WriteString("n", pin.Note);
             json.WriteNumber("c", pin.Colour);
+            if (pin.Tint != 0)
+                json.WriteNumber("tint", pin.Tint);
             json.WriteEndObject();
         }
         var bytes = stream.ToArray();
@@ -56,10 +59,13 @@ public static class PinShareCode {
                 return false;
             var fields = new HashSet<string>(StringComparer.Ordinal);
             foreach (var property in root.EnumerateObject()) {
-                if (property.Name is not ("v" or "m" or "x" or "y" or "t" or "n" or "c") || !fields.Add(property.Name))
+                if (property.Name is not ("v" or "m" or "x" or "y" or "t" or "n" or "c" or "tint") || !fields.Add(property.Name))
                     return false;
             }
-            if (fields.Count != 7 || !root.GetProperty("v").TryGetInt32(out var version) || version != 1
+            uint tint = 0;
+            if (!root.GetProperty("v").TryGetInt32(out var version) || version is not (1 or 2)
+                || fields.Count != (version == 1 ? 7 : 8) || fields.Contains("tint") != (version == 2)
+                || version == 2 && (!root.GetProperty("tint").TryGetUInt32(out tint) || tint == 0)
                 || !root.GetProperty("m").TryGetUInt32(out var map) || !root.GetProperty("x").TryGetSingle(out var x)
                 || !root.GetProperty("y").TryGetSingle(out var y) || !root.GetProperty("c").TryGetInt32(out var colour)
                 || root.GetProperty("t").ValueKind != JsonValueKind.String
@@ -76,7 +82,7 @@ public static class PinShareCode {
                 Title = title,
                 Note = note,
                 Colour = colour,
-                Version = version
+                Tint = tint
             };
             if (!PinRecords.Valid(decoded))
                 return false;

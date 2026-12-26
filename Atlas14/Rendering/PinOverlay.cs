@@ -59,7 +59,8 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         thisWorld = Draft.WorldScope == Pins.PinWorldScope.ThisWorld;
         mine = Draft.Owner == Pins.PinOwner.Mine;
         note = Draft.Note;
-        colour = Draft.Colour;
+        // A custom tint has no selected swatch, even if its fallback palette index is zero.
+        colour = Draft.Tint == 0 ? Draft.Colour : -1;
         importing = false;
         focusTitle = true;
         editorMessage = "";
@@ -92,7 +93,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             return PinChange.Invalid;
         }
         var updated = Pins.PinRules.Scoped(Draft with {
-            Title = title, Note = note, Colour = colour, Tint = colour == Draft.Colour ? Draft.Tint : 0,
+            Title = title, Note = note, Colour = colour < 0 ? Draft.Colour : colour, Tint = colour < 0 ? Draft.Tint : 0,
         }, store.Place, thisWorld, mine);
         var result = store.Put(updated);
         if (result == PinChange.Saved) {
