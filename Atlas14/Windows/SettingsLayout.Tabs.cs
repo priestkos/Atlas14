@@ -38,6 +38,7 @@ public sealed partial class SettingsLayout {
     private static readonly Dictionary<string, (int Tab, int Sub)> Homes = new(StringComparer.Ordinal) {
         ["Appearance/Profiles"] = (AppearanceTab, Sub.Look),
         ["Appearance/Style"] = (AppearanceTab, Sub.Look),
+        ["Appearance/Settings window"] = (AppearanceTab, Sub.Look),
         ["Appearance/Atlas14 style"] = (AppearanceTab, Sub.Look),
         ["Appearance/Frame effects"] = (AppearanceTab, Sub.FrameGlass),
         ["Appearance/Edge feather"] = (AppearanceTab, Sub.FrameGlass),

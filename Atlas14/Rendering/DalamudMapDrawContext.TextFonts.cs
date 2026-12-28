@@ -6,7 +6,7 @@ namespace Atlas14.Rendering;
 
 internal sealed partial class DalamudMapDrawContext {
     // Keep map font activity from consuming the settings face's allocation before the window opens.
-    private readonly FontAtlasBudget settingsBudget = new(FontAtlasBudget.MaximumTextHandles,
+    private FontAtlasBudget settingsBudget = new(FontAtlasBudget.MaximumTextHandles,
         FontAtlasBudget.MaximumArea / 2);
     private readonly FontAtlasBudget geistBudget = new(FontAtlasBudget.MaximumTextHandles,
         FontAtlasBudget.MaximumArea / 2);
@@ -112,6 +112,25 @@ internal sealed partial class DalamudMapDrawContext {
         Service.Log.Warning(error, "Sized text unavailable; using the default Dalamud UI font.");
     }
 
+    private int settingsFace;
+
+    // Switch only at the next PreDraw, before any settings font is pushed. Font callbacks capture
+    // their own choice so an asynchronous rebuild cannot accidentally see the next selection.
+    internal override void PrepareSettingsFont(int choice) {
+        choice = KosLib.KosFonts.Normalize(choice);
+        if (choice == settingsFace) return;
+        foreach (var key in new global::System.Collections.Generic.List<(int Choice, int Size)>(titleFonts.Keys)) {
+            if (key.Choice != 11) continue;
+            var handle = titleFonts[key];
+            textDrawFonts.Remove(handle);
+            titleFonts.Remove(key);
+            try { handle.Dispose(); }
+            catch (Exception error) { LogFontFailure(error); }
+        }
+        settingsBudget = new(FontAtlasBudget.MaximumTextHandles, FontAtlasBudget.MaximumArea / 2);
+        settingsFace = choice;
+    }
+
     private IDrawFont GetChromeFontCore(float size) {
         var pixels = TextDrawing.PixelSize(size);
         var key = (SettingsTypography ? 11 : 10, pixels);
@@ -127,19 +146,21 @@ internal sealed partial class DalamudMapDrawContext {
                     }
                 return nearest is null ? DefaultText : GuardText(nearest, gap == int.MaxValue ? 0 : pixels);
             }
-            handle = CreateTextFont(pixels, SettingsTypography ? "AtkinsonHyperlegible-Regular.ttf" : "Geist-Regular.ttf");
+            handle = CreateTextFont(pixels, SettingsTypography ? settingsFace : null);
             titleFonts[key] = handle;
         }
         return GuardText(handle, pixels);
     }
 
-    private IFontHandle CreateTextFont(int pixels, string filename) {
+    private IFontHandle CreateTextFont(int pixels, int? face) {
+        var filename = face.HasValue ? KosLib.KosFonts.FileName(face.Value) : "Geist-Regular.ttf";
         var snap = Config.TextPixelSnap;
         var oversample = Math.Clamp(Config.TextOversampleH, 1, 2);
         textSnap = snap;
         textOversample = oversample;
         return Service.PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(toolkit => {
-            using var stream = typeof(DalamudMapDrawContext).Assembly.GetManifestResourceStream(
+            using var stream = face.HasValue ? KosLib.KosFonts.Open(face.Value)
+                : typeof(DalamudMapDrawContext).Assembly.GetManifestResourceStream(
                 $"Atlas14.Assets.Fonts.{filename}")
                 ?? throw new global::System.IO.FileNotFoundException(filename);
             toolkit.Font = toolkit.AddFontFromStream(stream, new SafeFontConfig {
@@ -170,7 +191,7 @@ internal sealed partial class DalamudMapDrawContext {
         foreach (var size in iconFonts.Keys)
             iconArea += FontAtlasBudget.Estimate(size, AtlasIcons.GlyphRanges.Length / 2);
         var totalArea = geistBudget.EstimatedArea + settingsBudget.EstimatedArea + iconArea;
-        message.Append($" settings=AtkinsonHyperlegible-Regular settingsHandles={settingsBudget.Count}/{FontAtlasBudget.MaximumTextHandles}"
+        message.Append($" settings={KosLib.KosFonts.FileName(settingsFace)} settingsHandles={settingsBudget.Count}/{FontAtlasBudget.MaximumTextHandles}"
             + $" settingsArea={settingsBudget.EstimatedArea} settingsDenied={settingsBudget.Denied}");
         message.Append($" handles={geistBudget.Count}/{FontAtlasBudget.MaximumTextHandles} "
             + $"allOwnedHandles={titleFonts.Count + iconFonts.Count} "
@@ -178,7 +199,7 @@ internal sealed partial class DalamudMapDrawContext {
             + $"textArea={geistBudget.EstimatedArea} iconArea={iconArea} "
             + $"budgetWarning={geistBudget.Denied > 0 || settingsBudget.Denied > 0 || totalArea > FontAtlasBudget.MaximumArea / 2} "
             + $"denied={geistBudget.Denied} iconLegacyDenied={fontBudget.Denied} "
-            + $"defaultFallbacks={defaultFallbacks} oversample={textOversample}x1 pixelSnapH={textSnap} neverEvict=true");
+            + $"defaultFallbacks={defaultFallbacks} oversample={textOversample}x1 pixelSnapH={textSnap} resetOnSettingsFaceChange=true");
         foreach (var pair in titleFonts) {
             textDrawFonts.TryGetValue(pair.Value, out var font);
             var ranges = pair.Key.Choice == 1 ? "legacy" : pair.Key.Choice is >= 2 and <= 5 ? "game-bitmap"

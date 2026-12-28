@@ -107,11 +107,13 @@ public sealed class SettingsTheme {
             radius: AtlasTheme.Radius.Control * scale);
         var track = start + new Vector2(0, (height - 20 * scale) / 2);
         var end = track + new Vector2(36, 20) * scale;
-        list.AddRectFilled(track, end, ImGui.GetColorU32(Vector4.Lerp(new Vector4(1, 1, 1, .12f), AtlasTheme.WarmAccent, selected)),
+        var accent = AtlasTheme.SettingsScheme?.Primary ?? AtlasTheme.WarmAccent;
+        list.AddRectFilled(track, end, ImGui.GetColorU32(Vector4.Lerp(new Vector4(1, 1, 1, .12f), accent, selected)),
             AtlasTheme.Radius.Pill(end - track));
         list.AddRect(track, end, ImGui.GetColorU32(AtlasTheme.Border), AtlasTheme.Radius.Pill(end - track));
         list.AddCircleFilled(track + new Vector2(10 + 16 * selected, 10) * scale, 6 * scale,
-            ImGui.GetColorU32(AtlasTheme.Primary));
+            ImGui.GetColorU32(AtlasTheme.SettingsScheme is { } scheme
+                ? Vector4.Lerp(scheme.OnSurface, scheme.OnPrimary, selected) : AtlasTheme.Primary));
         if (label is not null)
             list.AddText(start + new Vector2(44 * scale, (height - ImGui.GetFontSize()) / 2),
                 ImGui.GetColorU32(AtlasTheme.Primary), label);

@@ -46,6 +46,11 @@ public sealed partial class SettingsLayout {
         Add("MapCircle", "Circular map");
         Add("TextSize", "Text size", choices: "Normal|Large|Larger", when: Atlas14,
             tip: "Text in the map's menus, cards and panels and in this window. Normal is the original size.");
+        Group("Appearance", "Settings window", Atlas14);
+        Add("SettingsPalette", "Colour theme", choices: string.Join('|', KosLib.KosStyles.Labels),
+            tip: "Changes this window without changing the map or your font.");
+        Add("SettingsFont", "Settings font", choices: string.Join('|', KosLib.KosFonts.Labels),
+            tip: "Changes this window only. Georgia uses Windows fonts and falls back to Libron if missing.");
         Group("Appearance", "Atlas14 style", Atlas14);
         Add("AccentColor", "Accent colour");
         Add("FramePreset", "Frame preset", choices: "Hairline|Double ring|Inset glow|Notched corners|Soft shadow|None");

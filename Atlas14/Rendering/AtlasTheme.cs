@@ -26,6 +26,7 @@ public static class AtlasTheme {
         new(.93f, .45f, .45f, 1), new(.4f, .74f, .95f, 1), new(.66f, .66f, .98f, 1), new(.5f, .95f, .9f, 1),
         new(.85f, .8f, .7f, 1), new(.95f, .8f, .5f, 1), new(1, .7f, .85f, 1), new(.9f, .9f, .55f, 1),
     ];
+    internal static KosLib.MaterialScheme? SettingsScheme { get; set; }
     public static readonly Vector4 WarmAccent = AtlasPalette.WarmAccent;
     public static readonly Vector4 Danger = new(.96f, .46f, .42f, 1);
     public static readonly Vector4 Crystal = new(.72f, .9f, 1, 1);

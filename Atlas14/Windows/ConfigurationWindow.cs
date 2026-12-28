@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Atlas14.Compat.CommandManager;
 using Atlas14.Compat.Window;
 using Atlas14.Data;
+using Atlas14.Rendering;
 
 namespace Atlas14.Windows;
 
@@ -30,20 +31,34 @@ public class ConfigurationWindow : Window {
     }
 
     private SettingsTheme? theme;
+    private KosLib.KosTheme.Scope? colours;
 
     public override void PreDraw() {
         var context = Rendering.MapDrawContext.Current;
         context.SettingsTypography = System.SystemConfig.IsAtlas;
-        try { theme = SettingsTheme.Push(System.SystemConfig); }
+        try {
+            if (context.SettingsTypography) {
+                context.PrepareSettingsFont(System.SystemConfig.SettingsFont);
+                AtlasTheme.SettingsScheme = KosLib.KosStyles.Get(System.SystemConfig.SettingsPalette);
+            }
+            theme = SettingsTheme.Push(System.SystemConfig);
+            if (context.SettingsTypography)
+                colours = KosLib.KosTheme.PushStyle(System.SystemConfig.SettingsPalette);
+        }
         catch {
-            context.SettingsTypography = false;
+            PostDraw();
             throw;
         }
     }
 
     public override void PostDraw() {
-        try { theme?.Pop(); }
+        try {
+            colours?.Dispose();
+            theme?.Pop();
+        }
         finally {
+            colours = null;
+            AtlasTheme.SettingsScheme = null;
             Rendering.MapDrawContext.Current.SettingsTypography = false;
             theme = null;
         }

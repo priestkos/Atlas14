@@ -84,7 +84,7 @@ public sealed class SectionHeaderCache {
 
 public static class SectionHeader {
 
-    public static readonly Vector4 SettingsGold = AtlasPalette.SettingsGold;
+    public static Vector4 SettingsGold => AtlasTheme.SettingsScheme?.Tertiary ?? AtlasPalette.SettingsGold;
 
     public static bool Settings(string id, string label, char icon, bool defaultOpen, float scale) {
         ImGui.PushStyleColor(ImGuiCol.Text, SettingsGold);

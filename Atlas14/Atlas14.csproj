@@ -17,7 +17,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <EmbeddedResource Include="Assets/Fonts/**/*.ttf" />
+        <EmbeddedResource Include="Assets/Fonts/**/*.ttf" Exclude="Assets/Fonts/AtkinsonHyperlegible-Regular.ttf" />
         <None Include="Assets/Fonts/Icons/LICENSE-Lucide.txt" CopyToOutputDirectory="PreserveNewest" />
         <None Include="Assets/Fonts/Icons/LICENSE-Phosphor.txt" CopyToOutputDirectory="PreserveNewest" />
         <None Include="Assets/Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" />
@@ -25,11 +25,11 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- KosLib submodule at the repository root (where KosLib's pin-bump workflow expects it): sources only -->
         <Compile Include="../KosLib/src/**/*.cs" Link="KosLib/%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>
         <Reference Include="TerraFX.Interop.Windows" Private="false"/>
     </ItemGroup>
+    <Import Project="../KosLib/KosFonts.props" />
 </Project>

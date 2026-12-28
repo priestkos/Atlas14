@@ -47,7 +47,7 @@ public sealed class SettingsPreset {
     public int ChoiceCount => matchers.Length;
 
     public Vector4 ChoiceColor(int choice) =>
-        MarkerColors.IsCustomPath(Id) ? (Vector4)writes[choice][0].Value : AtlasTheme.WarmAccent;
+        MarkerColors.IsCustomPath(Id) ? (Vector4)writes[choice][0].Value : AtlasTheme.SettingsScheme?.Primary ?? AtlasTheme.WarmAccent;
 
     public int Current(SystemConfig config) {
         for (var i = 0; i < matchers.Length; i++)

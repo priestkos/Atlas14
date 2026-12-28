@@ -97,6 +97,7 @@ public abstract class MapDrawContext {
     public abstract IDisposable? PushLargeFont();
     public abstract IDrawFont? GetTitleFont(int choice, float size);
     internal bool SettingsTypography { get; set; }
+    internal virtual void PrepareSettingsFont(int choice) { }
     public abstract IDrawFont? GetChromeFont(float size, ChromeFontRole role);
     public virtual IDisposable? PushDefaultTextFont() => null;
     public virtual IDrawFont? GetIconFont(float size) => null;

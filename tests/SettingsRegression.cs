@@ -17,7 +17,30 @@ void Check(bool ok, string description) {
     if (!ok) failures++;
 }
 
+var assembly = typeof(SystemConfig).Assembly;
+var resources = assembly.GetManifestResourceNames().Where(x => x.StartsWith("KosLib.Fonts.")).ToArray();
+Check(resources.Length == 44, "All bundled Settings faces embedded once");
+var fonts = assembly.GetType("KosLib.KosFonts", true)!;
+var open = fonts.GetMethod("Open")!;
+var labels = (string[])fonts.GetField("Labels")!.GetValue(null)!;
+foreach (var (label, index) in labels.Select((label, index) => (label, index))) {
+    using var stream = (Stream)open.Invoke(null, [index])!;
+    using var reader = new BinaryReader(stream);
+    Check(reader.ReadUInt32() == 0x100 && stream.Length > 1024, $"Readable TrueType: {label}");
+}
 var config = new SystemConfig { ZoomLocked = true };
+foreach (var (path, count) in new[] { ("SettingsPalette", 4), ("SettingsFont", 45) }) {
+    var row = SettingsLayout.Entries.SingleOrDefault(e => e.Path == path);
+    Check(row?.ChoiceCount == count && row.Visible(config), $"{path} catalog choices");
+    if (row is null) continue;
+    Check((int)row.Value(config) == 0, $"{path} defaults to first choice");
+    row.Set(config, count - 1);
+    var saved = ProfileManager.Save(config, path);
+    SettingsLayout.Reset(config, "Appearance");
+    Check((int)row.Value(config) == 0, $"{path} reset");
+    Check(ProfileManager.Apply(config, saved) > 0 && (int)row.Value(config) == count - 1, $"{path} profile");
+    row.Reset(config, new SystemConfig());
+}
 config.WindowPresetOptions.Presets.Add(new() { Slot = 1, Name = "Raid", Size = new(500, 500) });
 config.WindowPresets.OpenAt = 1;
 SettingsLayout.Reset(config, "Map");

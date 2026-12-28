@@ -118,14 +118,14 @@ public sealed class SettingsEntry {
                 var sizeScale = Path == "FlatMarkerSize" ? MathF.Max(config.IconScale / .5f, .001f) : 1;
                 number *= sizeScale;
                 changed = config.IsAtlas
-                    ? SettingsTheme.Slider("##value", ref number, minimum, maximum, format, config.AccentColor)
+                    ? SettingsTheme.Slider("##value", ref number, minimum, maximum, format, AtlasTheme.SettingsScheme?.Primary ?? config.AccentColor)
                     : ImGui.SliderFloat("##value", ref number, minimum, maximum, format);
                 value = number / sizeScale;
                 break;
             case int number:
                 if (config.IsAtlas && choices is null) {
                     float numeric = number;
-                    changed = SettingsTheme.Slider("##value", ref numeric, minimum, maximum, "%d", config.AccentColor,
+                    changed = SettingsTheme.Slider("##value", ref numeric, minimum, maximum, "%d", AtlasTheme.SettingsScheme?.Primary ?? config.AccentColor,
                         true);
                     number = (int)numeric;
                 }
@@ -168,9 +168,9 @@ public sealed class SettingsEntry {
                 if (config.IsAtlas) {
                     var width = ImGui.CalcItemWidth();
                     ImGui.SetNextItemWidth(width);
-                    changed = SettingsTheme.Slider("##x", ref vector.X, minimum, maximum, format, config.AccentColor);
+                    changed = SettingsTheme.Slider("##x", ref vector.X, minimum, maximum, format, AtlasTheme.SettingsScheme?.Primary ?? config.AccentColor);
                     ImGui.SetNextItemWidth(width);
-                    changed |= SettingsTheme.Slider("##y", ref vector.Y, minimum, maximum, format, config.AccentColor);
+                    changed |= SettingsTheme.Slider("##y", ref vector.Y, minimum, maximum, format, AtlasTheme.SettingsScheme?.Primary ?? config.AccentColor);
                 }
                 else
                     changed = ImGui.SliderFloat2("##value", ref vector, minimum, maximum, format);
