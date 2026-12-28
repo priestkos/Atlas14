@@ -90,28 +90,18 @@ public static class SectionHeader {
 
     public static bool Settings(string id, string label, char icon, bool defaultOpen, float scale) {
         var face = SectionFaces.SettingsGroup;
-        using var font = MapDrawContext.Current.GetChromeFont(14 * scale * AtlasTheme.TextScale, ChromeFontRole.Title)?.Push();
-        ImGui.PushStyleColor(ImGuiCol.Text, AtlasTheme.Secondary);
-        ImGui.PushStyleColor(ImGuiCol.Header, SettingsIndex.Band);
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, SettingsIndex.Active);
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive, SettingsIndex.Active);
+        using var font = MapDrawContext.Current.GetChromeFont(face.FontSize * scale, face.FontRole)?.Push();
+        ImGui.PushStyleColor(ImGuiCol.Text, face.Ink);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, face.BorderSize);
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(4, 9) * scale);
-        try {
-            var open = ImGui.CollapsingHeader(id, defaultOpen ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None);
-            var min = ImGui.GetItemRectMin();
-            var mid = (min.Y + ImGui.GetItemRectMax().Y) / 2;
-            var x = min.X + ImGui.GetFontSize() + 20 * scale;
-            var list = ImGui.GetWindowDrawList();
-            AtlasIcons.Draw(list, new Vector2(x, mid), icon, open ? AtlasTheme.WarmAccent : face.Ink, face.IconSize * scale);
-            list.AddText(new Vector2(x + 16 * scale, mid - ImGui.GetFontSize() / 2),
-                ImGui.GetColorU32(open ? AtlasTheme.Primary : face.Ink), label);
-            return open;
-        }
-        finally {
-            ImGui.PopStyleVar(2);
-            ImGui.PopStyleColor(4);
-        }
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, face.Padding * scale);
+        var heading = ImGui.GetCursorScreenPos();
+        var open = ImGui.CollapsingHeader(id, defaultOpen ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None);
+        AtlasIcons.Draw(ImGui.GetWindowDrawList(), heading + face.IconOffset * scale, icon, face.Ink, face.IconSize * scale);
+        ImGui.GetWindowDrawList().AddText(heading + new Vector2(face.TextOffset.X * scale,
+            (face.Height * scale - ImGui.GetFontSize()) / 2), ImGui.GetColorU32(face.Ink), label);
+        ImGui.PopStyleVar(2);
+        ImGui.PopStyleColor();
+        return open;
     }
 
     public static bool Sticky(string id, string label, string count, Vector2 header, float width, float s, bool expanded) {

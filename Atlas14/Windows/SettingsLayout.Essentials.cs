@@ -41,7 +41,7 @@ public sealed partial class SettingsLayout {
         var cards = ResolveEssentials();
         var changed = false;
         ImGui.PushID("essentials");
-        DrawLookHeading(config, scale);
+        DrawPageTitle(Tabs[EssentialsTab]);
         foreach (var (card, entries, presets, multiSelects) in cards) {
             essentialRows.Clear();
             essentialPresets.Clear();
