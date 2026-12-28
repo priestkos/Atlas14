@@ -28,11 +28,11 @@ public static class TabFaces {
         Ink = AtlasTheme.Secondary, SelectedInk = AtlasTheme.Primary,
     };
     public static readonly TabProfile Settings = new() {
-        Height = 36, WidthInset = 4, Columns = 1, TextInset = 34,
-        IconCenter = new(18, 18), IconSize = 16,
+        Height = 40, WidthInset = 0, Columns = 1, TextInset = 42,
+        IconCenter = new(20, 20), IconSize = 17,
         Ink = AtlasTheme.Secondary, SelectedInk = AtlasTheme.Primary, Accent = AtlasTheme.WarmAccent,
-        SelectionFill = new(1, 1, 1, .04f), SelectionRadius = AtlasTheme.Radius.Control,
-        IndicatorMin = new(0, 8), IndicatorMax = new(2, 28), SelectionKey = "##settings-indicator",
+        SelectionFill = SettingsIndex.Active, SelectionRadius = AtlasTheme.Radius.Control,
+        IndicatorMin = new(1, 12), IndicatorMax = new(4, 28), SelectionKey = "##settings-indicator",
     };
     public static readonly TabProfile SettingsCompact = Settings with { Compact = true };
 }

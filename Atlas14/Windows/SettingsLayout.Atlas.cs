@@ -15,43 +15,28 @@ public sealed partial class SettingsLayout {
         config.Markers ??= new MarkerSettings();
         var scale = SettingsTheme.Scale;
         var changed = false;
-        var list = ImGui.GetWindowDrawList();
-        var start = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
+        var longest = 0f;
+        foreach (var name in Tabs)
+            longest = MathF.Max(longest, ImGui.CalcTextSize(name).X);
+        var rail = SettingsIndex.Measure(width, scale, longest);
         var filterTweaks = SelectedTab == TweaksTab;
+        DrawMasthead(rail, scale);
         var searchFace = filterTweaks ? FieldFaces.Tweaks : FieldFaces.Settings;
         if (TextField.Draw("##settings-search", ref Search, new(searchFace, Scale: scale)).Cleared)
             Search = "";
         ImGui.Spacing();
         var available = ImGui.GetContentRegionAvail();
-        var compactNav = width < 640 * scale;
-        var navWidth = (compactNav ? 44 : 168) * scale;
-        var navStart = ImGui.GetCursorScreenPos();
         var searchingNav = !filterTweaks && !string.IsNullOrWhiteSpace(Search);
-        if (UiMotion.Child("settings-navigation", new Vector2(navWidth, available.Y),
-            ImGuiWindowFlags.NoScrollWithMouse)) {
-            UiMotion.Scroll();
-            if (!compactNav)
-                using (SettingsTheme.Font(12)) {
-                    ImGui.TextColored(AtlasTheme.Secondary, "SETTINGS");
-                }
-            ImGui.Spacing();
-            for (var index = 0; index < Tabs.Length; index++) {
-                if (index == ChangelogTab)
-                    ImGui.Separator();
-                var current = !searchingNav && SelectedTab == index;
-                var tab = new TabStrip(NavigationIds[index],
-                    compactNav ? TabFaces.SettingsCompact : TabFaces.Settings, navWidth, scale, current);
-                if (tab.Clicked) {
-                    SelectedTab = index;
-                    Search = "";
-                }
-                tab.Draw(Tabs[index], current, TabIcons[index]);
-            }
+        var navStart = ImGui.GetCursorScreenPos();
+        ImGui.GetWindowDrawList().AddRectFilled(navStart, navStart + new Vector2(rail.Width, available.Y),
+            ImGui.GetColorU32(SettingsIndex.Paper), AtlasTheme.Radius.Card * scale);
+        var visible = UiMotion.Child("settings-navigation", new Vector2(rail.Width, available.Y),
+            ImGuiWindowFlags.NoScrollWithMouse);
+        try {
+            if (visible) DrawIndex(rail, scale, searchingNav);
         }
-        ImGui.EndChild();
-        list.AddLine(navStart + new Vector2(navWidth, 0), navStart + new Vector2(navWidth, available.Y),
-            ImGui.GetColorU32(AtlasTheme.Border));
+        finally { ImGui.EndChild(); }
         ImGui.SameLine(0, 12 * scale);
         var contentTab = UiMotion.Page("##settings-page", SelectedTab, out var pageAlpha, out var pageInput);
         if (UiMotion.Child("settings-content", new Vector2(0, available.Y),
@@ -176,7 +161,7 @@ public sealed partial class SettingsLayout {
     private bool DrawPageHeader(SystemConfig config, string title, float scale, bool advancedToggle,
         string resetTip, out bool reset) {
         var changed = false;
-        using (SettingsTheme.Font(14, ChromeFontRole.Title)) {
+        using (SettingsTheme.Font(ImGui.GetContentRegionAvail().X < 340 * scale ? 14 : 18, ChromeFontRole.Title)) {
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(title);
         }
@@ -191,13 +176,6 @@ public sealed partial class SettingsLayout {
             armed ? "Click again to confirm: " + resetTip : resetTip, new Vector2(36) * scale, scale);
         reset = resetClicked && resetConfirm.Click(resetKey);
         return changed;
-    }
-
-    private static void DrawPageTitle(string title) {
-        using (SettingsTheme.Font(14, ChromeFontRole.Title)) {
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(title);
-        }
     }
 
     private static void DrawFiltersIntro(SystemConfig config, float scale) {

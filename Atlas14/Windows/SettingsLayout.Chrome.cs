@@ -57,9 +57,21 @@ public sealed partial class SettingsLayout {
         var s = SettingsTheme.Scale;
         var width = ImGui.GetContentRegionAvail().X;
         var stacked = width < 360 * s;
+        ImGui.PushStyleColor(ImGuiCol.TableRowBg, Vector4.Zero);
+        ImGui.PushStyleColor(ImGuiCol.TableRowBgAlt, AtlasTheme.Primary with { W = .032f });
+        try {
+            if (!ImGui.BeginTable(id, stacked ? 1 : 2,
+                ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.PadOuterX | ImGuiTableFlags.RowBg))
+                return false;
+            try { return DrawTableRows(config, entries, essentials, presets, multiSelects, s, width, stacked); }
+            finally { ImGui.EndTable(); }
+        }
+        finally { ImGui.PopStyleColor(2); }
+    }
+
+    private bool DrawTableRows(SystemConfig config, List<SettingsEntry> entries, bool essentials,
+        List<SettingsPreset>? presets, List<SettingsMultiSelect>? multiSelects, float s, float width, bool stacked) {
         var changed = false;
-        if (!ImGui.BeginTable(id, stacked ? 1 : 2, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.PadOuterX))
-            return false;
         ImGui.TableSetupColumn("Setting",
             stacked ? ImGuiTableColumnFlags.WidthStretch : ImGuiTableColumnFlags.WidthFixed,
             essentials ? MathF.Min(300 * s, width * .56f) : MathF.Min(220 * s, width * .48f));
@@ -122,7 +134,6 @@ public sealed partial class SettingsLayout {
             if (!entry.Enabled(config)) UnavailableDrawing.Control(UnavailableReason.Setting(entry.Path), s);
             ImGui.PopID();
         }
-        ImGui.EndTable();
         return changed;
     }
 }
