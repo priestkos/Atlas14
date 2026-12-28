@@ -17,18 +17,7 @@ public sealed partial class SettingsLayout {
         var open = SectionHeader.Settings("##group-Window geometry", GeometryLabel, AtlasIcons.LayoutGrid, true, scale);
         if (!open)
             return false;
-        var cardStart = ImGui.GetCursorScreenPos();
-        var changed = false;
-        if (ImGui.BeginTable("rows-Window geometry", 1, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.PadOuterX)) {
-            ImGui.TableNextRow(0, AtlasTheme.ControlHeight * scale);
-            ImGui.TableNextColumn();
-            changed = ResetWindowButton(config, scale);
-            ImGui.EndTable();
-        }
-        var bottom = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().ItemSpacing.Y;
-        ImGui.GetWindowDrawList().AddRect(cardStart,
-            new Vector2(cardStart.X + ImGui.GetContentRegionAvail().X, bottom),
-            ImGui.GetColorU32(AtlasTheme.Border), AtlasTheme.Radius.Card * scale);
+        var changed = ResetWindowButton(config, scale);
         ImGui.Spacing();
         return changed;
     }

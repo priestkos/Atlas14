@@ -22,6 +22,14 @@ public class PaletteTests {
     [Fact] public void WarmAccentIsVisibleOnAnyMap() => Assert.True(Worst(AtlasPalette.WarmAccent) >= 3f, $"{Worst(AtlasPalette.WarmAccent):0.00}:1");
 
     [Fact]
+    public void SettingsHeadingOnNormalAndHoveredRows() {
+        var background = AtlasPalette.Surface with { W = 1 };
+        var hover = KosColor.Over(White with { W = .06f }, background);
+        Assert.True(KosColor.Contrast(AtlasPalette.SettingsGold, background) >= 4.5f);
+        Assert.True(KosColor.Contrast(AtlasPalette.SettingsGold, hover) >= 4.5f);
+    }
+
+    [Fact]
     public void ControlFailsAtALowerCardAlpha() {
         // Proves the check can fail: the same text on a 40% card over a white map is not readable.
         var thin = AtlasPalette.Surface with { W = .4f };

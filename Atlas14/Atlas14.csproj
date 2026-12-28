@@ -21,6 +21,7 @@
         <None Include="Assets/Fonts/Icons/LICENSE-Lucide.txt" CopyToOutputDirectory="PreserveNewest" />
         <None Include="Assets/Fonts/Icons/LICENSE-Phosphor.txt" CopyToOutputDirectory="PreserveNewest" />
         <None Include="Assets/Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="Assets/Fonts/OFL-Atkinson.txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>

@@ -33,12 +33,7 @@ public sealed partial class SettingsLayout {
         ["Advanced", "Chrome & motion"],
         []];
 
-    private static readonly char[] TabIcons = [AtlasIcons.House, AtlasIcons.Eye, AtlasIcons.Compass,
-        AtlasIcons.Layers, AtlasIcons.Wrench, AtlasIcons.Settings, AtlasIcons.Sparkles];
-    internal static readonly string[] NavigationIds = [
-        "##tab-essentials", "##tab-appearance", "##tab-map", "##tab-controls", "##tab-tweaks", "##tab-advanced",
-        "##tab-changelog"];
-    private static readonly string[] SubTabIds = ["##subtab-0", "##subtab-1", "##subtab-2", "##subtab-3", "##subtab-4"];
+
 
     private static readonly Dictionary<string, (int Tab, int Sub)> Homes = new(StringComparer.Ordinal) {
         ["Appearance/Profiles"] = (AppearanceTab, Sub.Look),
@@ -124,15 +119,10 @@ public sealed partial class SettingsLayout {
     private readonly int[] chosenSubTab = new int[Tabs.Length];
     private readonly int[] shownSubTabs = new int[MaxSubTabs];
     private int shownSubTabCount;
-    private readonly ChipLabelCache[] subTabLabels = CreateLabelCaches();
+
     private readonly Dictionary<string, ActionLabelCache> helperLabels = [];
 
-    private static ChipLabelCache[] CreateLabelCaches() {
-        var caches = new ChipLabelCache[MaxSubTabs];
-        for (var i = 0; i < caches.Length; i++)
-            caches[i] = new();
-        return caches;
-    }
+
 
     public void SelectTab(int tab, int sub = -1) {
         SelectedTab = Math.Clamp(tab, 0, Tabs.Length - 1);

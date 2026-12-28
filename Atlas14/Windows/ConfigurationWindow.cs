@@ -31,10 +31,22 @@ public class ConfigurationWindow : Window {
 
     private SettingsTheme? theme;
 
-    public override void PreDraw() => theme = SettingsTheme.Push(System.SystemConfig);
+    public override void PreDraw() {
+        var context = Rendering.MapDrawContext.Current;
+        context.SettingsTypography = System.SystemConfig.IsAtlas;
+        try { theme = SettingsTheme.Push(System.SystemConfig); }
+        catch {
+            context.SettingsTypography = false;
+            throw;
+        }
+    }
+
     public override void PostDraw() {
-        theme?.Pop();
-        theme = null;
+        try { theme?.Pop(); }
+        finally {
+            Rendering.MapDrawContext.Current.SettingsTypography = false;
+            theme = null;
+        }
     }
 
     protected override void DrawContents() {

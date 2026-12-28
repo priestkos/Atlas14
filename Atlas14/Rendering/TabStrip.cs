@@ -27,14 +27,7 @@ public static class TabFaces {
         Height = 30, WidthInset = 8, Columns = 3, Gap = 4,
         Ink = AtlasTheme.Secondary, SelectedInk = AtlasTheme.Primary,
     };
-    public static readonly TabProfile Settings = new() {
-        Height = 36, WidthInset = 4, Columns = 1, TextInset = 34,
-        IconCenter = new(18, 18), IconSize = 16,
-        Ink = AtlasTheme.Secondary, SelectedInk = AtlasTheme.Primary, Accent = AtlasTheme.WarmAccent,
-        SelectionFill = new(1, 1, 1, .04f), SelectionRadius = AtlasTheme.Radius.Control,
-        IndicatorMin = new(0, 8), IndicatorMax = new(2, 28), SelectionKey = "##settings-indicator",
-    };
-    public static readonly TabProfile SettingsCompact = Settings with { Compact = true };
+
 }
 
 public readonly struct TabStrip {

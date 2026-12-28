@@ -19,4 +19,5 @@ public static class AtlasPalette {
     public static readonly Vector4 SecondaryText = Kos.OnSurfaceVariant;
     public static readonly Vector4 Accent = Kos.Primary;
     public static readonly Vector4 WarmAccent = Kos.Tertiary;
+    public static readonly Vector4 SettingsGold = new(.94f, .83f, .60f, 1);
 }

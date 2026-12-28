@@ -15,44 +15,21 @@ public sealed partial class SettingsLayout {
         config.Markers ??= new MarkerSettings();
         var scale = SettingsTheme.Scale;
         var changed = false;
-        var list = ImGui.GetWindowDrawList();
-        var start = ImGui.GetCursorScreenPos();
-        var width = ImGui.GetContentRegionAvail().X;
+        var searchingNav = SelectedTab != TweaksTab && !string.IsNullOrWhiteSpace(Search);
+        for (var i = 0; i < Tabs.Length; i++) {
+            if (!TextTab(Tabs[i], !searchingNav && SelectedTab == i, i == 0, scale))
+                continue;
+            SelectTab(i);
+            Search = "";
+        }
+        ImGui.Separator();
         var filterTweaks = SelectedTab == TweaksTab;
         var searchFace = filterTweaks ? FieldFaces.Tweaks : FieldFaces.Settings;
         if (TextField.Draw("##settings-search", ref Search, new(searchFace, Scale: scale)).Cleared)
             Search = "";
         ImGui.Spacing();
         var available = ImGui.GetContentRegionAvail();
-        var compactNav = width < 640 * scale;
-        var navWidth = (compactNav ? 44 : 168) * scale;
-        var navStart = ImGui.GetCursorScreenPos();
-        var searchingNav = !filterTweaks && !string.IsNullOrWhiteSpace(Search);
-        if (UiMotion.Child("settings-navigation", new Vector2(navWidth, available.Y),
-            ImGuiWindowFlags.NoScrollWithMouse)) {
-            UiMotion.Scroll();
-            if (!compactNav)
-                using (SettingsTheme.Font(12)) {
-                    ImGui.TextColored(AtlasTheme.Secondary, "SETTINGS");
-                }
-            ImGui.Spacing();
-            for (var index = 0; index < Tabs.Length; index++) {
-                if (index == ChangelogTab)
-                    ImGui.Separator();
-                var current = !searchingNav && SelectedTab == index;
-                var tab = new TabStrip(NavigationIds[index],
-                    compactNav ? TabFaces.SettingsCompact : TabFaces.Settings, navWidth, scale, current);
-                if (tab.Clicked) {
-                    SelectedTab = index;
-                    Search = "";
-                }
-                tab.Draw(Tabs[index], current, TabIcons[index]);
-            }
-        }
-        ImGui.EndChild();
-        list.AddLine(navStart + new Vector2(navWidth, 0), navStart + new Vector2(navWidth, available.Y),
-            ImGui.GetColorU32(AtlasTheme.Border));
-        ImGui.SameLine(0, 12 * scale);
+
         var contentTab = UiMotion.Page("##settings-page", SelectedTab, out var pageAlpha, out var pageInput);
         if (UiMotion.Child("settings-content", new Vector2(0, available.Y),
             ImGuiWindowFlags.NoScrollWithMouse | (pageInput ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoInputs))) {
@@ -193,12 +170,7 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    private static void DrawPageTitle(string title) {
-        using (SettingsTheme.Font(14, ChromeFontRole.Title)) {
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(title);
-        }
-    }
+
 
     private static void DrawFiltersIntro(SystemConfig config, float scale) {
         if (ImGui.TreeNode("How filters work")) {
@@ -227,62 +199,48 @@ public sealed partial class SettingsLayout {
             return false;
         if (searching)
             ImGui.SetNextItemOpen(true, ImGuiCond.Always);
-        var quiet = rows.Count + group.VisiblePresets.Count + group.VisibleMultis.Count <= 3;
-        var open = true;
-        if (quiet) {
-            ImGui.Spacing();
-            using var font = SettingsTheme.Font(AtlasTheme.SmallTextSize);
-            ImGui.TextColored(AtlasTheme.Secondary, GroupLabel(group.Key));
-        }
-        else
-            open = SectionHeader.Settings(group.HeaderId, GroupLabel(group.Key), GroupIcon(group.Key),
-                ExpandedByDefault(group.Key), scale);
-        if (!open)
+        if (!SectionHeader.Settings(group.HeaderId, GroupLabel(group.Key), GroupIcon(group.Key),
+            ExpandedByDefault(group.Key), scale))
             return false;
-        var cardStart = ImGui.GetCursorScreenPos();
         var changed = DrawEntryRows(config, rows, group.PrimaryId, presets: group.VisiblePresets,
             multiSelects: group.VisibleMultis);
-        var bottom = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().ItemSpacing.Y;
-        if (!quiet)
-            ImGui.GetWindowDrawList().AddRect(cardStart,
-            new Vector2(cardStart.X + ImGui.GetContentRegionAvail().X, bottom),
-            ImGui.GetColorU32(AtlasTheme.Border), AtlasTheme.Radius.Card * scale);
+
         ImGui.Spacing();
         return changed;
+    }
+
+    private static bool TextTab(string label, bool current, bool first, float scale) {
+        var width = ImGui.CalcTextSize(label).X + 16 * scale;
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        if (!first && ImGui.GetItemRectMax().X + gap + width <= ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X)
+            ImGui.SameLine();
+        width = MathF.Min(width, MathF.Max(1, ImGui.GetContentRegionAvail().X));
+        var start = ImGui.GetCursorScreenPos();
+        var height = ImGui.GetFrameHeight();
+        ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(.5f));
+        ImGui.PushStyleColor(ImGuiCol.Text, current ? SectionHeader.SettingsGold : AtlasTheme.Primary);
+        var clicked = ImGui.Selectable(label, current, ImGuiSelectableFlags.None, new Vector2(width, height));
+        ImGui.PopStyleColor();
+        ImGui.PopStyleVar();
+        if (current) {
+            var edge = start + new Vector2(0, height);
+            ImGui.GetWindowDrawList().AddLine(edge, edge + new Vector2(width, 0),
+                ImGui.GetColorU32(SectionHeader.SettingsGold), 2 * scale);
+        }
+        return clicked;
     }
 
     private int DrawSubTabStrip(int tab, int selected, float scale) {
         if (shownSubTabCount < 2)
             return selected;
-        var names = SubTabs[tab];
-        using var font = SettingsTheme.Font(AtlasTheme.TextSize, ChromeFontRole.Chip);
-        var origin = ImGui.GetCursorScreenPos();
-        var gap = AtlasTheme.Grid * scale;
-        var height = ChipFaces.Compact.Height * scale;
-        var width = MathF.Max(1, ImGui.GetContentRegionAvail().X);
-        float x = 0, y = 0;
-        var result = selected;
         ImGui.PushID("subtabs");
         for (var i = 0; i < shownSubTabCount; i++) {
             var sub = shownSubTabs[i];
-            var chip = MathF.Min(width, TextDrawing.Measure(names[sub]).X + ChipFaces.Compact.WidthPadding * scale);
-            if (x > 0 && x + chip > width) {
-                x = 0;
-                y += height + gap;
-            }
-            ImGui.SetCursorScreenPos(origin + new Vector2(x, y));
-            if (SegmentedChip.Draw(SubTabIds[sub], names[sub], sub == selected,
-                new(ChipFaces.Compact, AtlasTheme.WarmAccent, new Vector2(chip, height), scale,
-                    LabelCache: subTabLabels[sub]))) {
-                chosenSubTab[tab] = sub;
-                result = sub;
-            }
-            x += chip + gap;
+            if (TextTab(SubTabs[tab][sub], sub == selected, i == 0, scale))
+                chosenSubTab[tab] = selected = sub;
         }
         ImGui.PopID();
-        ImGui.SetCursorScreenPos(origin + new Vector2(0, y + height));
-        ImGui.Dummy(Vector2.Zero);
-        return result;
+        return selected;
     }
 
     private const string AdvancedLabel = "Show advanced";

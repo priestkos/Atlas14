@@ -15,7 +15,7 @@ public sealed partial class SettingsLayout {
     }
 
     private static readonly EssentialCard[] EssentialDefinitions = [
-        new("look", "Look", AtlasIcons.Eye, ["VisualStyle", "AccentColor", "MapCircle", "FlatCornerRadius"]),
+        new("look", "Map appearance", AtlasIcons.Eye, ["VisualStyle", "AccentColor", "MapCircle", "FlatCornerRadius"]),
         new("controls", "Controls and motion", AtlasIcons.Layers, ["FollowPlayer"],
             ["controls-visibility", "map-fade", "motion"], ["hide-map"]),
         new("features", "Features", AtlasIcons.Compass, ["TravelActions", "QuestLogReplaceJournal"],
@@ -41,7 +41,7 @@ public sealed partial class SettingsLayout {
         var cards = ResolveEssentials();
         var changed = false;
         ImGui.PushID("essentials");
-        DrawPageTitle(Tabs[EssentialsTab]);
+
         foreach (var (card, entries, presets, multiSelects) in cards) {
             essentialRows.Clear();
             essentialPresets.Clear();
@@ -55,13 +55,10 @@ public sealed partial class SettingsLayout {
                 continue;
             if (!SectionHeader.Settings(card.HeaderId, card.Title, card.Icon, true, scale))
                 continue;
-            var cardStart = ImGui.GetCursorScreenPos();
+
             changed |= DrawEntryRows(config, essentialRows, card.RowsId, essentials: true, presets: essentialPresets,
                 multiSelects: essentialMultis);
-            var bottom = ImGui.GetCursorScreenPos().Y - ImGui.GetStyle().ItemSpacing.Y;
-            ImGui.GetWindowDrawList().AddRect(cardStart,
-                new Vector2(cardStart.X + ImGui.GetContentRegionAvail().X, bottom),
-                ImGui.GetColorU32(AtlasTheme.Border), AtlasTheme.Radius.Card * scale);
+
             ImGui.Spacing();
         }
         ImGui.Spacing();
@@ -74,19 +71,10 @@ public sealed partial class SettingsLayout {
 
     private bool DrawLookChips(SystemConfig config, float scale) {
         var looks = LookPresets.All;
-        var gap = AtlasTheme.Grid * scale;
-        var width = MathF.Max(1, (ImGui.GetContentRegionAvail().X - gap * (looks.Count - 1)) / looks.Count);
-        var height = (AtlasTheme.ControlHeight - 4) * scale;
         var current = LookPresets.Current(config);
         var changed = false;
         for (var i = 0; i < looks.Count; i++) {
-            if (i > 0)
-                ImGui.SameLine(0, gap);
-            ImGui.PushID(i);
-            var clicked = SegmentedChip.Draw("##look", looks[i].Name, i == current,
-                new(ChipFaces.Regular, AtlasTheme.WarmAccent, new Vector2(width, height), scale, Centered: true));
-            ImGui.PopID();
-            if (clicked && i != current)
+            if (TextTab(looks[i].Name, i == current, i == 0, scale) && i != current)
                 changed |= LookUndo.Apply(config, i, ImGui.GetTime());
         }
         return changed;

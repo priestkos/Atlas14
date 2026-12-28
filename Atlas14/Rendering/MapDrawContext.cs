@@ -96,6 +96,7 @@ public abstract class MapDrawContext {
     public abstract bool IsRadiusHovered(Vector2 center, float radius);
     public abstract IDisposable? PushLargeFont();
     public abstract IDrawFont? GetTitleFont(int choice, float size);
+    internal bool SettingsTypography { get; set; }
     public abstract IDrawFont? GetChromeFont(float size, ChromeFontRole role);
     public virtual IDisposable? PushDefaultTextFont() => null;
     public virtual IDrawFont? GetIconFont(float size) => null;

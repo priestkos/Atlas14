@@ -12,7 +12,6 @@ public sealed partial class SettingsLayout {
     private const string CustomLabel = "Custom";
 
     private sealed class PresetControls(SettingsPreset preset) {
-        public readonly ChipLabelCache[] Labels = Array.ConvertAll(preset.ChoiceLabels, _ => new ChipLabelCache());
         public readonly string[] Names = [.. preset.ChoiceLabels, CustomLabel];
     }
 
@@ -65,22 +64,12 @@ public sealed partial class SettingsLayout {
             preset.Apply(config, selected);
             return true;
         }
-        using var font = SettingsTheme.Font(AtlasTheme.TextSize, ChromeFontRole.Chip);
-        var gap = AtlasTheme.Grid * scale;
-        var height = ChipFaces.Compact.Height * scale;
-        Span<float> widths = stackalloc float[MaxChipChoices];
-        var natural = 0f;
-        for (var i = 0; i < count; i++)
-            natural += widths[i] = TextDrawing.Measure(preset.ChoiceLabels[i]).X + ChipFaces.Compact.WidthPadding * scale;
-        var stretch = MathF.Max(1, ImGui.GetContentRegionAvail().X - gap * (count - 1)) / natural;
         var changed = false;
         for (var i = 0; i < count; i++) {
-            if (i > 0)
-                ImGui.SameLine(0, gap);
             ImGui.PushID(i);
-            var clicked = SegmentedChip.Draw("##preset-choice", preset.ChoiceLabels[i], i == current,
-                new(ChipFaces.Compact, preset.ChoiceColor(i), new Vector2(widths[i] * stretch, height), scale,
-                    Tooltip: preset.ChoiceTips[i], LabelCache: controls.Labels[i]));
+            var clicked = TextTab(preset.ChoiceLabels[i], i == current, i == 0, scale);
+            if (preset.ChoiceTips[i] is { } tip)
+                ChromeControls.Tooltip(tip, scale: scale);
             if (MarkerColors.IsCustomPath(preset.Id)) {
                 var swatchMin = ImGui.GetItemRectMin();
                 var swatchMax = ImGui.GetItemRectMax();

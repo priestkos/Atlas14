@@ -5,6 +5,9 @@ using Dalamud.Interface.ManagedFontAtlas;
 namespace Atlas14.Rendering;
 
 internal sealed partial class DalamudMapDrawContext {
+    // Keep map font activity from consuming the settings face's allocation before the window opens.
+    private readonly FontAtlasBudget settingsBudget = new(FontAtlasBudget.MaximumTextHandles,
+        FontAtlasBudget.MaximumArea / 2);
     private readonly FontAtlasBudget geistBudget = new(FontAtlasBudget.MaximumTextHandles,
         FontAtlasBudget.MaximumArea / 2);
 
@@ -34,6 +37,7 @@ internal sealed partial class DalamudMapDrawContext {
     }
 
     private sealed class TextFont(DalamudMapDrawContext owner, IFontHandle handle, int pixels) : IDrawFont {
+        private readonly bool settings = owner.SettingsTypography;
         public readonly int Pixels = pixels;
         public string Validity = "not-checked";
         public int Fallbacks;
@@ -62,7 +66,7 @@ internal sealed partial class DalamudMapDrawContext {
             Fallbacks++;
             TextFont? nearest = null;
             foreach (var other in owner.textDrawFonts.Values)
-                if (!ReferenceEquals(other, this) && other.Validity == "valid"
+                if (!ReferenceEquals(other, this) && other.settings == settings && other.Validity == "valid"
                     && (nearest is null || Math.Abs(other.Pixels - Pixels) < Math.Abs(nearest.Pixels - Pixels)))
                     nearest = other;
             return (nearest is null ? owner.DefaultText : nearest).Push();
@@ -110,9 +114,10 @@ internal sealed partial class DalamudMapDrawContext {
 
     private IDrawFont GetChromeFontCore(float size) {
         var pixels = TextDrawing.PixelSize(size);
-        var key = (10, pixels);
+        var key = (SettingsTypography ? 11 : 10, pixels);
+        var budget = SettingsTypography ? settingsBudget : geistBudget;
         if (!titleFonts.TryGetValue(key, out var handle)) {
-            if (!geistBudget.Reserve(key.Item1, pixels, FontAtlasBudget.TextGlyphs)) {
+            if (!budget.Reserve(key.Item1, pixels, FontAtlasBudget.TextGlyphs)) {
                 IFontHandle? nearest = null;
                 var gap = int.MaxValue;
                 foreach (var pair in titleFonts)
@@ -122,14 +127,13 @@ internal sealed partial class DalamudMapDrawContext {
                     }
                 return nearest is null ? DefaultText : GuardText(nearest, gap == int.MaxValue ? 0 : pixels);
             }
-            handle = CreateTextFont(pixels);
+            handle = CreateTextFont(pixels, SettingsTypography ? "AtkinsonHyperlegible-Regular.ttf" : "Geist-Regular.ttf");
             titleFonts[key] = handle;
         }
         return GuardText(handle, pixels);
     }
 
-    private IFontHandle CreateTextFont(int pixels) {
-        const string filename = "Geist-Regular.ttf";
+    private IFontHandle CreateTextFont(int pixels, string filename) {
         var snap = Config.TextPixelSnap;
         var oversample = Math.Clamp(Config.TextOversampleH, 1, 2);
         textSnap = snap;
@@ -165,12 +169,14 @@ internal sealed partial class DalamudMapDrawContext {
         long iconArea = 0;
         foreach (var size in iconFonts.Keys)
             iconArea += FontAtlasBudget.Estimate(size, AtlasIcons.GlyphRanges.Length / 2);
-        var totalArea = geistBudget.EstimatedArea + iconArea;
+        var totalArea = geistBudget.EstimatedArea + settingsBudget.EstimatedArea + iconArea;
+        message.Append($" settings=AtkinsonHyperlegible-Regular settingsHandles={settingsBudget.Count}/{FontAtlasBudget.MaximumTextHandles}"
+            + $" settingsArea={settingsBudget.EstimatedArea} settingsDenied={settingsBudget.Denied}");
         message.Append($" handles={geistBudget.Count}/{FontAtlasBudget.MaximumTextHandles} "
             + $"allOwnedHandles={titleFonts.Count + iconFonts.Count} "
             + $"estimatedArea={totalArea}/{FontAtlasBudget.MaximumArea}px "
             + $"textArea={geistBudget.EstimatedArea} iconArea={iconArea} "
-            + $"budgetWarning={geistBudget.Denied > 0 || totalArea > FontAtlasBudget.MaximumArea / 2} "
+            + $"budgetWarning={geistBudget.Denied > 0 || settingsBudget.Denied > 0 || totalArea > FontAtlasBudget.MaximumArea / 2} "
             + $"denied={geistBudget.Denied} iconLegacyDenied={fontBudget.Denied} "
             + $"defaultFallbacks={defaultFallbacks} oversample={textOversample}x1 pixelSnapH={textSnap} neverEvict=true");
         foreach (var pair in titleFonts) {

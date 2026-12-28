@@ -36,11 +36,7 @@ public readonly record struct SectionProfile {
 }
 
 public static class SectionFaces {
-    public static readonly SectionProfile SettingsGroup = new() {
-        FontSize = 12, FontRole = ChromeFontRole.Body, Ink = AtlasTheme.Secondary,
-        Padding = new(0, 12), BorderSize = 0, IconOffset = new(28, 18), IconSize = 14,
-        TextOffset = new(44, 0), Height = 36,
-    };
+
     public static readonly SectionProfile QuestSticky = new() {
         Height = 32, Radius = AtlasTheme.Radius.Control, Fill = AtlasTheme.Surface with { W = 1 },
         IconOffset = new(10, 15), IconInk = AtlasTheme.WarmAccent, Ink = AtlasTheme.Primary,
@@ -88,19 +84,26 @@ public sealed class SectionHeaderCache {
 
 public static class SectionHeader {
 
+    public static readonly Vector4 SettingsGold = AtlasPalette.SettingsGold;
+
     public static bool Settings(string id, string label, char icon, bool defaultOpen, float scale) {
-        var face = SectionFaces.SettingsGroup;
-        using var font = MapDrawContext.Current.GetChromeFont(face.FontSize * scale, face.FontRole)?.Push();
-        ImGui.PushStyleColor(ImGuiCol.Text, face.Ink);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, face.BorderSize);
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, face.Padding * scale);
-        var heading = ImGui.GetCursorScreenPos();
+        ImGui.PushStyleColor(ImGuiCol.Text, SettingsGold);
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 0f);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(0, 4 * scale));
         var open = ImGui.CollapsingHeader(id, defaultOpen ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None);
-        AtlasIcons.Draw(ImGui.GetWindowDrawList(), heading + face.IconOffset * scale, icon, face.Ink, face.IconSize * scale);
-        ImGui.GetWindowDrawList().AddText(heading + new Vector2(face.TextOffset.X * scale,
-            (face.Height * scale - ImGui.GetFontSize()) / 2), ImGui.GetColorU32(face.Ink), label);
         ImGui.PopStyleVar(2);
         ImGui.PopStyleColor();
+        var list = ImGui.GetWindowDrawList();
+        var rect = ImGui.GetItemRectMin();
+        var end = ImGui.GetItemRectMax();
+        var mid = (rect.Y + end.Y) / 2;
+        var x = rect.X + ImGui.GetFontSize() + 8 * scale;
+        AtlasIcons.Draw(list, new Vector2(x + 7 * scale, mid), icon, SettingsGold, 14 * scale);
+        x += 22 * scale;
+        list.AddText(new Vector2(x, mid - ImGui.GetFontSize() / 2), ImGui.GetColorU32(SettingsGold), label);
+        x += ImGui.CalcTextSize(label).X + 12 * scale;
+        if (x < end.X)
+            list.AddLine(new Vector2(x, mid), new Vector2(end.X, mid), ImGui.GetColorU32(SettingsGold with { W = .3f }), scale);
         return open;
     }
 
