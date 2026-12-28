@@ -9,28 +9,32 @@ namespace Atlas14.Pins;
 
 /// <summary>The pins another plugin's files would import, and why some would not.</summary>
 public sealed record ImportFound(string Plugin, bool Present, IReadOnlyList<UserPin> Pins, IReadOnlyList<string> Skipped,
-    string Summary);
+    string Summary, string? Truncation = null);
 
 /// <summary>
 /// Reads WukLamark's and Gratis's pin files from <c>pluginConfigs</c>, read-only, for the one-time import and for
 /// <c>/atlas probe</c>. Pure System.IO: Atlas14.Tests runs it on a temporary folder.
 /// </summary>
 public static class PinImportSources {
-    private const int MaxFiles = 5000;
+    private const int MaxEntriesPerFolder = 5000;
     private const long MaxGratisBytes = 8 * 1024 * 1024;
     /// <summary>All WukLamark files of one scan together. The scan runs on the UI thread, so it has to stay bounded.</summary>
     private const long MaxTotalBytes = 32 * 1024 * 1024;
 
-    public static ImportFound WukLamark(string configs, ulong contentId, long maxTotalBytes = MaxTotalBytes) {
+    public static ImportFound WukLamark(string configs, ulong contentId, long maxTotalBytes = MaxTotalBytes) =>
+        WukLamark(configs, contentId, maxTotalBytes, MaxEntriesPerFolder, null);
+
+    internal static ImportFound WukLamark(string configs, ulong contentId, long maxTotalBytes, int maxEntries,
+        Action<FileSystemInfo>? onVisit) {
         var root = new DirectoryInfo(Path.Combine(configs, "WukLamark"));
         if (!root.Exists)
             return new("WukLamark", false, [], [], "WukLamark: no config folder, nothing to import.");
         var skipped = new List<string>();
         // Templates first: a marker whose template was not read would come in with the wrong scope and icon.
-        var templates = ReadAll(new DirectoryInfo(Path.Combine(root.FullName, "templates")), "template", ref maxTotalBytes,
-            skipped, out var templateFiles);
-        var markers = ReadAll(new DirectoryInfo(Path.Combine(root.FullName, "markers")), "marker", ref maxTotalBytes,
-            skipped, out var markerFiles);
+        string? truncation = null;
+        var templates = ReadAll("templates", "template", out var templateFiles);
+        var markerFiles = 0;
+        var markers = truncation == null ? ReadAll("markers", "marker", out markerFiles) : [];
         var scan = WukLamarkImport.Scan(markers, templates, contentId,
             ReadDefaultTemplate(new FileInfo(Path.Combine(configs, "WukLamark.json"))));
         var pins = scan.Pins.Select(PinRules.FromWorldPin).Where(PinRecords.Valid).ToList();
@@ -40,7 +44,47 @@ public static class PinImportSources {
         return new("WukLamark", true, pins, skipped,
             $"WukLamark: {markerFiles} marker files, {templateFiles} template files -> {pins.Count} pins "
             + $"({scan.ThisWorld} this world, {scan.AllWorlds} all worlds; {scan.Everyone} everyone, {scan.Mine} one character), "
-            + $"{skipped.Count} skipped.");
+            + $"{skipped.Count} skipped." + (truncation == null ? "" : " " + truncation), truncation);
+
+        List<(string Name, string Json)> ReadAll(string folder, string kind, out int found) {
+            var files = new List<(string, string)>();
+            found = 0;
+            var dir = new DirectoryInfo(Path.Combine(root.FullName, folder));
+            if (!dir.Exists)
+                return files;
+            // Count before filtering. One lookahead distinguishes an exact fit from a truncated scan.
+            var visited = 0;
+            foreach (var entry in dir.EnumerateFileSystemInfos()) {
+                onVisit?.Invoke(entry);
+                if (++visited > maxEntries || maxTotalBytes <= 0) {
+                    Truncate(visited > maxEntries ? "entry" : "byte");
+                    break;
+                }
+                if (entry is not FileInfo file || !file.Extension.Equals(".json", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (file.Length > WukLamarkImport.MaxFileBytes) {
+                    found++;
+                    skipped.Add($"{kind} {file.Name}: larger than {WukLamarkImport.MaxFileBytes} bytes");
+                    continue;
+                }
+                if (file.Length > maxTotalBytes) {
+                    Truncate("byte");
+                    break;
+                }
+                found++;
+                maxTotalBytes -= file.Length;
+                try {
+                    files.Add((file.Name, File.ReadAllText(file.FullName)));
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
+                    files.Add((file.Name, ""));
+                }
+            }
+            return files;
+
+            void Truncate(string limit) => truncation = $"WukLamark {kind} scan truncated at the {limit} limit."
+                + (kind == "template" ? " Markers were not scanned." : "");
+        }
     }
 
     public static ImportFound Gratis(string configs) {
@@ -74,44 +118,5 @@ public static class PinImportSources {
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) {
             return null;
         }
-    }
-
-    /// <summary>
-    /// The folder's files, as long as they fit in <paramref name="budget"/> (bytes, shared by all the folders of one
-    /// scan). A file that is too large, and the files after the budget or the file limit, are only listed as skipped.
-    /// </summary>
-    private static List<(string Name, string Json)> ReadAll(DirectoryInfo dir, string kind, ref long budget,
-        List<string> skipped, out int found) {
-        var files = new List<(string, string)>();
-        found = 0;
-        if (!dir.Exists)
-            return files;
-        var left = 0;
-        foreach (var file in dir.EnumerateFiles("*.json")) {
-            if (left > 0 || found == MaxFiles) {
-                left++;
-                continue;
-            }
-            if (file.Length > WukLamarkImport.MaxFileBytes) {
-                found++;
-                skipped.Add($"{kind} {file.Name}: larger than {WukLamarkImport.MaxFileBytes} bytes");
-                continue;
-            }
-            if (file.Length > budget) {
-                left++;
-                continue;
-            }
-            found++;
-            budget -= file.Length;
-            try {
-                files.Add((file.Name, File.ReadAllText(file.FullName)));
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
-                files.Add((file.Name, ""));
-            }
-        }
-        if (left > 0)
-            skipped.Add($"{left} more {kind} files: over the limit for one import");
-        return files;
     }
 }

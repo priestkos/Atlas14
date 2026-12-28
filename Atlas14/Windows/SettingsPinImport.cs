@@ -49,6 +49,8 @@ internal static class PinImportPanel {
         else {
             var all = wuk.Pins.Concat(gratis.Pins).ToList();
             ImGui.TextUnformatted($"WukLamark: {Found(wuk)}. Gratis: {Found(gratis)}.");
+            if (wuk.Truncation is { } warning)
+                ImGui.TextColored(AtlasTheme.WarmAccent, warning);
             if (all.Count > 0 && ledgerProblem == null)
                 ImGui.TextUnformatted(fresh == 0 ? "All of them are already in Atlas14."
                     : $"{fresh} of them are new to Atlas14.");
