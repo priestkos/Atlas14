@@ -88,7 +88,7 @@ public sealed partial class MapRendererFrame {
 
     private void PrepareRememberedView() {
         var entering = rememberedMap != host.MapId;
-        if (!host.Config.IsAtlas || !entering && (rememberedTexture == viewportTextureSize
+        if (!entering && (rememberedTexture == viewportTextureSize
             || AutoFit.Mode == ViewportViewMode.Manual))
             return;
         if (entering && viewDirty) {
@@ -113,7 +113,7 @@ public sealed partial class MapRendererFrame {
 
     private void AdvanceRememberedView() {
         var config = host.Config;
-        if (!config.IsAtlas || !config.RememberMapView)
+        if (!config.RememberMapView)
             restoringView = null;
         if (interruptedZoom is { } wheel) {
             interruptedZoom = null;

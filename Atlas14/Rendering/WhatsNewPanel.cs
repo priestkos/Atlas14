@@ -27,7 +27,6 @@ public sealed class WhatsNewPanel {
     public Action? Save { get; set; }
     public Action? OpenChangelog { get; set; }
     public Action<string>? OpenSetting { get; set; }
-    private bool atlas;
     public Vector4 GotItBounds { get; private set; }
     public Vector4 SeeAllBounds { get; private set; }
     public Vector4 CloseBounds { get; private set; }
@@ -57,7 +56,6 @@ public sealed class WhatsNewPanel {
     public bool Draw(MapDrawingConfig config) {
         var s = MapDrawContext.Current.GlobalScale;
         var release = Changelog.Releases[0];
-        atlas = config.IsAtlas;
         GroupsDrawn = BulletsDrawn = 0;
         ImGui.PushID(opens);
         var fade = UiMotion.Visibility(ImGui.GetID("whats-new"), true);
@@ -165,7 +163,7 @@ public sealed class WhatsNewPanel {
                 var (text, setting) = Changelog.Split(group.Items[i]);
                 ImGui.TextUnformatted(text);
                 ImGui.PopTextWrapPos();
-                if (setting is not null && SettingLink(setting, atlas))
+                if (setting is not null && SettingLink(setting))
                     OpenSetting?.Invoke(setting);
                 ImGui.Unindent(indent);
             }
@@ -173,14 +171,12 @@ public sealed class WhatsNewPanel {
         ImGui.EndChild();
     }
 
-    private static readonly global::System.Collections.Generic.Dictionary<string, (string? Text, string Id)> AtlasLinks = [],
-        ClassicLinks = [];
+    private static readonly global::System.Collections.Generic.Dictionary<string, (string? Text, string Id)> AtlasLinks = [];
 
-    public static bool SettingLink(string path, bool atlas) {
-        var links = atlas ? AtlasLinks : ClassicLinks;
-        if (!links.TryGetValue(path, out var link)) {
-            var crumb = SettingsLayout.Breadcrumb(path, atlas);
-            links[path] = link = (crumb is null ? null : "Settings > " + crumb, "##setting-" + path);
+    public static bool SettingLink(string path) {
+        if (!AtlasLinks.TryGetValue(path, out var link)) {
+            var crumb = SettingsLayout.Breadcrumb(path);
+            AtlasLinks[path] = link = (crumb is null ? null : "Settings > " + crumb, "##setting-" + path);
         }
         if (link.Text is not { } text)
             return false;

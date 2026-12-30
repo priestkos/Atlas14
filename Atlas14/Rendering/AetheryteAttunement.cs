@@ -24,8 +24,7 @@ public static class AetheryteAttunement {
         return ambiguous ? null : candidate;
     }
 
-    public static bool? Status(MapDrawingConfig config, MarkerInfo? marker) => config.IsAtlas
-        && config.AetheryteAttunementStyle && marker is not null
+    public static bool? Status(MapDrawingConfig config, MarkerInfo? marker) => config.AetheryteAttunementStyle && marker is not null
         && MarkerIcon.Family(marker) is MarkerIconFamily.Aetheryte or MarkerIconFamily.Aethernet
         ? marker.AetheryteAttuned : null;
     public static float Opacity(MapDrawingConfig config, MarkerInfo marker, bool loud) =>

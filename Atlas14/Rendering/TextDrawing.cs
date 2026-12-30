@@ -26,7 +26,7 @@ public static class TextDrawing {
     public static Vector2 Measure(string text, float wrap = 0, float pixels = 0, bool tabularDigits = false) {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.TextMeasure);
         using var fallback = ContainsGlyphs(text) ? null : MapDrawContext.Current.PushDefaultTextFont();
-        return tabularDigits && MapDrawContext.Current.Config.IsAtlas
+        return tabularDigits
             ? Tabular(default, Vector2.Zero, 0, text, DrawSize(pixels), false)
             : DrawBinding.MeasureText(DrawSize(pixels), text, wrap);
     }
@@ -42,7 +42,7 @@ public static class TextDrawing {
         lastEffective = ImGui.GetFontSize();
         lastDrawSize = DrawSize(pixels);
         DrawBinding.PushFontTexture(list);
-        if (tabularDigits && MapDrawContext.Current.Config.IsAtlas)
+        if (tabularDigits)
             Tabular(list, Snap(position), colour, text, lastDrawSize, true);
         else
             list.AddText(ImGui.GetFont(), lastDrawSize, Snap(position), colour, text, wrap);

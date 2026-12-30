@@ -22,7 +22,9 @@ public static class ProfileManager {
         if (slot == 0)
             return 0;
         var clean = SettingsProfileSet.CleanName(name ?? data.Name, $"Profile {slot}");
-        set.Profiles.Add(new() { Slot = slot, Name = clean, Data = ProfileCodec.Encode(clean, data.Values) });
+        if (!TryRewrite(clean, data, out var encoded))
+            return 0;
+        set.Profiles.Add(new() { Slot = slot, Name = clean, Data = encoded });
         set.Profiles.Sort((a, b) => a.Slot.CompareTo(b.Slot));
         return slot;
     }
@@ -48,21 +50,12 @@ public static class ProfileManager {
     }
 
     public static bool HasUnsavedChanges(SystemConfig config) {
-        var current = ProfileCodec.Capture(config);
-        if (current.Count == 0)
+        var defaults = new SystemConfig();
+        if (ProfileCodec.Matches(config, defaults))
             return false;
-        foreach (var profile in config.ProfileOptions.Profiles) {
-            if (!ProfileCodec.TryDecode(profile.Data, out var data, out _) || data!.Values.Count != current.Count)
-                continue;
-            var same = true;
-            foreach (var pair in current)
-                if (!data.Values.TryGetValue(pair.Key, out var saved) || saved.GetRawText() != pair.Value.GetRawText()) {
-                    same = false;
-                    break;
-                }
-            if (same)
+        foreach (var profile in config.ProfileOptions.Profiles)
+            if (ProfileCodec.TryDecode(profile.Data, out var data, out _) && ProfileCodec.Matches(config, defaults, data))
                 return false;
-        }
         return true;
     }
 
@@ -78,9 +71,18 @@ public static class ProfileManager {
         if (config.ProfileOptions.Find(slot) is not { } profile
             || !ProfileCodec.TryDecode(profile.Data, out var data, out _))
             return false;
-        profile.Name = SettingsProfileSet.CleanName(name, $"Profile {slot}");
-        profile.Data = ProfileCodec.Encode(profile.Name, data!.Values);
+        var clean = SettingsProfileSet.CleanName(name, $"Profile {slot}");
+        if (!TryRewrite(clean, data!, out var encoded))
+            return false;
+        profile.Name = clean;
+        profile.Data = encoded;
         return true;
+    }
+
+    private static bool TryRewrite(string name, ProfileData data, out string encoded) {
+        // Migration can add opt-outs, and a longer name can exceed either byte limit.
+        encoded = ProfileCodec.Encode(name, data.Values);
+        return ProfileCodec.TryDecode(encoded, out _, out _);
     }
 
     public static string Export(SystemConfig config, int slot) => config.ProfileOptions.Find(slot)?.Data ?? "";

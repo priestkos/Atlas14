@@ -13,7 +13,6 @@ public static class EmptyFaces {
     public static readonly EmptyProfile Location = new(EmptyText.SecondaryWrapped, Ink: AtlasTheme.Secondary);
     public static readonly EmptyProfile Quest = new(EmptyText.SecondaryWrapped, Ink: AtlasTheme.Secondary);
     public static readonly EmptyProfile QuestHelper = new(EmptyText.SecondaryWrapped, Ink: AtlasTheme.Secondary);
-    public static readonly EmptyProfile ClassicSettings = new(EmptyText.SecondaryWrapped, Ink: AtlasTheme.Secondary);
     public static readonly EmptyProfile SettingsHelper = new(EmptyText.SecondaryWrapped, 12, Ink: AtlasTheme.Secondary);
 }
 

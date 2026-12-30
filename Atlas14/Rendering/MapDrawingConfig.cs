@@ -39,7 +39,18 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public bool QuickFilterBar = true;
     public void ResetMarkers() => Markers = new MarkerSettings();
 
+    [JsonInclude, JsonPropertyName("VisualStyle"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    private int LegacyLayout { get; set; }
+
     private void MigrateRetiredSettings() {
+        // The previous layout blocked these actions even when their saved switches were on.
+        if (LegacyLayout != 0) {
+            TravelActions = PaletteTeleportButton = AetheryteChips = false;
+            UseAethernetWindow = QuestLogReplaceJournal = GhostMode = false;
+            LensCycleKey = 0;
+            TravelActionsInitialized = true;
+            LegacyLayout = 0;
+        }
         if (ReduceMotion)
             InterfaceAnimations = InterfaceAnimationMode.Off;
         ReduceMotion = false;
@@ -48,7 +59,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public bool ReduceMotion = false;
     public MotionSettings Motion = new();
 
-    public int VisualStyle = 0;
     public int MarkerStyle = 1;
     public int HoverCardStyle = 0;
     public Vector4 AccentColor = AtlasTheme.DefaultAccent;
@@ -87,7 +97,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public bool NeutralFrame = true;
     public FramePreset FramePreset = FramePreset.Hairline;
     public float FlatCornerRadius = 12;
-    public bool CompactTitle = true;
     public int FrameFont = 0;
     public bool FeatherEnabled = false;
     public float FeatherWidth = 25;
@@ -101,21 +110,11 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public float RingIntensity = 1;
     public bool RingRotate = true;
     public float RingRotationSpeed = -9.6f;
-    public bool GlassEnabled = true;
-    public bool GlassBlur = true;
-    public float GlassBlurRadius = 4;
-    public float GlassTintOpacity = 0;
-    public float GlassHighlight = .21f;
-    public bool GlassGrain = false;
-    public float GlassGrainIntensity = .028f;
 
-    [JsonIgnore] public bool IsAtlas => VisualStyle == 0;
-    [JsonIgnore] public bool UseCustomWindowChrome => HideWindowFrame || (IsAtlas && NeutralFrame);
+    [JsonIgnore] public bool UseCustomWindowChrome => HideWindowFrame || NeutralFrame;
 
     public bool ShowCoordinateBar = true;
     public bool HideOverlappingLabels = true;
-    public float CoordinateBarFade = .44f;
-    public Vector4 CoordinateTextColor = Vector4.One;
     public Vector4 MapLabelColor = Vector4.One;
 
     public float IconScale = 0.50f;
@@ -128,38 +127,7 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public float ConeSize = 123.5f;
     public bool HideWindowFrame = true;
     public bool ShowTitleOnMap = true;
-    public int TitleCorner = 1;
-    public Vector2 TitleOffset = new(8.0f, 8.0f);
-    public bool TitleBelowToolbar = true;
-    public float TitleScale = 1.0f;
-    public string TitleSeparator = " - ";
-    public int TitleFont = 1;
-    public float TitleBold = 0.5f;
-    public bool TitleStacked = true;
-    public bool TitleSecondaryAbove = true;
-    public float TitleSecondaryScale = 0.8f;
-    public float TitleLineSpacing = 2.0f;
-    public Vector4 TitleSecondaryColor = new(0.85f, 0.85f, 0.85f, 0.7f);
-    public Vector4 TitleColor = new(1.0f, 1.0f, 1.0f, 1.0f);
-    public bool TitleOutline = true;
-    public Vector4 TitleOutlineColor = new(0.0f, 0.0f, 0.0f, 0.8f);
-    public bool TitleBackground = true;
-    public Vector4 TitleBackgroundColor = new(0.08f, 0.07f, 0.06f, 0.65f);
-    public Vector2 TitlePadding = new(8.0f, 4.0f);
-    public float TitleRounding = 0;
-    public bool TitleBorder = false;
-    public Vector4 TitleBorderColor = new(1.0f, 1.0f, 1.0f, 0.25f);
     public bool MapCircle = false;
-    public float MapRounding = 0.0f;
-    public bool MapBorder = false;
-    public Vector4 MapBorderColor = new(0.35f, 0.70f, 1.00f, 0.90f);
-    public float MapBorderThickness = 2.0f;
-    public bool MapGlow = false;
-    public Vector4 MapGlowColor = new(0.30f, 0.65f, 1.00f, 0.55f);
-    public float MapGlowSize = 14.0f;
-    public float MapGlowPulse = 0.35f;
-    public float MapGlowSpeed = 1.5f;
-    public float MapVignette = 0.0f;
     public bool ScaleWithZoom = true;
     public Vector4 AreaColor = ColorVector(KnownColor.CornflowerBlue) with { W = 0.33f };
     public Vector4 AreaOutlineColor = ColorVector(KnownColor.CornflowerBlue) with { W = 0.30f };
@@ -167,7 +135,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public Vector4 QuestAreaOutlineColor = new(0.25f, 0.55f, 1.0f, 0.85f);
     public Vector4 PlayerConeColor = ColorVector(KnownColor.CornflowerBlue) with { W = 0.33f };
     public Vector4 PlayerConeOutlineColor = ColorVector(KnownColor.CornflowerBlue) with { W = 1.0f };
-    public float ToolbarFade = 0.19f;
     public bool ShowPlayerIcon = true;
     public float PlayerIconScale = .82f;
     public PlayerArrowSmoothing PlayerArrowSmoothing = global::Atlas14.Rendering.PlayerArrowSmoothing.Low;

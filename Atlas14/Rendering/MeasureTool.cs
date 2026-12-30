@@ -22,7 +22,7 @@ public sealed partial class MeasureTool : IContextMenuMeasure {
     public Vector2 ChipMax { get; private set; }
     private readonly List<EdgePointerBounds> chrome = [];
     private bool awaitingEnd;
-    public bool WantsGesture(MapDrawingConfig config) => config.IsAtlas && config.MeasureTool
+    public bool WantsGesture(MapDrawingConfig config) => config.MeasureTool
         && (Dragging || awaitingEnd
             || !ImGui.GetIO().KeyAlt && ImGui.GetIO().KeyCtrl && ImGui.IsMouseDown(ImGuiMouseButton.Left));
     public void Begin(uint mapId, Vector2 world) {
@@ -108,7 +108,7 @@ public sealed partial class MeasureTool : IContextMenuMeasure {
     public void Draw(IMapWindowHost host, MoveHandleGeometry handle) {
         if (labelRoom.HasValue)
             ChromeLayout.Release("measure-space");
-        if (!host.Config.IsAtlas || !host.Config.MeasureTool || !host.Renderer.ViewportReady
+        if (!host.Config.MeasureTool || !host.Renderer.ViewportReady
             || Active && MapId != host.Renderer.ViewedMapId) {
             Clear();
             return;

@@ -11,7 +11,7 @@ public partial class MapRenderer {
 
     private unsafe void DrawAetherCurrentMarkers() {
         var config = Rendering.MapDrawContext.Current.Config;
-        if (!config.IsAtlas || !config.Markers.ShowAetherCurrents || Service.ClientState.IsPvP)
+        if (!config.Markers.ShowAetherCurrents || Service.ClientState.IsPvP)
             return;
         var points = AetherCurrentsGame.Uncollected();
         aetherMarkers.Update(AgentMap.Instance()->SelectedMapId, points);

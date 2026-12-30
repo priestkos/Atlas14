@@ -31,8 +31,7 @@ public partial class MapWindow {
 
     bool Rendering.IMapWindowHost.MapFocused => IsFocused;
 
-    string Rendering.IMapWindowHost.Title => System.SystemConfig.IsAtlas
-        ? compactMapTitle : WindowName;
+    string Rendering.IMapWindowHost.Title => compactMapTitle;
 
     Rendering.MapLocation? Rendering.IMapWindowHost.Location => cardLocation;
 

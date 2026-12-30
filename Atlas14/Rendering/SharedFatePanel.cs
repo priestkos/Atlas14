@@ -42,7 +42,7 @@ public sealed class SharedFatePanel {
     public IReadOnlyList<Vector4> TabBounds => tabBounds;
     public IReadOnlyList<(uint Id, Vector4 Bounds)> Cards => cards;
     public IReadOnlyList<SharedFateZone> Results => ordered[Math.Clamp(Tab, 0, SharedFateList.TabCount - 1)];
-    public bool CapturesKeyboard => MapDrawContext.Current.Config.IsAtlas && swallowEscape;
+    public bool CapturesKeyboard => swallowEscape;
     internal bool ReservePanel => !suspended && (IsOpen || Opacity > .001f) && corner.ReservePanel;
 
     public void Toggle() {
@@ -96,7 +96,7 @@ public sealed class SharedFatePanel {
         var context = MapDrawContext.Current;
         if (!initialized)
             OnOpen();
-        if (!host.Config.IsAtlas || context.SharedFateSource == null) {
+        if (context.SharedFateSource == null) {
             OnClose();
             Reason = "";
             source = null;
@@ -168,7 +168,7 @@ public sealed class SharedFatePanel {
         cards.Clear();
         ListBounds = CloseBounds = GemBounds = Vector4.Zero;
         Array.Clear(tabBounds);
-        if (!host.Config.IsAtlas || source == null || !cornerValid || suspended)
+        if (source == null || !cornerValid || suspended)
             return;
         var s = AtlasTheme.ChromeScale;
         var parent = ImGui.GetWindowDrawList();

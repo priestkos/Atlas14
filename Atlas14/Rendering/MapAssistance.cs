@@ -98,9 +98,8 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
     }
 
     public void Prepare(IMapWindowHost host) {
-        var config = host.Config;
         var view = host.Renderer.ViewIdentity;
-        if (travelView.HasValue && (travelView != view || !config.IsAtlas || MapDrawContext.Current.IsPvP))
+        if (travelView.HasValue && (travelView != view || MapDrawContext.Current.IsPvP))
             ResetMapTravel();
         travelView = view;
         if (MapDrawContext.Current.IsPvP) {
@@ -110,13 +109,9 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
         }
         LocationMenuDrawing.PrepareInput();
         playerMoving = host.PlayerMoving;
-        InputActive = config.IsAtlas && TravelReady
+        InputActive = TravelReady
             && panelBounds.Exists(p => ImGui.IsMouseHoveringRect(p.Min, p.Max, false));
         panelBounds.Clear();
-        if (!config.IsAtlas) {
-            PinLayer?.CancelEditor();
-            return;
-        }
         InputActive |= PinLayer?.CapturesInput == true;
         places.Refresh();
         available = provider.Available;
@@ -198,7 +193,7 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
     }
 
     internal bool DrawCompactTravel(IMapWindowHost host) {
-        if (!host.Config.IsAtlas || MapDrawContext.Current.IsPvP || !host.Renderer.ViewportReady)
+        if (MapDrawContext.Current.IsPvP || !host.Renderer.ViewportReady)
             return false;
         var (min, max) = ChromeLayout.SafeBounds();
         var s = AtlasTheme.ChromeScale;
@@ -220,7 +215,7 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
     }
 
     public void Draw(IMapWindowHost host, bool earlyTravel = false) {
-        if (!host.Config.IsAtlas || MapDrawContext.Current.IsPvP)
+        if (MapDrawContext.Current.IsPvP)
             return;
         var ready = host.Renderer.ViewportReady;
         if (ready && !earlyTravel) {

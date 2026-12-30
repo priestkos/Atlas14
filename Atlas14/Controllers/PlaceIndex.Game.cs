@@ -310,7 +310,7 @@ public sealed partial class PlaceIndexGame : IPaletteSource, IDisposable {
     }
 
     public unsafe void Show(PlaceEntry place) {
-        if (!System.SystemConfig.IsAtlas || place.MapId == 0)
+        if (place.MapId == 0)
             return;
         if (place.Id == "action:copy-location") {
             CoordinateShareGame.CopyPlayer();

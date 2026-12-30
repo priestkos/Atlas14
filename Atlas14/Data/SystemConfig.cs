@@ -59,14 +59,11 @@ public class SystemConfig : Atlas14.Rendering.MapDrawingConfig {
     public Vector4 RadarColor = ColorVector(KnownColor.Gray) with { W = 0.10f };
     public Vector4 RadarOutlineColor = ColorVector(KnownColor.Gray) with { W = 0.30f };
     public bool HideWindowBackground = true;
-    public bool BlurBackground = false;
-    public float BlurStrength = 0.5f;
     public bool EnableShiftDragMove = true;
     public bool LockWindow = false;
     public bool MoveHandle = true;
     public bool AltDragMovesWindow = true;
     public bool MoveHandleSnap = true;
-    public bool ClassicMoveHandle = false;
     public float FadePercent = 0.81f;
     public FadeMode FadeMode = FadeMode.WhenUnFocused;
     public Vector2 WindowPosition = new(1024.0f, 700.0f);

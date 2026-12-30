@@ -35,7 +35,7 @@ public static class ZoneAreaStyle {
 
     private static Vector2 Size(MapDrawContext context, MarkerInfo marker, DrawTexture texture) {
         var size = texture.Size * marker.Scale * IconScale;
-        if (!context.Config.IsAtlas || context.RegionIconPath(marker.IconId) is not { } path)
+        if (context.RegionIconPath(marker.IconId) is not { } path)
             return size;
         return path.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)
             && !path.EndsWith("_hr1.tex", StringComparison.OrdinalIgnoreCase) ? size * 2 : size;
@@ -46,7 +46,7 @@ public static class ZoneAreaStyle {
     public static bool TryDraw(MarkerInfo marker, out bool drawn) {
         drawn = false;
         var context = MapDrawContext.Current;
-        if (!context.Config.IsAtlas || !IsZoneArea(marker))
+        if (!IsZoneArea(marker))
             return false;
         var texture = context.GetIcon(marker.IconId);
         if (texture.Handle == default || texture.Size.X <= 0 || texture.Size.Y <= 0)

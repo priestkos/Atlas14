@@ -17,7 +17,7 @@ public class PublicContent : ModuleBase {
 
         if (container is null)
             return false;
-        if (System.SystemConfig.IsAtlas && markerInfo.DataId is not > 0)
+        if (markerInfo.DataId is not > 0)
             return false;
 
         foreach (var e in container.Value.Events) {
@@ -43,14 +43,12 @@ public class PublicContent : ModuleBase {
                     default:
                         return false;
                 }
-                if (System.SystemConfig.IsAtlas) {
-                    markerInfo.IsObjective = true;
-                    markerInfo.IconFamily = Rendering.MarkerIconFamily.FateSpecial;
-                }
+                markerInfo.IsObjective = true;
+                markerInfo.IconFamily = Rendering.MarkerIconFamily.FateSpecial;
                 return true;
             }
         }
 
-        return !System.SystemConfig.IsAtlas;
+        return false;
     }
 }

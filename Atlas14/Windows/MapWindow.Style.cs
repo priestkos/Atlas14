@@ -16,13 +16,11 @@ public partial class MapWindow {
 
     public override void PreDraw() {
         windowFrame.PreDraw(this);
-        Rendering.MapDrawContext.Current.Blur.BeginFrame(ImGui.GetFrameCount());
-        if (System.SystemConfig.LockWindow || System.SystemConfig.IsAtlas || System.SystemConfig.ClassicMoveHandle)
-            Flags |= ImGuiWindowFlags.NoMove;
+        Flags |= ImGuiWindowFlags.NoMove;
         if (Rendering.MoveHandleInput.EdgesEnabled(System.SystemConfig))
             Flags |= ImGuiWindowFlags.NoResize;
         pushedGripColors = 0;
-        pushedChromeStyles = System.SystemConfig.IsAtlas && System.SystemConfig.NeutralFrame;
+        pushedChromeStyles = System.SystemConfig.NeutralFrame;
         if (pushedChromeStyles) {
             ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0);
@@ -69,8 +67,7 @@ public partial class MapWindow {
             Flags &= ~ImGuiWindowFlags.NoFocusOnAppearing;
         }
 
-        if (System.SystemConfig.HideWindowBackground
-            || (System.SystemConfig.IsAtlas && System.SystemConfig.NeutralFrame)) {
+        if (System.SystemConfig.HideWindowBackground || System.SystemConfig.NeutralFrame) {
             Flags |= ImGuiWindowFlags.NoBackground;
         }
         else {

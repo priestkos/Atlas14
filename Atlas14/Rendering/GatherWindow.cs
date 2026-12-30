@@ -90,7 +90,7 @@ public sealed class GatherWindowCache(Func<uint, GatherSlot[]?> loader, Func<uin
 
     private readonly Dictionary<uint, Entry> entries = [];
 
-    internal static bool ShowsHover(MapDrawingConfig config) => config.IsAtlas && config.Markers.ShowGatherWindows;
+    internal static bool ShowsHover(MapDrawingConfig config) => config.Markers.ShowGatherWindows;
 
     public string? Text(uint nodeId, long unixSeconds) {
         if (!entries.TryGetValue(nodeId, out var entry)) {

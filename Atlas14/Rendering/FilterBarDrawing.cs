@@ -78,8 +78,6 @@ public static class FilterBarDrawing {
         LastTooltip = TriggerLabel = "";
         LastTooltipMeta = null;
         ActiveCount = MutedCount = 0;
-        if (!context.Config.IsAtlas)
-            return;
         using var alpha = new ChromeVisibility.AlphaScope(true, context.Chrome.ControlsAlpha(context.Config));
         if (!alpha.Visible)
             return;

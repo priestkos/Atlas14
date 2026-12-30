@@ -38,7 +38,6 @@ public static class FieldFaces {
         IconPosition = new(16, 18), IconSize = 14, Clear = FieldClear.Fixed, ClearSize = 36,
     };
     public static readonly FieldProfile Tweaks = Settings with { Hint = "Search tweaks..." };
-    public static readonly FieldProfile ClassicSettings = new() { Hint = "Search settings", Capacity = 128 };
 }
 
 public readonly record struct FieldOptions(FieldProfile Profile, Vector2 Size = default, float Scale = 1);

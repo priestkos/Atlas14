@@ -26,14 +26,13 @@ public static class PlayerDrawing {
 
     public static void DrawLookLine(Vector2 position, float scale, float angle) {
         var config = MapDrawContext.Current.Config;
-        if (config.IsAtlas)
-            scale = ViewportMath.SymbolScale(scale);
-        var extent = config.IsAtlas && config.FlatPlayer
+        scale = ViewportMath.SymbolScale(scale);
+        var extent = config.FlatPlayer
             ? config.SoftConeLength * (config.ScalePlayerCone ? 1 : scale) * MapDrawContext.Current.GlobalScale
             : config.ConeSize * (config.ScalePlayerCone ? 1 : scale);
         if (!MapShape.ContainsSymbol(position, new Vector2(extent)))
             return;
-        if (config.IsAtlas && config.FlatPlayer) {
+        if (config.FlatPlayer) {
             DrawSoftCone(position, config.SoftConeLength * (config.ScalePlayerCone ? 1 : scale)
                 * MapDrawContext.Current.GlobalScale,
                 angle);
@@ -87,11 +86,10 @@ public static class PlayerDrawing {
 
     public static void DrawPlayerIcon(Vector2 position, DrawTexture texture, float angle, float mapScale) {
         var scale = MapDrawContext.Current.Config.ScaleWithZoom ? mapScale : 1.0f;
-        if (MapDrawContext.Current.Config.IsAtlas)
-            scale = ViewportMath.SymbolScale(scale);
+        scale = ViewportMath.SymbolScale(scale);
         scale *= MapDrawContext.Current.Config.PlayerIconScale;
 
-        if (MapDrawContext.Current.Config is { IsAtlas: true, FlatPlayer: true } config) {
+        if (MapDrawContext.Current.Config is { FlatPlayer: true } config) {
             if (!float.IsFinite(scale) || scale <= 0)
                 return;
             scale *= MapDrawContext.Current.GlobalScale;
@@ -126,7 +124,7 @@ public static class PlayerDrawing {
             if (!MapShape.ContainsSymbol(point, Vector2.Zero))
                 return;
 
-        if (MapDrawContext.Current.Config.IsAtlas) {
+        {
             var min = vectors[0];
             var max = min;
             foreach (var point in vectors) {

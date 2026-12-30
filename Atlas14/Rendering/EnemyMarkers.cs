@@ -34,7 +34,7 @@ public sealed class EnemyMarkers {
             var color = config is null ? new Vector4(1, 1, 1, .4f) : MarkerColors.Enemy(config, needed, engaged);
             list.AddCircleFilled(center, 3f * scale, ImGui.GetColorU32(color), 12);
         }
-        if (config is { IsAtlas: true } && engaged) {
+        if (config is { } && engaged) {
             var color = MarkerColors.Enemy(config, needed, engaged);
             list.AddCircle(center, 9f * scale, ImGui.GetColorU32(color), 20, 1.5f * scale);
             Engaged++;

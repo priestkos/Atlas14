@@ -23,33 +23,7 @@ public static partial class UnavailableReason {
         or "RingIntensity"
         or "RingRotate" => "Enable Gradient border first.",
         "RingRotationSpeed" => "Enable Gradient border and Rotate border first.",
-        "GlassBlur"
-        or "GlassTintOpacity"
-        or "GlassHighlight"
-        or "GlassGrain" => "Enable Frosted panels first.",
-        "GlassBlurRadius" => "Enable Frosted panels and Blur behind panels first.",
-        "GlassGrainIntensity" => "Enable Frosted panels and Grain first.",
-        "MapRounding" => "Corner radius applies to rectangular maps.",
-        "MapBorderColor"
-        or "MapBorderThickness" => "Enable the map border first.",
-        "MapGlowColor"
-        or "MapGlowSize"
-        or "MapGlowPulse" => "Enable map glow first.",
-        "MapGlowSpeed" => "Enable map glow and set a glow pulse above zero.",
-        "RememberMapView"
-        or "RememberMapLens"
-        or "FitSmallRoomsToContent"
-        or "SightseeingLog"
-        or "TripleTriadOpponents"
-        or "Markers.ShowFateProgress"
-        or "Markers.ShowAetherCurrents"
-        or "Markers.ShowGatherWindows"
-        or "QuestAreaColor"
-        or "QuestAreaOutlineColor" => "This setting requires the Atlas14 visual style.",
-        "FollowReturnToPlayer"
-        or "Markers.Opacity"
-        or "MoveHandle" => "This setting requires the Atlas14 visual style.",
-        "FollowReturnTrigger" => "Use the Atlas14 style and enable Return to player after dragging.",
+        "FollowReturnTrigger" => "Enable Return to player after dragging.",
         "FollowReturnIdleSeconds" => "Enable Return to player after dragging and choose the idle trigger in Atlas14.",
         "FollowReturnEaseMs" => "Enable Return to player after dragging and animations in Atlas14.",
         "QuestLogKeepOpenOnShow" => "Unpin the quest log to change this.",
@@ -61,7 +35,7 @@ public static partial class UnavailableReason {
         "LargeAreaTextOpacity"
         or "SmallAreaTextOpacity"
         or "MapLabelColor"
-        or "HideOverlappingLabels" => "Enable text labels in the Atlas14 style.",
+        or "HideOverlappingLabels" => "Enable text labels first.",
         "PlayerIconScale" => "Enable the player icon first.",
         "PlayerInnerHighlight" => "Enable the player icon and flat player arrow first.",
         "SoftConeLength"
@@ -77,36 +51,10 @@ public static partial class UnavailableReason {
         or "GhostRestoreDelay" => "Enable click-through while moving first.",
         "ShowToolbarOnHover" => "Turn off Always show toolbar first.",
         "IconSize" => "Enable the segmented toolbar first.",
-        "ShowAreaLabel"
-        or "ShowSubAreaLabel"
-        or "ClassicMoveHandle" => "This setting requires the Classic visual style.",
         "LocationCardShows"
-        or "LocationPlacement"
-        or "TitleCorner"
-        or "TitleOffset"
-        or "TitleBelowToolbar"
-        or "TitleScale"
-        or "TitleSeparator"
-        or "TitleFont"
-        or "TitleBold"
-        or "TitleStacked"
-        or "TitleColor"
-        or "TitleOutline"
-        or "TitleBackground" => "Enable the map title first.",
-        "TitleSecondaryAbove"
-        or "TitleSecondaryScale"
-        or "TitleLineSpacing"
-        or "TitleSecondaryColor" => "Enable the map title and stacked title first.",
-        "TitleOutlineColor" => "Enable the map title and title outline first.",
-        "TitleBackgroundColor"
-        or "TitlePadding"
-        or "TitleRounding"
-        or "TitleBorder" => "Enable the map title and title background first.",
-        "TitleBorderColor" => "Enable the map title, title background and title border first.",
+        or "LocationPlacement" => "Enable the map title first.",
         "CoordinatesShow"
-        or "ShowEorzeaTime"
-        or "CoordinateTextColor"
-        or "CoordinateBarFade" => "Enable the coordinate bar first.",
+        or "ShowEorzeaTime" => "Enable the coordinate bar first.",
         "HoverCardSwatch" => "This setting requires the original hover-card style.",
         "AnimationSpeed"
         or "Motion.Pings"
@@ -123,7 +71,6 @@ public static partial class UnavailableReason {
         "Motion.ZoneSeconds"
         or "Motion.ZoneSlidePixels" => "Turn animations on and enable zone transitions first.",
         "FadePercent" => "Choose a map fading mode first.",
-        "BlurStrength" => "Enable background blur first.",
         _ => "This setting is unavailable with the current options.",
     };
 }

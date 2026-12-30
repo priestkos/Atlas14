@@ -107,8 +107,6 @@ public static partial class UiMotion {
     public static void Scroll() => ScrollList();
 
     internal static uint ScrollList(bool reset = false, bool interrupt = false, float wheelStep = 0) {
-        if (!MapDrawContext.Current.Config.IsAtlas)
-            return 0;
         Begin();
         var id = ImGui.GetID("##interface-scroll");
         if (!scrolls.TryGetValue(id, out var state)) {

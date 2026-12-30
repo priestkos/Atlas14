@@ -196,7 +196,7 @@ internal sealed class PerfCommand : IDisposable {
         foreach (var row in rows)
             detail.Append($"; {row.Name} self={row.Self:0.000}ms incl={row.Incl:0.000}ms calls/frame={row.Calls:0.#} "
                 + $"alloc={row.Bytes:0}B");
-        var context = $"glass={config.GlassEnabled}/{config.GlassBlur} enemies={config.ShowEnemies} "
+        var context = $"enemies={config.ShowEnemies} "
             + $"labels={config.HideOverlappingLabels} circle={config.MapCircle} territory={Service.ClientState.TerritoryType} "
             + System.MapRenderer.EnemyDiagnostics();
         var windowSelf = window.SelfTicks * scale / frames;

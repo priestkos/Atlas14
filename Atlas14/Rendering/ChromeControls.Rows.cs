@@ -6,17 +6,23 @@ namespace Atlas14.Rendering;
 
 public static partial class ChromeControls {
     public static bool Selectable(string label, bool selected = false, Vector2 size = default, float? scale = null) {
-        if (!UiMotion.IsAtlas)
+        if (AtlasTheme.SettingsScheme is not null) {
+            if (size.Y == 0)
+                size.Y = ImGui.GetFrameHeight();
             return ImGui.Selectable(label, selected, ImGuiSelectableFlags.None, size);
-        using var row = new NativeRow(scale);
-        var clicked = ImGui.Selectable(label, selected, ImGuiSelectableFlags.None, size);
-        row.Draw(selected);
-        return clicked;
+        }
+
+        ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(0, .5f));
+        try {
+            using var row = new NativeRow(scale);
+            var clicked = ImGui.Selectable(label, selected, ImGuiSelectableFlags.None, size);
+            row.Draw(selected);
+            return clicked;
+        }
+        finally { ImGui.PopStyleVar(); }
     }
 
     public static bool MenuItem(string label, string shortcut = "", bool selected = false, bool enabled = true) {
-        if (!UiMotion.IsAtlas)
-            return ImGui.MenuItem(label, shortcut, selected, enabled);
         using var row = new NativeRow(null);
         var clicked = ImGui.MenuItem(label, shortcut, selected, enabled);
         row.Draw(selected);

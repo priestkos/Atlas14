@@ -12,14 +12,14 @@ public sealed partial class SettingsLayout {
         "Changelog"];
     public static readonly string[][] SubTabs = [
         [],
-        ["Look", "Frame & glass", "Map colour", "Classic"],
+        ["Look", "Frame", "Map colour"],
         ["View", "Places", "Markers", "Filters", "Quest log & tools"],
         ["Layout & visibility", "Cards & motion", "Window"],
         [], [], []];
     internal const int MaxSubTabs = 5;
 
     internal static class Sub {
-        public const int Look = 0, FrameGlass = 1, MapColour = 2, Classic = 3;
+        public const int Look = 0, Frame = 1, MapColour = 2;
         public const int View = 0, Places = 1, Markers = 2, Filters = 3, QuestTools = 4;
         public const int Visibility = 0, Layout = 0, Cards = 1, Motion = 1, Window = 2;
     }
@@ -40,12 +40,10 @@ public sealed partial class SettingsLayout {
         ["Appearance/Style"] = (AppearanceTab, Sub.Look),
         ["Appearance/Settings window"] = (AppearanceTab, Sub.Look),
         ["Appearance/Atlas14 style"] = (AppearanceTab, Sub.Look),
-        ["Appearance/Frame effects"] = (AppearanceTab, Sub.FrameGlass),
-        ["Appearance/Edge feather"] = (AppearanceTab, Sub.FrameGlass),
-        ["Appearance/Conic ring"] = (AppearanceTab, Sub.FrameGlass),
-        ["Appearance/Glass surfaces"] = (AppearanceTab, Sub.FrameGlass),
+        ["Appearance/Frame effects"] = (AppearanceTab, Sub.Frame),
+        ["Appearance/Edge feather"] = (AppearanceTab, Sub.Frame),
+        ["Appearance/Conic ring"] = (AppearanceTab, Sub.Frame),
         ["Appearance/Map recolour"] = (AppearanceTab, Sub.MapColour),
-        ["Appearance/Classic frame"] = (AppearanceTab, Sub.Classic),
 
         ["Map/Viewport"] = (MapTab, Sub.View),
         ["Map/Zoom"] = (MapTab, Sub.View),
@@ -71,7 +69,6 @@ public sealed partial class SettingsLayout {
         ["Markers/Marker colours and size"] = (MapTab, Sub.Markers),
         ["Markers/Player"] = (MapTab, Sub.Markers),
         ["Markers/Atlas14 player"] = (MapTab, Sub.Markers),
-        ["Markers/Classic cone"] = (MapTab, Sub.Markers),
         ["Markers/Radar and areas"] = (MapTab, Sub.Markers),
 
         ["Filters/Filter buttons"] = (MapTab, Sub.Filters),
@@ -82,21 +79,17 @@ public sealed partial class SettingsLayout {
         ["Chrome & motion/Toolbar visibility"] = (ControlsTab, Sub.Visibility),
         ["Chrome & motion/Chrome layout"] = (ControlsTab, Sub.Layout),
         ["Chrome & motion/Atlas14 toolbar"] = (ControlsTab, Sub.Layout),
-        ["Chrome & motion/Classic toolbar"] = (ControlsTab, Sub.Layout),
         ["Chrome & motion/Hover cards"] = (ControlsTab, Sub.Layout),
         ["Chrome & motion/Title"] = (ControlsTab, Sub.Cards),
         ["Chrome & motion/Atlas14 title"] = (ControlsTab, Sub.Cards),
-        ["Chrome & motion/Classic title"] = (ControlsTab, Sub.Cards),
         ["Chrome & motion/Coordinates"] = (ControlsTab, Sub.Cards),
         ["Chrome & motion/Atlas14 coordinates"] = (ControlsTab, Sub.Cards),
-        ["Chrome & motion/Classic coordinates"] = (ControlsTab, Sub.Cards),
         ["Chrome & motion/Motion"] = (ControlsTab, Sub.Motion),
         ["Chrome & motion/Arrival notices"] = (ControlsTab, Sub.Motion),
         ["Chrome & motion/Extras"] = (AdvancedTab, 0),
 
         ["Advanced/Window behaviour"] = (ControlsTab, Sub.Window),
         ["Advanced/Native window"] = (AdvancedTab, 0),
-        ["Advanced/Map backdrop"] = (AdvancedTab, 0),
         ["Advanced/Diagnostics"] = (AdvancedTab, 0),
     };
 
@@ -116,16 +109,13 @@ public sealed partial class SettingsLayout {
         Homes.TryGetValue(section + "/" + group, out var home) ? home : SectionHome(section);
 
 
-    public int SelectedTab;
+    public int SelectedTab { get; private set; }
     private readonly int[] chosenSubTab = new int[Tabs.Length];
     private readonly int[] shownSubTabs = new int[MaxSubTabs];
     private int shownSubTabCount;
 
-    private readonly Dictionary<string, ActionLabelCache> helperLabels = [];
-
-
-
     public void SelectTab(int tab, int sub = -1) {
+        DisarmReset();
         SelectedTab = Math.Clamp(tab, 0, Tabs.Length - 1);
         if (sub >= 0)
             chosenSubTab[SelectedTab] = Math.Min(sub, Math.Max(0, SubTabs[SelectedTab].Length - 1));
@@ -185,7 +175,7 @@ public sealed partial class SettingsLayout {
         }
         if (tab == MapTab && (sub < 0 || sub == Sub.View))
             config.PvpMapOnly = defaults.PvpMapOnly;
-        if (tab != MapTab || !config.IsAtlas)
+        if (tab != MapTab)
             return;
         if (sub == Sub.Filters) {
             config.ResetFilterBar();

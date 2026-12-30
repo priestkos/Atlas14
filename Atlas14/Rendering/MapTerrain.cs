@@ -32,10 +32,8 @@ internal sealed class MapTerrain(Func<uint, TerrainSheet> lookup) {
         return sheet;
     }
 
-    internal TerrainPaths Resolve(uint map, string foreground, string background, bool atlas,
+    internal TerrainPaths Resolve(uint map, string foreground, string background,
         Vector2 offset, float factor) {
-        if (!atlas)
-            return new(foreground, background);
         if (map == 0)
             return new("", "");
         ForMap(map);
@@ -65,14 +63,12 @@ internal sealed class MapTerrain(Func<uint, TerrainSheet> lookup) {
         return new(foreground, background);
     }
 
-    public static bool UseForeground(bool layered, bool blendReady, bool atlas) => !layered || atlas && !blendReady;
+    public static bool UseForeground(bool layered, bool blendReady) => !layered || !blendReady;
 
     public static bool Ready(DrawTexture image) => image.Handle != default
         && float.IsFinite(image.Size.X) && float.IsFinite(image.Size.Y) && image.Size.X >= 16 && image.Size.Y >= 16;
 
-    public static DrawTexture Display(DrawTexture original, DrawTexture colour, bool pending, bool atlas) {
-        if (!atlas)
-            return pending ? default : colour.Handle != default ? colour : original;
+    public static DrawTexture Display(DrawTexture original, DrawTexture colour) {
         if (!Ready(original))
             return default;
         return Ready(colour) ? colour with { Size = original.Size } : original;

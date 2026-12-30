@@ -19,7 +19,7 @@ public sealed class FlagArrivalOverlay {
             return;
         var sample = Source.Read();
         if (State.Update(host.Now, sample.Territory, sample.Map, sample.Player, sample.Flag,
-            host.Config.IsAtlas && host.Config.FlagArrival, host.Config.FlagArrivalRadius, sample.Transitioning,
+            host.Config.FlagArrival, host.Config.FlagArrivalRadius, sample.Transitioning,
             sample.ZoneRevision)
             && sample.Flag is { } flag)
             Notify(host, flag, sample.Place);
@@ -35,6 +35,6 @@ public sealed class FlagArrivalOverlay {
         context.ContextMenu.Notify("Arrived: " + place);
     }
 
-    public float FlagAlpha => MapDrawContext.Current.Config is { IsAtlas: true, FlagArrival: true }
+    public float FlagAlpha => MapDrawContext.Current.Config is { FlagArrival: true }
         && State.Arrived && State.Flag?.Map == viewedMap ? .45f : 1;
 }

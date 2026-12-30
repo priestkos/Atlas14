@@ -6,8 +6,44 @@ using Atlas14.Classes;
 using Atlas14.Data;
 using Atlas14.Rendering;
 using Dalamud.Bindings.ImGui;
+using KosLib;
 
 namespace Atlas14.Windows;
+
+internal static class SecondaryControls {
+    // Match MaterialKos.Button's horizontal padding when deciding where to break a row.
+    public static float Width(string caption) =>
+        ImGui.CalcTextSize(caption).X + 2 * MathF.Round(ImGui.GetFrameHeight() * .6f);
+
+    public static void ContinueRow(float width) {
+        var gap = MathF.Max(ImGui.GetStyle().ItemSpacing.X, 8 * SettingsTheme.Scale);
+        if (ImGui.GetItemRectMax().X + gap + width <= ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X)
+            ImGui.SameLine(0, gap);
+    }
+
+    public static bool Button(string label, bool inline = false, MaterialButton kind = MaterialButton.Outlined,
+        bool requireFullHeight = false) {
+        var separator = label.IndexOf("##", StringComparison.Ordinal);
+        var caption = separator < 0 ? label : label[..separator];
+        var width = Width(caption);
+        if (inline)
+            ContinueRow(width);
+        var available = MathF.Max(1, ImGui.GetContentRegionAvail().X);
+        var height = ImGui.GetFrameHeight();
+        var min = ImGui.GetCursorScreenPos();
+        var list = ImGui.GetWindowDrawList();
+        var wrap = width <= available ? 0 : MathF.Max(1, available - 2 * ImGui.GetStyle().FramePadding.X);
+        var text = wrap == 0 ? ImGui.CalcTextSize(caption) : ImGui.CalcTextSize(caption, false, wrap);
+        var size = wrap == 0 ? new Vector2(width, height) : new Vector2(available, text.Y + 2 * ImGui.GetStyle().FramePadding.Y);
+        var clicked = ChromeControls.Button(label, size);
+        if (!ImGui.IsItemVisible())
+            return false;
+        var max = ImGui.GetItemRectMax();
+        FamilyInput.DrawButton(kind, min, size, caption, text, wrap);
+        ChromeControls.Feedback(list, min, max, scale: SettingsTheme.Scale, radius: height / 2);
+        return clicked && (!requireFullHeight || min.Y >= list.GetClipRectMin().Y && max.Y <= list.GetClipRectMax().Y);
+    }
+}
 
 /// <summary>Settings > Markers > Icon settings: one kind of map icon at a time (Mappy's icon settings).</summary>
 internal static class IconOverridesPanel {
@@ -75,10 +111,11 @@ internal static class IconOverridesPanel {
             var setting = IconOverrides.Find(map, selected) ?? new IconOverride();
             var edit = setting.Copy();
             ImGui.TextUnformatted($"Icon {selected}");
-            changed |= ImGui.Checkbox("Hide this icon", ref edit.Hide);
-            changed |= ImGui.Checkbox("Show its tooltip", ref edit.AllowTooltip);
-            changed |= ImGui.Checkbox("Allow clicks on it", ref edit.AllowClick);
-            ImGui.SetNextItemWidth(200 * SettingsTheme.Scale);
+            changed |= SettingsTheme.Toggle("Hide this icon", ref edit.Hide, "Hide this icon");
+            changed |= SettingsTheme.Toggle("Show its tooltip", ref edit.AllowTooltip, "Show its tooltip");
+            changed |= SettingsTheme.Toggle("Allow clicks on it", ref edit.AllowClick, "Allow clicks on it");
+            ImGui.SetNextItemWidth(MathF.Max(1, MathF.Min(200 * SettingsTheme.Scale,
+                ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize("Size").X - ImGui.GetStyle().ItemInnerSpacing.X)));
             changed |= ImGui.SliderFloat("Size", ref edit.Scale, .25f, 4, "%.2fx", ImGuiSliderFlags.Logarithmic);
             var tint = IconOverrides.Unpack(edit.Tint);
             ImGui.SetNextItemWidth(200 * SettingsTheme.Scale);
@@ -87,13 +124,12 @@ internal static class IconOverridesPanel {
                 changed = true;
             }
             if (edit.Tint != 0) {
-                ImGui.SameLine();
-                if (ImGui.Button("No tint")) {
+                if (SecondaryControls.Button("No tint", inline: true)) {
                     edit.Tint = 0;
                     changed = true;
                 }
             }
-            if (ImGui.Button("Reset this icon")) {
+            if (SecondaryControls.Button("Reset this icon")) {
                 edit = new IconOverride();
                 changed = true;
             }
@@ -109,7 +145,7 @@ internal static class IconOverridesPanel {
         var changedCount = map.Values.Count(v => v is { IsDefault: false });
         ImGui.TextUnformatted(changedCount == 1 ? "1 icon changed." : $"{changedCount} icons changed.");
         if (mappyFound == null) {
-            if (ImGui.Button("Look for Mappy icon settings")) {
+            if (SecondaryControls.Button("Look for Mappy icon settings")) {
                 var file = Service.PluginInterface.ConfigDirectory.Parent is { } configs
                     ? new FileInfo(Path.Combine(configs.FullName, "Mappy", "Icons.config.json")) : null;
                 if (file is not { Exists: true })
@@ -130,7 +166,8 @@ internal static class IconOverridesPanel {
         else {
             ImGui.TextUnformatted($"Mappy lists {mappyEntries} icons; {mappyFound.Count} of them are changed from Mappy's defaults.");
             ImGui.BeginDisabled(mappyFound.Count == 0);
-            if (ImGui.Button(mappyFound.Count == 1 ? "Copy 1 icon setting" : $"Copy {mappyFound.Count} icon settings")) {
+            if (SecondaryControls.Button(mappyFound.Count == 1 ? "Copy 1 icon setting" : $"Copy {mappyFound.Count} icon settings",
+                    kind: MaterialButton.Filled)) {
                 var copied = 0;
                 foreach (var (id, value) in mappyFound) {
                     if (!map.ContainsKey(id) && map.Count >= IconOverrides.MaxEntries)
@@ -145,8 +182,7 @@ internal static class IconOverridesPanel {
                 changed |= copied > 0;
             }
             ImGui.EndDisabled();
-            ImGui.SameLine();
-            if (ImGui.Button("Cancel##mappy-icons"))
+            if (SecondaryControls.Button("Cancel##mappy-icons", inline: true))
                 mappyFound = null;
         }
         if (mappyStatus.Length > 0)

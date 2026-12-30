@@ -55,7 +55,7 @@ public sealed class MarkerRendering {
             return;
         checkedFont = true;
         var context = MapDrawContext.Current;
-        if (!context.Config.IsAtlas || context.Config.Markers.IconStyle != MarkerIconStyle.Icons)
+        if (context.Config.Markers.IconStyle != MarkerIconStyle.Icons)
             return;
         var handle = context.GetIconFont(14 * context.GlobalScale);
         if (handle is null)
@@ -83,7 +83,7 @@ public sealed class MarkerRendering {
     public string Diagnostics() {
         var context = MapDrawContext.Current;
         var message = new StringBuilder($"markers style={context.Config.Markers.IconStyle} "
-            + $"visualStyle={context.Config.VisualStyle} frame={frame} glyph+plate={Count(MarkerDrawPath.GlyphPlate)} "
+            + $"frame={frame} glyph+plate={Count(MarkerDrawPath.GlyphPlate)} "
             + $"plate-fallback={Count(MarkerDrawPath.PlateFallback)} "
             + $"shape={Count(MarkerDrawPath.Shape)} game-icon={Count(MarkerDrawPath.GameIcon)} "
             + $"dot={Count(MarkerDrawPath.Dot)} vector-plate={Count(MarkerDrawPath.VectorPlate)} "
@@ -94,12 +94,10 @@ public sealed class MarkerRendering {
                 + $"pixels={sample.Pixels:0.##}->{TextDrawing.PixelSize(sample.Pixels)} "
                 + $"handle={(sample.Handle ? "ready" : "unavailable/pending")}");
         }
-        if (context.Config.IsAtlas) {
-            message.Append($" areas map={areaMap} drawn={areaCount}");
-            for (var i = 0; i < Math.Min(areaCount, areas.Length); i++) {
-                var a = areas[i];
-                message.Append($" {a.Icon}={a.Texture.X}x{a.Texture.Y}→{a.Size.X:0.#}x{a.Size.Y:0.#}@{a.Zoom:0.####}");
-            }
+        message.Append($" areas map={areaMap} drawn={areaCount}");
+        for (var i = 0; i < Math.Min(areaCount, areas.Length); i++) {
+            var a = areas[i];
+            message.Append($" {a.Icon}={a.Texture.X}x{a.Texture.Y}→{a.Size.X:0.#}x{a.Size.Y:0.#}@{a.Zoom:0.####}");
         }
         return message.ToString();
     }

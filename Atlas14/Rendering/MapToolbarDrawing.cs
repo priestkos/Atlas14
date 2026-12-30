@@ -47,15 +47,11 @@ public static partial class MapToolbarDrawing {
         WindowBounds = new(windowPos.X, windowPos.Y, windowPos.X + windowSize.X, windowPos.Y + windowSize.Y);
         MapMenuOpen = false;
         var context = MapDrawContext.Current;
-        using var chromeAlpha = new ChromeVisibility.AlphaScope(context.Config.IsAtlas,
+        using var chromeAlpha = new ChromeVisibility.AlphaScope(true,
             palette?.IsOpen == true ? 1 : context.Chrome.ControlsAlpha(context.Config));
         if (!chromeAlpha.Interactive)
             return;
-        if (context.Config.IsAtlas) {
-            DrawSegmented(activate, drawLayersContextMenu, palette);
-            return;
-        }
-        DrawClassic(context, activate, drawLayersContextMenu);
+        DrawSegmented(activate, drawLayersContextMenu, palette);
     }
 
     public const int FullButtonCount = 7;

@@ -26,7 +26,7 @@ public sealed class FollowReturn {
     }
 
     public bool Interact(MapDrawingConfig config, double now, bool drag) {
-        if (!config.IsAtlas || !config.FollowReturnToPlayer)
+        if (!config.FollowReturnToPlayer)
             return !drag && config.FollowPlayer;
         if (config.FollowPlayer) {
             State = FollowState.Detached;
@@ -46,7 +46,7 @@ public sealed class FollowReturn {
             || Vector2.DistanceSquared(previousPlayer, player) > 50 * 50;
         map = mapId;
         previousPlayer = player;
-        enabled = config.FollowPlayer && config.IsAtlas && config.FollowReturnToPlayer;
+        enabled = config.FollowPlayer && config.FollowReturnToPlayer;
         if (!enabled || reset) {
             State = FollowState.Following;
             velocity = Vector2.Zero;

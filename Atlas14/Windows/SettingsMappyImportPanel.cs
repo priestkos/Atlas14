@@ -62,7 +62,7 @@ internal static class MappyImportPanel {
 
     private static string Settings(int count) => count == 1 ? "1 setting" : $"{count} settings";
 
-    public static bool Draw(SystemConfig config, float half, float? scale, Action<string> say) {
+    public static bool Draw(SystemConfig config, Action<string> say) {
         var frame = ImGui.GetFrameCount();
         if (frame - lastDrawnFrame > 1 && found != null)
             Reset();
@@ -70,7 +70,7 @@ internal static class MappyImportPanel {
         if (notice.Length > 0 && ImGui.GetTime() > noticeUntil)
             notice = "";
         if (notice.Length > 0)
-            ImGui.TextDisabled(notice);
+            ImGui.TextWrapped(notice);
         if (found is not { Data: { } data } scan)
             return false;
         var adjusted = scan.Adjusted > 0 ? $" ({scan.Adjusted} adjusted to fit Atlas14's ranges)" : "";
@@ -81,12 +81,11 @@ internal static class MappyImportPanel {
         ImGui.TextWrapped("Not imported: window position, per-icon choices, flag history, character details.");
         ImGui.TextWrapped("This copies your Mappy settings once; Mappy is not changed or used afterwards.");
         ImGui.PopStyleColor();
-        var inner = MathF.Max(1, half - ImGui.GetStyle().FramePadding.X * 2);
         var label = confirm.IsArmed(ConfirmKey)
-            ? ChromeControls.FitLabel($"Confirm import {Settings(scan.Changes)}", inner)
-            : ChromeControls.FitLabel($"Import {Settings(scan.Changes)}", inner);
+            ? $"Confirm import {Settings(scan.Changes)}"
+            : $"Import {Settings(scan.Changes)}";
         var changed = false;
-        var import = ChromeControls.TextButton(label, new Vector2(half, 0), scale: scale);
+        var import = SecondaryControls.Button(label, kind: KosLib.MaterialButton.Filled);
         ImportBounds = ItemBounds();
         if (import && confirm.Click(ConfirmKey)) {
             var count = MappyImport.Apply(config, data);
@@ -95,8 +94,7 @@ internal static class MappyImportPanel {
             found = null;
             changed = count > 0;
         }
-        ImGui.SameLine();
-        if (ChromeControls.TextButton("Cancel", new Vector2(half, 0), scale: scale)) {
+        if (SecondaryControls.Button("Cancel", inline: true)) {
             found = null;
             confirm.Clear();
         }

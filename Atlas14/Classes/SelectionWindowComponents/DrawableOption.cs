@@ -56,7 +56,11 @@ public abstract class DrawableOption {
         if (!contentsFrame)
             return;
 
-        ImGuiHelpers.ScaledDummy(1.0f);
+        var detail = ExtraLineLong;
+        var shortDetail = ExtraLineShort;
+        var rows = detail.Length == 0 && shortDetail.Length == 0 ? 2 : 3;
+        var blockHeight = rows * (ImGui.GetTextLineHeight() + 2 * ImGui.GetStyle().CellPadding.Y);
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + global::System.MathF.Max(0, (ImGui.GetContentRegionAvail().Y - blockHeight) / 2));
 
         using var table = ImRaii.Table("data_table", 2, ImGuiTableFlags.SizingStretchProp);
         if (!table)
@@ -78,7 +82,7 @@ public abstract class DrawableOption {
         ImGui.TableNextRow();
         ImGui.TableNextColumn();
 
-        using var grayColor = ImRaii.PushColor(ImGuiCol.Text, KnownColor.DarkGray.Vector());
+        using var grayColor = ImRaii.PushColor(ImGuiCol.Text, ImGui.GetStyle().Colors[(int)ImGuiCol.TextDisabled]);
         if (!zoneName.IsNullOrEmpty() && !regionName.IsNullOrEmpty()) {
             ImGui.TextUnformatted($"{regionName}, {zoneName}");
         }
@@ -92,10 +96,12 @@ public abstract class DrawableOption {
         ImGui.TableNextColumn();
         ImGui.TextUnformatted($"{Map.Id}");
 
+        if (rows == 2)
+            return;
         ImGui.TableNextColumn();
-        ImGui.TextUnformatted(ExtraLineLong);
+        ImGui.TextUnformatted(detail);
 
         ImGui.TableNextColumn();
-        ImGui.TextUnformatted(ExtraLineShort);
+        ImGui.TextUnformatted(shortDetail);
     }
 }

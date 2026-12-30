@@ -26,8 +26,18 @@ public partial class MapWindow : Window, Rendering.IMapWindowHost {
     public SharedFateGame SharedFates { get; } = new();
 
     public void OpenPalette() {
-        if (System.SystemConfig.IsAtlas && System.SystemConfig.Palette)
+        if (System.SystemConfig.Palette)
             PlacePalette.Overlay.Open();
+    }
+
+    internal unsafe void OpenFateList() {
+        if (!IntegrationsController.ShouldShowMap())
+            return;
+        var agent = AgentMap.Instance();
+        if (agent == null || agent->CurrentMapId == 0)
+            return;
+        System.IntegrationsController.OpenOccupiedMap();
+        Rendering.MapDrawContext.Current.Fates.RequestOpen();
     }
 
     private readonly MapToolbar mapToolbar = new();

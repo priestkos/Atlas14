@@ -9,8 +9,7 @@ public static class AtlasTheme {
     public const float ControlHeight = 36;
     public const float ToolbarHeight = 44;
     public const float ToolbarCenterMargin = 32;
-    // Text sizes follow the Text size setting (Atlas14 look only; the Classic look keeps Dalamud's own font).
-    public static float TextScale => MapDrawContext.Current.Config is { IsAtlas: true } config
+    public static float TextScale => MapDrawContext.Current.Config is { } config
         ? MapDrawingConfig.TextFactor(config.TextSize) : 1;
     public static float TextSize => 14 * TextScale;
     public static float SmallTextSize => 12 * TextScale;

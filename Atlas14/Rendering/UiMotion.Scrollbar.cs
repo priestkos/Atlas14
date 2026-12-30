@@ -18,15 +18,13 @@ public static partial class UiMotion {
 
 
     public static uint ScrollbarBegin(string id, ImGuiWindowFlags flags = ImGuiWindowFlags.None) =>
-        (flags & ImGuiWindowFlags.NoScrollbar) != 0 || !MapDrawContext.Current.Config.IsAtlas ? 0
+        (flags & ImGuiWindowFlags.NoScrollbar) != 0 ? 0
             : ScrollbarBegin(ImGui.GetID(id));
 
     public static uint ScrollbarBegin(uint key, ImGuiWindowFlags flags) =>
         (flags & ImGuiWindowFlags.NoScrollbar) != 0 ? 0 : ScrollbarBegin(key);
 
     public static unsafe uint ScrollbarBegin(uint key) {
-        if (!MapDrawContext.Current.Config.IsAtlas)
-            return 0;
         key |= 1;
         Begin();
         var alpha = 0f;

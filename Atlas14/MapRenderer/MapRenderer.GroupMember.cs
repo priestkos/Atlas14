@@ -14,7 +14,7 @@ public unsafe partial class MapRenderer {
             )->MainGroup.PartyMembers[..GroupManager.Instance()->MainGroup.MemberCount]) {
             if (partyMember.EntityId is 0xE0000000 || Service.ClientState.IsPvP && partyMember.EntityId == 0)
                 continue;
-            if (System.SystemConfig.IsAtlas && partyMember.EntityId == localId)
+            if (partyMember.EntityId == localId)
                 continue;
             if (partyMember.TerritoryType != selectedTerritory)
                 continue;
@@ -28,12 +28,9 @@ public unsafe partial class MapRenderer {
                 Offset = DrawPosition,
                 Scale = Scale,
                 IconId = 60421,
-                PrimaryText = () => System.SystemConfig.IsAtlas ? partyMember.NameString
-                    : $"Lv. {partyMember.Level} {partyMember.NameString}",
-                SecondaryText = () => System.SystemConfig.IsAtlas
-                    ? $"{Service.DataManager.GetExcelSheet<ClassJob>().GetRow(partyMember.ClassJob).Abbreviation.ExtractText()}\t"
-                        + $"Lv. {partyMember.Level}"
-                    : null,
+                PrimaryText = () => partyMember.NameString,
+                SecondaryText = () => $"{Service.DataManager.GetExcelSheet<ClassJob>().GetRow(partyMember.ClassJob).Abbreviation.ExtractText()}\t"
+                    + $"Lv. {partyMember.Level}",
             });
         }
 
@@ -44,13 +41,10 @@ public unsafe partial class MapRenderer {
                 continue;
             if (!Rendering.GroupTerritory.Matches(allianceMember.TerritoryType, selectedTerritory))
                 continue;
-            if (Service.ClientState.IsPvP
-                && ((allianceMember.Flags & 1) == 0
-                    || GroupManager.Instance()->MainGroup.IsEntityIdInParty(allianceMember.EntityId)))
+            if (Service.ClientState.IsPvP && (allianceMember.Flags & 1) == 0)
                 continue;
-            if (System.SystemConfig.IsAtlas
-                && (allianceMember.EntityId == localId
-                    || GroupManager.Instance()->MainGroup.IsEntityIdInParty(allianceMember.EntityId)))
+            if (allianceMember.EntityId == localId
+                || GroupManager.Instance()->MainGroup.IsEntityIdInParty(allianceMember.EntityId))
                 continue;
             if (AgentMap.Instance()->SelectedMapId != AgentMap.Instance()->CurrentMapId)
                 continue;
@@ -64,12 +58,9 @@ public unsafe partial class MapRenderer {
                 Offset = DrawPosition,
                 Scale = Scale,
                 IconId = 60403,
-                PrimaryText = () => System.SystemConfig.IsAtlas ? allianceMember.NameString
-                    : $"Lv. {allianceMember.Level} {allianceMember.NameString}",
-                SecondaryText = () => System.SystemConfig.IsAtlas
-                    ? $"{Service.DataManager.GetExcelSheet<ClassJob>().GetRow(allianceMember.ClassJob).Abbreviation.ExtractText()}\t"
-                        + $"Lv. {allianceMember.Level}"
-                    : null,
+                PrimaryText = () => allianceMember.NameString,
+                SecondaryText = () => $"{Service.DataManager.GetExcelSheet<ClassJob>().GetRow(allianceMember.ClassJob).Abbreviation.ExtractText()}\t"
+                    + $"Lv. {allianceMember.Level}",
             });
         }
     }

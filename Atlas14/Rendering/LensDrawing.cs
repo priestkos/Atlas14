@@ -32,8 +32,6 @@ public static class LensDrawing {
     public static void Draw() {
         BeginDraw();
         var context = MapDrawContext.Current;
-        if (!context.Config.IsAtlas)
-            return;
         using var alpha = new ChromeVisibility.AlphaScope(true, context.Chrome.ControlsAlpha(context.Config));
         LastBounds = Vector4.Zero;
         if (!alpha.Visible)
@@ -153,7 +151,7 @@ public static class LensDrawing {
 
     public static void DrawMapHint() {
         var context = MapDrawContext.Current;
-        if (!context.Config.IsAtlas || !context.Config.LensTintsMap)
+        if (!context.Config.LensTintsMap)
             return;
         var tint = Lenses.Find(context.Config, context.Visibility.EffectiveLens).MapTint;
         if (tint.W <= 0)

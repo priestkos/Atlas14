@@ -91,8 +91,7 @@ public sealed unsafe class AddonJournalController : IDisposable {
     private readonly CommandHandler debugCommand, logCommand;
 
     private static QuestLogPanel Panel => MapDrawContext.Current.QuestLog;
-    private bool Eligible => !disposed && System.SystemConfig.QuestLogReplaceJournal
-        && System.SystemConfig.IsAtlas && Service.ClientState.IsLoggedIn && !Service.ClientState.IsPvP;
+    private bool Eligible => !disposed && System.SystemConfig.QuestLogReplaceJournal && Service.ClientState.IsLoggedIn && !Service.ClientState.IsPvP;
 
     public AddonJournalController() {
         Service.PluginInterface.Inject(this);
@@ -131,13 +130,13 @@ public sealed unsafe class AddonJournalController : IDisposable {
         return addon == Native();
     }
 
-    private static bool CanPresent() => System.SystemConfig.IsAtlas && Service.ClientState.IsLoggedIn
+    private static bool CanPresent() => Service.ClientState.IsLoggedIn
         && !Service.ClientState.IsPvP && System.MapWindow.IsOpen && AgentMap.Instance() != null
         && AgentMap.Instance()->AddonId != 0 && IntegrationsController.ShouldShowMap();
 
     private bool OpenLog(out bool openedMap) {
         openedMap = false;
-        if (!System.SystemConfig.IsAtlas || !IntegrationsController.ShouldShowMap()) return false;
+        if (!IntegrationsController.ShouldShowMap()) return false;
         var map = AgentMap.Instance();
         if (map == null) return false;
         openedMap = !System.MapWindow.IsOpen;
@@ -258,7 +257,7 @@ public sealed unsafe class AddonJournalController : IDisposable {
     }
 
     public void Toggle() {
-        if (disposed || !System.SystemConfig.IsAtlas || !Service.ClientState.IsLoggedIn || Service.ClientState.IsPvP) return;
+        if (disposed || !Service.ClientState.IsLoggedIn || Service.ClientState.IsPvP) return;
         if (System.MapWindow.IsOpen && Panel.IsOpen) Panel.Toggle();
         else OpenLog(out _);
     }
@@ -292,7 +291,7 @@ public sealed unsafe class AddonJournalController : IDisposable {
             + $"visible={addon != null && addon->IsVisible} alpha={(addon == null || addon->RootNode == null ? 0 : addon->RootNode->Color.A)} "
             + $"agentId={(agent == null ? 0 : agent->AddonId)} main={IsMain(addon)} shifted={shiftedAddon == (nint)addon && addon != null} "
             + $"mirror={state.Mirroring} fading={state.Fading} closing={state.ClosingNative} nativeVisible={state.NativeVisible} openedMap={state.OpenedMap} "
-            + $"replace={System.SystemConfig.QuestLogReplaceJournal} atlas={System.SystemConfig.IsAtlas} loggedIn={Service.ClientState.IsLoggedIn} pvp={Service.ClientState.IsPvP} "
+            + $"replace={System.SystemConfig.QuestLogReplaceJournal} loggedIn={Service.ClientState.IsLoggedIn} pvp={Service.ClientState.IsPvP} "
             + $"mapOpen={System.MapWindow.IsOpen} mapAgent={map != null} mapId={(map == null ? 0 : map->AddonId)} shouldShow={IntegrationsController.ShouldShowMap()} "
             + $"eligible={Eligible} canPresent={CanPresent()} missing={mapMissing} logOpen={Panel.IsOpen} pinned={System.SystemConfig.QuestLogPinned} "
             + $"WantCaptureKeyboard={io.WantCaptureKeyboard} WantTextInput={io.WantTextInput} panelKeyboard={Panel.CapturesKeyboard} pointer={Panel.PointerOver}";

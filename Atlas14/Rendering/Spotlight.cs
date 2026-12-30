@@ -110,7 +110,7 @@ public sealed partial class Spotlight {
         ref float scale, ref Vector2 offset) {
         if (Request is not { } request)
             return false;
-        if (map != mapKey || !config.IsAtlas) {
+        if (map != mapKey) {
             Cancel("cancelled: zone/map/style changed");
             return false;
         }
@@ -148,7 +148,7 @@ public sealed partial class Spotlight {
             savedScale * relativeScale * Safe(options.MaxZoomMultiplier, 1, 20, 3));
         var fit = ViewportMath.FitBounds(targetTexture, IncludePlayer ? playerTexture : targetTexture, frame, texture,
             config.MapCircle, config.ClampToMap, maximum, new Vector4(48, 80, 48, 80) * UiScale,
-            config.IsAtlas ? ViewportMath.Limits(config, frame, texture).Minimum : null);
+            ViewportMath.Limits(config, frame, texture).Minimum);
         FitZoom = fit.Scale;
         var restoring = !Active;
         var targetScale = restoring ? savedScale * relativeScale : fit.Scale;
@@ -159,11 +159,9 @@ public sealed partial class Spotlight {
                 - ViewportMath.ClampCenter(new Vector2(1024) - targetOffset, frame, texture, targetScale,
                     config.MapCircle);
         }
-        if (config.IsAtlas) {
-            var safe = ViewportMath.Constrain(config, frame, texture, targetScale, targetOffset);
-            targetScale = safe.Scale;
-            targetOffset = safe.Offset;
-        }
+        var safe = ViewportMath.Constrain(config, frame, texture, targetScale, targetOffset);
+        targetScale = safe.Scale;
+        targetOffset = safe.Offset;
         var motion = config.Motion ??= new MotionSettings();
         var enabled = MapMotion.IsEnabled(config);
         if (!restoring || !interacting) {

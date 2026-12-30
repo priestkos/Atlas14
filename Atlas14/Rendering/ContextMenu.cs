@@ -7,7 +7,7 @@ using Dalamud.Bindings.ImGui;
 namespace Atlas14.Rendering;
 
 public sealed partial class ContextMenu {
-    private const string Popup = "##atlas-glass-context";
+    private const string Popup = "##atlas-context";
     private Vector2 anchor;
     private MarkerInfo? candidate;
     private int candidateFrame = -1, selected = -1;
@@ -24,10 +24,10 @@ public sealed partial class ContextMenu {
     public int Selected => selected;
     public void Prepare(MapDrawingConfig config) {
         swallowEscape &= ImGui.IsKeyDown(ImGuiKey.Escape);
-        CapturesInput = (IsOpen || swallowEscape) && config.IsAtlas && config.AtlasContextMenu;
+        CapturesInput = (IsOpen || swallowEscape) && config.AtlasContextMenu;
         if (CapturesInput)
             Capture();
-        else if (!config.IsAtlas || !config.AtlasContextMenu)
+        else if (!config.AtlasContextMenu)
             IsOpen = false;
     }
 
@@ -80,8 +80,6 @@ public sealed partial class ContextMenu {
 
     public void Draw(IMapWindowHost host, Vector2 origin) {
         Rows.Clear();
-        if (!host.Config.IsAtlas)
-            return;
         if (host.Config.AtlasContextMenu && host.Renderer.ViewportReady && !IsOpen && !LensDrawing.InputActive
             && !(host.Config.QuickFilterBar && FilterBarDrawing.InputActive)
             && !MapDrawContext.Current.WindowMoveInputBlocked

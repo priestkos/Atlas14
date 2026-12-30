@@ -8,9 +8,34 @@ public static partial class ChromeControls {
     public static bool TextButton(string label, Vector2 size = default, float? scale = null, float? radius = null) =>
         ActionButton.Draw(label, label, new(ActionFaces.NativeText, Size: size, Scale: scale, Radius: radius));
 
+    internal static string ComboPreview(string[] items, int selected) =>
+        items.Length == 0 ? "" : items[Math.Clamp(selected, 0, items.Length - 1)];
+
+    private static bool SettingsCombo(string id, ref int selected, string[] items) {
+        if (!ImGui.BeginCombo(id, ComboPreview(items, selected)))
+            return false;
+        try {
+            for (var i = 0; i < items.Length; i++) {
+                ImGui.PushID(i);
+                try {
+                    if (Selectable(items[i], selected == i)) {
+                        selected = i;
+                        return true;
+                    }
+                    if (selected == i)
+                        ImGui.SetItemDefaultFocus();
+                }
+                finally { ImGui.PopID(); }
+            }
+            return false;
+        }
+        finally { ImGui.EndCombo(); }
+    }
+
     public static bool Combo(string id, ref int selected, string[] items, float? scale = null) {
-        if (!UiMotion.IsAtlas)
-            return ImGui.Combo(id, ref selected, items, items.Length);
+        if (AtlasTheme.SettingsScheme is not null)
+            return SettingsCombo(id, ref selected, items);
+
         selected = Math.Clamp(selected, 0, Math.Max(0, items.Length - 1));
         var s = scale ?? AtlasTheme.ChromeScale;
         var pos = ImGui.GetCursorScreenPos();

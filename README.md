@@ -12,32 +12,13 @@ A replacement for the FFXIV main map, with search, filters, travel cards, a Ques
 
 > **No support will be provided. This software is to be used as is, without warranty of any kind.**
 
-## Screenshots
-
-These images are **mock-ups** (HTML rendered to PNG). They are not real in-game captures and do not show the actual FFXIV client UI; the maps are illustrated stand-ins, not the game's map art.
-
-| | |
-| --- | --- |
-| ![Region map mock-up](docs/screenshots/01-region-map-zone-click.png) | **Region map** — La Noscea with the toolbar, the location card and the coordinates. Limsa Lominsa Upper Decks lights up under the cursor and the cursor turns into a hand; a click opens that zone. |
-| ![Search mock-up](docs/screenshots/02-search-places.png) | **Search** — *noscea* typed in the toolbar's search field, the *All / Aetherytes / Zones / Quests / Markers* chips, and results with *Attuned* or *Not yet attuned* and a *Teleport · gil* button. |
-| ![Filters mock-up](docs/screenshots/03-filters.png) | **Filters** — the filter list under the eye button: *Players* hidden, *Fishing* highlighted, and the legend for click, Shift, Ctrl/Alt and right-click. |
-| ![Presets mock-up](docs/screenshots/04-presets.png) | **Presets** — the preset picker in the map controls menu (*Explore, Quests, Gather, Hunt, Travel, Minimal*) with *Travel* applied: aetherytes, exits and duties stand out, the rest are dimmed. |
-| ![World pin mock-up](docs/screenshots/05-world-pin.png) | **World pin** — *Pin details* after *Add pin here*: title, note, *Edge pointer*, *Only on Phoenix* (this world or all worlds), *Only for this character* (one character or everyone) and the pin colour. |
-| ![Aethernet guide mock-up](docs/screenshots/06-aethernet-guide-lifestream.png) | **Aethernet guide** — at the aethernet shard on the way to Culinarians' Guild, with *Let Lifestream take me there* (shown only while Lifestream is loaded). |
-| ![Quest Log mock-up](docs/screenshots/07-quest-log.png) | **Quest Log** — beside the map: *Accepted / Completed / Available*, story progress, Scenario and Side quests with levels; hovering a quest rings its marker. |
-| ![Settings mock-up](docs/screenshots/08-settings-text-size.png) | **Settings** — the seven tabs and the search field, Appearance → Look with *Text size* open (*Normal, Large, Larger*; Large is the default). |
-
-## Mock-up video
-
-A short **mock-up** walkthrough (not real gameplay) cross-fades through a click on a zone of the La Noscea region map, a place search, a Ctrl-click filter focus, the Travel preset, a world pin added from the right-click menu and the aethernet guide's Lifestream button, with bottom captions. The gold **Mock-up** label stays visible for the whole clip.
-
-- [mockup-walkthrough.mp4](docs/videos/mockup-walkthrough.mp4) (H.264, 1280×720, ~15 s)
-- [mockup-walkthrough.gif](docs/videos/mockup-walkthrough.gif) (preview)
-
 ## What it does
 
-- **A flat ImGui map in place of the game's.** Your usual map key or `/atlas map` opens it. It has two looks: Atlas14
-  (custom chrome) and Classic.
+The map uses one layout with solid panels. Accent colour highlights map controls, the player arrow and search selections. The settings window has a separate colour theme.
+
+When upgrading from Classic or applying a Classic profile, teleport actions, nearest aetheryte buttons, the palette teleport button, journal and aethernet replacement, and ghost mode start off. Re-enable the ones you want in settings.
+
+- **A flat ImGui map in place of the game's.** Your usual map key or `/atlas map` opens it.
 - **Search.** Zones, aetherytes, quests, markers, NPCs and your pins, with distance, attunement and teleport cost.
   Browse by expansion and zone when you have no place in mind.
 - **Click a zone to open it.** On a region map such as La Noscea, click anywhere on a zone's shape to open that zone.
@@ -137,20 +118,21 @@ presets and the small-room scan (`MapRenderer/MapPixelStore.cs`). BC1 maps go th
 | `/atlas perf` | Time Atlas14's own drawing while the map is open |
 | `/atlas report` | Save a diagnostic report file (no character names) |
 
-`/atlas help` lists the rest (diagnostics such as `/atlas pvp`, `/atlas glass`, `/atlas markers`).
+`/atlas help` lists the rest (diagnostics such as `/atlas pvp`, `/atlas markers`).
 
 ## Settings
 
 The settings window has seven tabs (`Windows/SettingsLayout.Tabs.cs`): **Essentials**, **Appearance**, **Map**,
-**Controls**, **Tweaks**, **Advanced** and **Changelog**, with a search field over all of them.
+**Controls**, **Tweaks**, **Advanced** and **Changelog**. On **Tweaks**, search filters the tweaks list. On other tabs it searches the settings catalogue, including advanced controls when their prerequisites are met.
 
 - **Appearance → Style → Text size**: Normal (the original 14 px body and 12 px small text), Large (16 and 14,
   default) or Larger (18 and 16).
-- **Map → Filters**: which filter buttons the filter list shows, and the presets.
+- **Map → Filters**: turn on **Show advanced** and expand **Filter buttons** to choose which buttons the filter list shows.
 - **Map → Markers → Your pins**: how many pins you have, your pins on other worlds (with a Lifestream button), and the
   one-time WukLamark and Gratis copy.
+- **Map → Markers → Arrow and cone follow**: choose **Character arrow, camera cone** to keep the arrow facing the direction your character faces while you turn the camera. If camera data is unavailable, the cone follows the arrow. **Camera** and **Character** turn both together.
 - **Map → Markers → Icon settings**: one icon at a time, and the one-time copy from Mappy.
-- **Map → Travel → Lifestream buttons**: on by default. The buttons show only while Lifestream is loaded.
+- **Map → Places → Travel → Lifestream buttons**: on by default. The buttons show only while Lifestream is loaded.
 
 Settings live in `pluginConfigs\Atlas14\`. Gratis's, Mappy's and WukLamark's own files are never written.
 
@@ -210,8 +192,6 @@ dotnet run --project tests/MtrPreview -c Release
 - Seen in game once, on 2026-12-17: `/atlas probe` ran and Lifestream 2.6.2.0 answered `Lifestream.IsBusy`. Everything
   added after that (the filter changes, world pins, icon settings, the Lifestream buttons, larger text, the bigger
   resize corner, no setup screen, zone clicks on region maps) is compiled and unit-tested only.
-- Zone clicks on region maps work in the Atlas14 look only. The Classic look keeps region icons unclickable
-  (`Inert` in `Extensions/MapMarkerInfoExtensions.cs`).
 - The other Lifestream calls are taken from Lifestream's source, not tried in game. `/atlas probe` asks the three
   read-only instance calls.
 - Larger text can clip in a few fixed-width places (the 306 px right-click menu, toolbar labels). Normal restores the
@@ -241,7 +221,7 @@ Atlas14/Controllers/          game-side state: map agent hooks, flags, quests, a
 Atlas14/MapRenderer/          the map renderer: map texture, colour, and per-kind marker layers
 Atlas14/Pins/                 pin files, scope rules, WukLamark and Gratis imports
 Atlas14/Rendering/            chrome, search, filters, panels, pins on the map, icon settings
-Atlas14/Windows/              map, settings, Aethernet, FATE/quest/flag list windows
+Atlas14/Windows/              map, settings, Aethernet, quest and flag list windows
 KosLib/                       KosLib submodule (source-included)
 Atlas14.Tests/                xUnit tests for the pure files
 images/                       icon.svg (source) and icon.png (512 px)

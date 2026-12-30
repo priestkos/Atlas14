@@ -8,7 +8,6 @@ namespace Atlas14.Rendering;
 public static partial class UiMotion {
     private static MapDrawingConfig? policyConfig;
     private static MapDrawingConfig PolicyConfig => policyConfig ?? MapDrawContext.Current.Config;
-    public static bool IsAtlas => PolicyConfig.IsAtlas;
     public static PolicyScope Policy(MapDrawingConfig config) => new(config);
     public readonly struct PolicyScope : IDisposable {
         private readonly MapDrawingConfig? previous;
@@ -74,10 +73,6 @@ public static partial class UiMotion {
     private static uint tooltipViewport;
     private const uint TooltipId = 0xfac31101;
     public static void TooltipText(string text, float? scale = null) {
-        if (!PolicyConfig.IsAtlas) {
-            ImGui.SetTooltip(text);
-            return;
-        }
         var s = scale ?? AtlasTheme.ChromeScale;
         using var font = MapDrawContext.Current.GetChromeFont(AtlasTheme.SmallTextSize * s,
             ChromeFontRole.Body)?.Push();
@@ -89,10 +84,6 @@ public static partial class UiMotion {
     }
 
     public static void TooltipCard(string title, string? meta, HintRow[]? rows, float? scale = null) {
-        if (!PolicyConfig.IsAtlas) {
-            ImGui.SetTooltip(meta == null ? title : title + "\n" + meta);
-            return;
-        }
         var s = scale ?? AtlasTheme.ChromeScale;
         using var font = MapDrawContext.Current.GetChromeFont(AtlasTheme.SmallTextSize * s,
             ChromeFontRole.Body)?.Push();

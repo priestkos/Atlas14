@@ -18,7 +18,7 @@ public sealed class MapMarkerTargets {
     }
 
     public void Observe(MarkerInfo marker) {
-        if (renderer == null || !MapDrawContext.Current.Config.IsAtlas
+        if (renderer == null
             || MapDrawContext.Current.IsPvP && PvpMapPolicy.IsPlayer(marker))
             return;
         Targets.Add((marker, renderer.ScreenToWorld(ImGui.GetWindowPos() + marker.Position + marker.Offset,

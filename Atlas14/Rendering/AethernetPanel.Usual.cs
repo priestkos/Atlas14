@@ -73,7 +73,7 @@ public sealed partial class AethernetPanel {
         map.UsualMarkers(shown, usual);
         var max = min + size;
         var pixels = UsualSize * s;
-        var opacity = context.Config.IsAtlas ? MarkerVisual.Opacity : 1;
+        var opacity = MarkerVisual.Opacity;
         var areaScale = size.X / MathF.Max(1e-4f, crop.Z - crop.X);
         for (var i = 0; i < usual.Count; i++)
             if (usual[i] is { Kind: UsualKind.Quest, Radius: > 0 } quest)

@@ -28,15 +28,13 @@ public static class MappyImport {
             "LockCenterOnMap", "ZoomLocked", "ShowPlayers", "ShowPlayerIcon", "NoFocusOnAppear",
             "SuppressNativeMapOpenSound", "CenterOnOpen", "ZoomSpeed"]),
         ("window and toolbar", ["HideWindowFrame", "HideWindowBackground", "AlwaysShowToolbar", "ShowToolbarOnHover",
-            "ShowCoordinateBar", "FadeMode", "FadePercent", "ToolbarFade", "CoordinateBarFade"]),
-        ("labels", ["ShowRegionLabel", "ShowMapLabel", "ShowAreaLabel", "ShowSubAreaLabel", "ShowTextLabels",
+            "ShowCoordinateBar", "FadeMode", "FadePercent"]),
+        ("labels", ["ShowRegionLabel", "ShowMapLabel", "ShowTextLabels",
             "ScaleTextWithZoom", "LargeAreaTextScale", "SmallAreaTextScale"]),
-        ("colours", ["RadarColor", "RadarOutlineColor", "AreaColor", "AreaOutlineColor", "PlayerConeColor",
-            "PlayerConeOutlineColor", "CoordinateTextColor"]),
-        ("icon and cone sizes", ["IconScale", "PlayerIconScale", "ConeSize"]),
+        ("colours", ["RadarColor", "RadarOutlineColor", "AreaColor", "AreaOutlineColor"]),
+        ("icon sizes", ["IconScale", "PlayerIconScale"]),
     ];
 
-    private static readonly HashSet<string> Quiet = ["ToolbarFade", "CoordinateBarFade"];
     private static readonly HashSet<string> Colours = new(Allowed.First(g => g.Group == "colours").Keys);
 
     private static readonly HashSet<string> AllowedSet = new(Allowed.SelectMany(g => g.Keys));
@@ -112,9 +110,8 @@ public static class MappyImport {
             var data = new ProfileData("Mappy import", values);
             var changed = new List<string>();
             ProfileCodec.Merge(config, data, false, changed);
-            var visible = changed.Where(p => !Quiet.Contains(p)).ToList();
-            var groups = Allowed.Where(g => g.Keys.Any(visible.Contains)).Select(g => g.Group).ToArray();
-            return new(MappyImportStatus.Ready, data, visible.Count, visible.Count(clamped.Contains), groups);
+            var groups = Allowed.Where(g => g.Keys.Any(changed.Contains)).Select(g => g.Group).ToArray();
+            return new(MappyImportStatus.Ready, data, changed.Count, changed.Count(clamped.Contains), groups);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException
             or FormatException or OverflowException) {
@@ -125,13 +122,12 @@ public static class MappyImport {
     public static int Apply(SystemConfig config, ProfileData data) {
         var changed = new List<string>();
         ProfileCodec.Merge(config, data, false, changed);
-        var visible = changed.Count(p => !Quiet.Contains(p));
-        if (visible == 0)
+        if (changed.Count == 0)
             return 0;
         var before = ProfileCodec.Encode("Before Mappy import", ProfileCodec.Capture(config));
         ProfileCodec.Merge(config, data);
         config.ProfileOptions.Undo = before;
-        return visible;
+        return changed.Count;
     }
 
     private static bool TryColour(JsonElement element, out JsonElement array) {

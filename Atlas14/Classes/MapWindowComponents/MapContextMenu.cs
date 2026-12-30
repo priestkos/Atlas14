@@ -15,7 +15,7 @@ public unsafe class MapContextMenu {
     }
 
     public void Draw(Vector2 mapDrawOffset) {
-        using var style = System.SystemConfig.IsAtlas ? Rendering.PopupSurface.Push(Rendering.PopupFaces.Chrome) : (Rendering.PopupSurface.Scope?)null;
+        using var style = Rendering.PopupSurface.Push(Rendering.PopupFaces.Chrome);
         using var contextMenu = ImRaii.ContextPopup("Atlas_Context_Menu");
 
         if (!contextMenu)
@@ -32,7 +32,7 @@ public unsafe class MapContextMenu {
             ImGui.EndMenu();
         }
 
-        if (System.SystemConfig.IsAtlas && System.SystemConfig.Pins
+        if (System.SystemConfig.Pins
             && Rendering.MapDrawContext.Current.Assistance?.PinLayer is { } pins) {
             if (ImGui.MenuItem("Add pin here")) {
                 var world = System.MapRenderer.Frame.ScreenToWorld(ImGui.GetMousePosOnOpeningCurrentPopup(),
@@ -96,10 +96,8 @@ public unsafe class MapContextMenu {
                 | WindowFlags.RequireLoggedIn);
         }
 
-        if (ImGui.MenuItem("Open Fate List", false, System.WindowManager.GetWindow<FateListWindow>() is null)) {
-            System.WindowManager.AddWindow(new FateListWindow(), WindowFlags.OpenImmediately
-                | WindowFlags.RequireLoggedIn);
-        }
+        if (ImGui.MenuItem("Open FATE List", false, !Rendering.MapDrawContext.Current.Fates.OpenOrRequested))
+            System.MapWindow.OpenFateList();
 
         if (ImGui.MenuItem("Open Flag List", false, System.WindowManager.GetWindow<FlagHistoryWindow>() is null)) {
             System.WindowManager.AddWindow(new FlagHistoryWindow(), WindowFlags.OpenImmediately

@@ -3,6 +3,7 @@ using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
 using Dalamud.Bindings.ImGui;
+using KosLib;
 
 namespace Atlas14.Windows;
 
@@ -31,9 +32,16 @@ public static class SettingsProfilesDrawing {
         deleteConfirm.Clear();
     }
 
+    private static void SyncSelection(SettingsProfileSet set) {
+        if (selected == 0 && set.Profiles.Count == 0)
+            return;
+        if (set.Find(selected) == null)
+            Select(set, set.Profiles.Count > 0 ? set.Profiles[0].Slot : 0);
+    }
+
     public static bool Draw(SystemConfig config) {
         var set = config.ProfileOptions;
-        var scale = config.IsAtlas ? SettingsTheme.Scale : (float?)null;
+        var scale = SettingsTheme.Scale;
         var changed = false;
         if (!ReferenceEquals(owner, set)) {
             owner = set;
@@ -45,77 +53,59 @@ public static class SettingsProfilesDrawing {
             deleteConfirm.Clear();
             name = "";
         }
-        if (set.Find(selected) == null)
-            Select(set, set.Profiles.Count > 0 ? set.Profiles[0].Slot : 0);
+        SyncSelection(set);
         if (message.Length > 0 && ImGui.GetTime() > messageUntil)
             message = "";
         var width = MathF.Max(1, ImGui.GetContentRegionAvail().X);
-        var half = MathF.Max(1, (width - ImGui.GetStyle().ItemSpacing.X) / 2);
-        var lineUsed = 0f;
+        var first = true;
         foreach (var profile in set.Profiles) {
-            var chipWidth = MathF.Min(width, ImGui.CalcTextSize(profile.Name).X + ImGui.GetStyle().FramePadding.X * 2);
-            var label = ChromeControls.FitLabel(profile.Name,
-                MathF.Max(1, chipWidth - ImGui.GetStyle().FramePadding.X * 2));
-            if (lineUsed > 0 && lineUsed + ImGui.GetStyle().ItemSpacing.X + chipWidth <= width) {
-                ImGui.SameLine();
-                lineUsed += ImGui.GetStyle().ItemSpacing.X + chipWidth;
-            }
-            else
-                lineUsed = chipWidth;
             ImGui.PushID(profile.Slot);
-            ImGui.PushStyleColor(ImGuiCol.Button,
-                selected == profile.Slot ? AtlasTheme.WarmAccent with { W = .2f } : AtlasTheme.Surface);
-            var start = ImGui.GetCursorScreenPos();
-            var height = ImGui.GetFrameHeight();
-            if (ChromeControls.TextButton("##profile-chip", new Vector2(chipWidth, height), scale: scale))
+            if (NameChip("##profile-chip", profile.Name, selected == profile.Slot, width, !first))
                 Select(set, profile.Slot);
-            ImGui.GetWindowDrawList().AddText(start
-                + new Vector2(ImGui.GetStyle().FramePadding.X, (height - ImGui.GetFontSize()) / 2),
-                ImGui.GetColorU32(AtlasTheme.Primary), label);
-            ImGui.PopStyleColor();
-            if (label != profile.Name)
-                ChromeControls.Tooltip(profile.Name, scale: scale);
             ImGui.PopID();
+            first = false;
         }
         if (set.Profiles.Count == 0)
             ImGui.TextDisabled("No profiles yet.");
         ImGui.BeginDisabled(set.FreeSlot() == 0);
-        if (ChromeControls.TextButton("Save current settings as profile", new Vector2(width, 0), scale: scale)) {
+        if (SecondaryControls.Button("Save current settings as profile", kind: MaterialButton.Filled)) {
             Select(set, ProfileManager.Save(config, ""));
             changed = true;
         }
         ImGui.EndDisabled();
         if (set.FreeSlot() == 0)
-            ImGui.TextDisabled($"All {SettingsProfileSet.Limit} profile slots are used. Delete one to save another.");
+            ImGui.TextWrapped($"All {SettingsProfileSet.Limit} profile slots are used. Delete one to save another.");
         if (set.Find(selected) is { } profile2) {
             ImGui.SetNextItemWidth(width);
             ImGui.InputText("##profile-name", ref name, 80, ImGuiInputTextFlags.EnterReturnsTrue);
             if (ImGui.IsItemDeactivatedAfterEdit()) {
-                if (name.Trim().Length > 0 && name != profile2.Name && ProfileManager.Rename(config, selected, name))
-                    changed = true;
+                if (name.Trim().Length > 0 && name != profile2.Name) {
+                    if (ProfileManager.Rename(config, selected, name))
+                        changed = true;
+                    else
+                        Say("Could not save that name. The original profile is unchanged.");
+                }
                 name = set.Find(selected)?.Name ?? "";
             }
-            if (ChromeControls.TextButton("Apply profile", new Vector2(half, 0), scale: scale)) {
+            if (SecondaryControls.Button("Apply profile", kind: MaterialButton.Filled)) {
                 var count = ProfileManager.Apply(config, selected);
                 Say(count < 0 ? "That profile could not be read."
                     : count == 0 ? "Already matches your settings." : $"Applied {profile2.Name}: {count} settings changed.");
                 deleteConfirm.Clear();
                 changed |= count > 0;
             }
-            ImGui.SameLine();
             var deleteKey = "delete:" + selected;
             var deleteLabel = deleteConfirm.IsArmed(deleteKey)
-                ? ChromeControls.FitLabel("Confirm delete " + profile2.Name,
-                    MathF.Max(1, half - ImGui.GetStyle().FramePadding.X * 2))
+                ? "Confirm delete " + profile2.Name
                 : "Delete";
-            if (ChromeControls.TextButton(deleteLabel, new Vector2(half, 0), scale: scale)
+            if (SecondaryControls.Button(deleteLabel, inline: true)
                 && deleteConfirm.Click(deleteKey)) {
                 ProfileManager.Delete(config, selected);
                 changed = true;
             }
         }
         ImGui.BeginDisabled(set.Undo.Length == 0);
-        if (ChromeControls.TextButton("Undo last applied profile", new Vector2(width, 0), scale: scale)) {
+        if (SecondaryControls.Button("Undo last applied profile")) {
             Say(ProfileManager.Undo(config) ? "Restored your settings from before." : "Nothing to undo.");
             changed = true;
         }
@@ -124,26 +114,18 @@ public static class SettingsProfilesDrawing {
             UnavailableDrawing.Control(UnavailableReason.Action(UnavailableAction.NoUndo), scale);
         if (revertArmed && !ProfileManager.HasUnsavedChanges(config))
             revertArmed = false;
-        var quietUsed = 0f;
-        var gap = ImGui.GetStyle().ItemSpacing.X;
-        Vector2 QuietSize(string label) {
-            var w = MathF.Min(width, ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2
-                + 16 * (scale ?? 1));
-            if (quietUsed > 0 && quietUsed + gap + w <= width) {
-                ImGui.SameLine();
-                quietUsed += gap + w;
-            }
-            else
-                quietUsed = w;
-            return new Vector2(w, 0);
+        var inline = false;
+        bool Quiet(string label) {
+            var clicked = SecondaryControls.Button(label, inline);
+            inline = true;
+            return clicked;
         }
-        if (set.Find(selected) != null
-            && ChromeControls.TextButton("Copy as text", QuietSize("Copy as text"), scale: scale)) {
+        if (set.Find(selected) != null && Quiet("Copy as text")) {
             ImGui.SetClipboardText(ProfileManager.Export(config, selected));
             Say("Copied. Paste it anywhere to share this profile.");
         }
         if (incoming == null && !MappyImportPanel.Open
-            && ChromeControls.TextButton("Import from clipboard", QuietSize("Import from clipboard"), scale: scale)) {
+            && Quiet("Import from clipboard")) {
             if (ProfileCodec.TryDecode(ImGui.GetClipboardText(), out var data, out var error)) {
                 incoming = data;
                 incomingName = data!.Name;
@@ -154,15 +136,14 @@ public static class SettingsProfilesDrawing {
                 Say(error);
         }
         if (incoming == null && !MappyImportPanel.Open) {
-            var clicked = ChromeControls.TextButton("Import from Mappy", QuietSize("Import from Mappy"), scale: scale);
+            var clicked = Quiet("Import from Mappy");
             MappyImportPanel.ButtonBounds = MappyImportPanel.ItemBounds();
             if (clicked) {
                 message = "";
                 MappyImportPanel.Scan(config);
             }
         }
-        if (!revertArmed
-            && ChromeControls.TextButton("Revert to defaults", QuietSize("Revert to defaults"), scale: scale)) {
+        if (!revertArmed && Quiet("Revert to defaults")) {
             if (ProfileManager.HasUnsavedChanges(config)) {
                 revertArmed = true;
                 message = "";
@@ -173,34 +154,38 @@ public static class SettingsProfilesDrawing {
                 changed |= count > 0;
             }
         }
+        var importVisible = incoming != null || MappyImportPanel.Open;
         if (incoming != null) {
             ImGui.TextWrapped($"Import {incomingKnown} settings from this profile? It is saved to a slot; nothing "
                 + "changes until you apply it.");
             ImGui.SetNextItemWidth(width);
             ImGui.InputText("##profile-import-name", ref incomingName, 80);
             ImGui.BeginDisabled(set.FreeSlot() == 0);
-            if (ChromeControls.TextButton("Save imported profile", new Vector2(half, 0), scale: scale)) {
+            if (SecondaryControls.Button("Save imported profile", kind: MaterialButton.Filled)) {
                 var slot = ProfileManager.Import(config, incoming, incomingName);
-                Select(set, slot);
-                Say("Imported " + name + ". Apply it when you are ready.");
-                incoming = null;
-                changed = true;
+                if (slot == 0) {
+                    Say("Could not save the imported profile. It may be too large. Try a shorter name.");
+                } else {
+                    Select(set, slot);
+                    Say("Imported " + name + ". Apply it when you are ready.");
+                    incoming = null;
+                    changed = true;
+                }
             }
             ImGui.EndDisabled();
-            ImGui.SameLine();
-            if (ChromeControls.TextButton("Cancel", new Vector2(half, 0), scale: scale))
+            if (SecondaryControls.Button("Cancel", inline: true))
                 incoming = null;
             if (set.FreeSlot() == 0)
                 ImGui.TextDisabled("Delete a profile first to make room.");
         }
-        changed |= MappyImportPanel.Draw(config, half, scale, Say);
+        changed |= MappyImportPanel.Draw(config, Say);
         if (revertArmed) {
             ImGui.PushStyleColor(ImGuiCol.Text, AtlasTheme.WarmAccent);
             ImGui.TextWrapped("Your current settings are not saved as a profile. Reverting replaces them. You can "
                 + "undo once afterwards.");
             ImGui.PopStyleColor();
             ImGui.BeginDisabled(set.FreeSlot() == 0);
-            if (ChromeControls.TextButton("Save, then revert", new Vector2(width, 0), scale: scale)) {
+            if (SecondaryControls.Button("Save, then revert", kind: MaterialButton.Filled)) {
                 Select(set, ProfileManager.Save(config, ""));
                 var count = ProfileManager.RevertToDefaults(config);
                 Say($"Saved {name}, then reverted {count} settings to the defaults.");
@@ -210,17 +195,17 @@ public static class SettingsProfilesDrawing {
             ImGui.EndDisabled();
             if (set.FreeSlot() == 0)
                 UnavailableDrawing.Control(UnavailableReason.Action(UnavailableAction.ProfilesFull), scale);
-            if (ChromeControls.TextButton("Revert anyway", new Vector2(half, 0), scale: scale)) {
+            if (SecondaryControls.Button("Revert anyway")) {
                 var count = ProfileManager.RevertToDefaults(config);
                 Say($"Reverted {count} settings to the defaults.");
                 revertArmed = false;
                 changed |= count > 0;
             }
-            ImGui.SameLine();
-            if (ChromeControls.TextButton("Cancel", new Vector2(half, 0), scale: scale))
+            var cancel = importVisible ? "Cancel##profile-revert" : "Cancel";
+            if (SecondaryControls.Button(cancel, inline: true))
                 revertArmed = false;
             if (set.FreeSlot() == 0)
-                ImGui.TextDisabled("All profile slots are used, so it cannot be saved first.");
+                ImGui.TextWrapped("All profile slots are used, so it cannot be saved first.");
         }
         if (message.Length > 0) {
             ImGui.PushStyleColor(ImGuiCol.Text, AtlasTheme.Secondary);
@@ -228,5 +213,24 @@ public static class SettingsProfilesDrawing {
             ImGui.PopStyleColor();
         }
         return changed;
+    }
+
+    internal static bool NameChip(string id, string title, bool selected, float width, bool inline) {
+        var size = new Vector2(MathF.Min(width, SecondaryControls.Width(title)), ImGui.GetFrameHeight());
+        if (inline)
+            SecondaryControls.ContinueRow(size.X);
+        var label = ChromeControls.FitLabel(title, MathF.Max(1, size.X - 2 * ImGui.GetStyle().FramePadding.X));
+        var min = ImGui.GetCursorScreenPos();
+        var clicked = ChromeControls.Button(id, size);
+        var list = ImGui.GetWindowDrawList();
+        var radius = size.Y / 2;
+        var fill = selected ? AtlasTheme.WarmAccent with { W = .2f } : AtlasTheme.Surface;
+        list.AddRectFilled(min, min + size, ImGui.GetColorU32(fill), radius);
+        list.AddRect(min, min + size, ImGui.GetColorU32(selected ? AtlasTheme.WarmAccent : AtlasTheme.Border), radius);
+        ChromeControls.Feedback(list, min, min + size, selected, scale: SettingsTheme.Scale, radius: radius);
+        list.AddText(min + (size - ImGui.CalcTextSize(label)) / 2, ImGui.GetColorU32(AtlasTheme.Primary), label);
+        if (label != title)
+            ChromeControls.Tooltip(title, scale: SettingsTheme.Scale);
+        return clicked;
     }
 }

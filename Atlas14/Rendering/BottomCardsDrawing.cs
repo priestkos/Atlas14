@@ -45,7 +45,6 @@ public static class BottomCardsDrawing {
     private static readonly float[] glyphWidths = new float[CoordinateGlyphs.Length];
     private static nint widthsFont;
     private static float widthsSize = -1;
-    private static readonly PlaceTooltip locationTooltip = new();
     private static readonly ActionLabelCache primaryLabel = new(), secondaryLabel = new(), regionLabel = new();
     public static string LocationRegion { get; private set; } = "";
     public static string LocationPrimary { get; private set; } = "";
@@ -95,9 +94,9 @@ public static class BottomCardsDrawing {
         var safeLocation = new MapLocation(location.Region ?? "", location.Zone ?? "", location.Area ?? "");
         (LocationSecondary, LocationPrimary) = safeLocation.Lines(c.LocationCardShows);
         LocationRegion = safeLocation.Overline(c.LocationCardShows);
-        var showLocation = c.ShowTitleOnMap && (c.IsAtlas || c.CompactTitle) && LocationPrimary.Length > 0
+        var showLocation = c.ShowTitleOnMap && LocationPrimary.Length > 0
             && !MapToolbarDrawing.LocationInToolbar(c);
-        if (showLocation && c.IsAtlas && available < 96 * s && max.Y - min.Y < 120 * s) {
+        if (showLocation && available < 96 * s && max.Y - min.Y < 120 * s) {
             var (lo, hi) = ChromeLayout.CompactBounds();
             var width = hi.X - lo.X;
             var textWidth = CompactTextWidth(width, s);
@@ -161,16 +160,15 @@ public static class BottomCardsDrawing {
         var size = new Vector2(locationBounds.Z - pos.X, locationBounds.W - pos.Y);
         MapWindowDrawing.RecordBounds(pos, pos + size, true);
         var list = ImGui.GetWindowDrawList();
-        MapWindowDrawing.DrawSurface(list, pos, pos + size, AtlasTheme.Radius.Card * s, surface: GlassSurface.Title);
-        if (c.Config.IsAtlas && size.Y < Height * s - 1) {
+        MapWindowDrawing.DrawSurface(list, pos, pos + size, AtlasTheme.Radius.Card * s, chromeId: "Title");
+        if (size.Y < Height * s - 1) {
             DrawCompactLocation(c, list, pos, size, s);
             return;
         }
         var threeLines = LocationRegion.Length > 0;
         var otherLineCut = false;
         var textWidth = size.X - 12 * s - MathF.Max(12 * s, LocationMenuDrawing.UpReserve(s));
-        var detail = ImGui.GetColorU32(c.Config.IsAtlas
-            ? Vector4.Lerp(AtlasTheme.Secondary, AtlasTheme.Primary, .75f) : AtlasTheme.Secondary);
+        var detail = ImGui.GetColorU32(Vector4.Lerp(AtlasTheme.Secondary, AtlasTheme.Primary, .75f));
         using (c.GetChromeFont(AtlasTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push()) {
             if (threeLines) {
                 var shownRegion = regionLabel.Fit(LocationRegion, textWidth);
@@ -189,13 +187,8 @@ public static class BottomCardsDrawing {
                 ImGui.GetColorU32(AtlasTheme.Primary), fitted);
         }
         ImGui.SetCursorScreenPos(pos);
-        if (c.Config.IsAtlas)
-            LocationMenuDrawing.Draw(locationBounds, LocationPrimary, LocationRegion, LocationSecondary,
-                LocationTruncated || otherLineCut);
-        else
-            ImGui.Dummy(size);
-        if (!c.Config.IsAtlas && ImGui.IsItemHovered())
-            locationTooltip.Show(LocationPrimary, LocationSecondary, LocationRegion);
+        LocationMenuDrawing.Draw(locationBounds, LocationPrimary, LocationRegion, LocationSecondary,
+            LocationTruncated || otherLineCut);
     }
 
     private static float CompactTextWidth(float width, float s) =>
@@ -284,12 +277,12 @@ public static class BottomCardsDrawing {
         void Card(Vector2? value, bool isPlayer, float x, bool trailing) {
             var cardPos = new Vector2(x, pos.Y);
             var cardSize = new Vector2(cardWidth + (trailing ? timeWidth : 0), size.Y);
-            if (!isPlayer && !value.HasValue && c.Config.IsAtlas) {
+            if (!isPlayer && !value.HasValue) {
                 cursorBounds = new(cardPos.X, cardPos.Y, cardPos.X + cardWidth, cardPos.Y + cardSize.Y);
                 return;
             }
             MapWindowDrawing.DrawSurface(list, cardPos, cardPos + cardSize, AtlasTheme.Radius.Card * s,
-                surface: GlassSurface.Coordinates, chromeId: isPlayer ? "Coordinates.Player" : "Coordinates.Cursor");
+                chromeId: isPlayer ? "Coordinates.Player" : "Coordinates.Cursor");
             var start = cardPos + new Vector2((compact ? AtlasTheme.Gap : 12) * s, (size.Y - ImGui.GetFontSize()) / 2);
             var ink = value.HasValue ? AtlasTheme.Primary : AtlasTheme.Secondary with { W = .45f };
             var icon = start + new Vector2(7 * s, ImGui.GetFontSize() / 2);
@@ -333,7 +326,7 @@ public static class BottomCardsDrawing {
             var clock = pos + new Vector2(size.X - timeWidth, 0);
             if (mode != CoordinateContent.Player && cursor == null)
                 MapWindowDrawing.DrawSurface(list, clock, pos + size, AtlasTheme.Radius.Card * s,
-                    surface: GlassSurface.Coordinates, chromeId: "Coordinates.Time");
+                    chromeId: "Coordinates.Time");
             TextDrawing.Draw(list, clock + new Vector2(8 * s, (size.Y - ImGui.GetFontSize()) / 2),
                 ImGui.GetColorU32(Vector4.Lerp(AtlasTheme.Secondary, AtlasTheme.Primary, .5f)), time);
         }

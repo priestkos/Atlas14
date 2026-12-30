@@ -48,6 +48,22 @@ public abstract class Window : Dalamud.Interface.Windowing.Window {
         CollapsedCondition = ImGuiCond.Always;
     }
 
+    // Dalamud checks the fade flag immediately after PreOpenCheck. Map overlays
+    // override this callback and retain their own visibility transitions.
+    public override void PreOpenCheck() =>
+        DisableFadeInFadeOut = System.SystemConfig?.EffectiveInterfaceMotion != Rendering.InterfaceAnimationMode.Full;
+
+    private Rendering.SettingsColours.Scope? toolColours;
+
+    public override void PreDraw() {
+        toolColours = Rendering.SettingsColours.PushStyle(System.SystemConfig.SettingsPalette);
+    }
+
+    public override void PostDraw() {
+        toolColours?.Dispose();
+        toolColours = null;
+    }
+
     public virtual void Load() {
     }
 

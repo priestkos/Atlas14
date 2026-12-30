@@ -42,7 +42,7 @@ public partial class MapRenderer {
             var obj = gameObjectBuffer[index];
             if (!obj.IsTargetable)
                 continue;
-            if (System.SystemConfig.IsAtlas && obj.EntityId == player.EntityId)
+            if (obj.EntityId == player.EntityId)
                 continue;
             if (obj.ObjectKind == ObjectKind.BattleNpc && !ShowsBattleNpc(obj, player))
                 continue;
@@ -67,10 +67,6 @@ public partial class MapRenderer {
     private readonly List<IGameObject> gameObjectBuffer = [];
 
     private unsafe bool ShowsBattleNpc(IGameObject obj, IPlayerCharacter player) {
-        if (!System.SystemConfig.IsAtlas)
-            return !(System.SystemConfig.ShowEnemies && obj is IBattleNpc enemy
-                && enemy.BattleNpcKind == BattleNpcSubKind.Combatant
-                && (enemy.StatusFlags & Dalamud.Game.ClientState.Objects.Enums.StatusFlags.Hostile) != 0);
         if (obj.SubKind == (int)BattleNpcSubKind.Pet)
             return Rendering.GameObjectMarkers.ShowsPet(PetOwnerOf(obj, player.EntityId), System.SystemConfig.ShowPlayers);
         return obj is IBattleNpc { BattleNpcKind: BattleNpcSubKind.Combatant } npc && Rendering.GameObjectMarkers.IsDummy(npc.NameId);
@@ -103,10 +99,10 @@ public partial class MapRenderer {
     };
 
     private void DrawGameObjectMarker(IGameObject obj, uint iconId, uint? targetId, IPlayerCharacter player) {
-        var owner = System.SystemConfig.IsAtlas && obj.SubKind == (int)BattleNpcSubKind.Pet
+        var owner = obj.SubKind == (int)BattleNpcSubKind.Pet
             && obj.ObjectKind == ObjectKind.BattleNpc ? PetOwnerOf(obj, player.EntityId) : Rendering.PetOwner.None;
-        var named = System.SystemConfig.IsAtlas && (obj is IPlayerCharacter || owner != Rendering.PetOwner.None
-            || obj is IBattleNpc npc && Rendering.GameObjectMarkers.IsDummy(npc.NameId));
+        var named = obj is IPlayerCharacter || owner != Rendering.PetOwner.None
+            || obj is IBattleNpc npc && Rendering.GameObjectMarkers.IsDummy(npc.NameId);
         DrawHelpers.DrawMapMarker(new MarkerInfo {
             Source = Rendering.MapMarkerSource.ObjectTable,
             Position = (obj.GetMapPosition() - DrawHelpers.GetMapOffsetVector()
@@ -127,10 +123,9 @@ public partial class MapRenderer {
                 || Vector3.DistanceSquared(obj.Position, player.Position) < 10000,
             IconId = iconId,
             PrimaryText = () => named ? obj.Name.ToString() : GetTooltipForGameObject(obj),
-            SecondaryText = () => !System.SystemConfig.IsAtlas ? GatherWindowText(obj)
-                : obj is IPlayerCharacter character
-                    ? $"{character.ClassJob.Value.Abbreviation.ExtractText()}\tLv. {character.Level}"
-                    : owner != Rendering.PetOwner.None ? Rendering.GameObjectMarkers.Relation(owner) : GatherWindowText(obj),
+            SecondaryText = () => obj is IPlayerCharacter character
+                ? $"{character.ClassJob.Value.Abbreviation.ExtractText()}\tLv. {character.Level}"
+                : owner != Rendering.PetOwner.None ? Rendering.GameObjectMarkers.Relation(owner) : GatherWindowText(obj),
         });
     }
 

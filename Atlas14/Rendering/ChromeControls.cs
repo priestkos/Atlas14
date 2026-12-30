@@ -41,11 +41,11 @@ public static partial class ChromeControls {
             list.AddRectFilled(min + new Vector2(s), max - new Vector2(s),
                 ImGui.GetColorU32(Vector4.Lerp(new Vector4(1, 1, 1, .06f * hovered + .06f * pressed),
                     AtlasTheme.WarmAccent with { W = .12f }, active)),
-                UiMotion.IsAtlas ? AtlasTheme.Radius.Inner(r, s) : AtlasTheme.ButtonRadius * s);
+                AtlasTheme.Radius.Inner(r, s));
         if (focus > 0)
             list.AddRect(min + new Vector2(2 * s), max - new Vector2(2 * s),
                 ImGui.GetColorU32(AtlasTheme.Crystal with { W = focus }),
-                UiMotion.IsAtlas ? AtlasTheme.Radius.Inner(r, 2 * s) : AtlasTheme.ButtonRadius * s,
+                AtlasTheme.Radius.Inner(r, 2 * s),
                 ImDrawFlags.None, s);
     }
 

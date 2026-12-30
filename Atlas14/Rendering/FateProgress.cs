@@ -37,7 +37,6 @@ public static class FateProgress {
 
     public static void Draw(MarkerInfo marker) {
         var context = MapDrawContext.Current;
-        if (!context.Config.IsAtlas) return;
         if (!MarkerVisual.UseFlatMarker(marker))
             FateBonusBadge.DrawOnIcon(marker);
         if (!context.Config.Markers.ShowFateProgress

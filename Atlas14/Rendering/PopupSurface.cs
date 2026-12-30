@@ -38,8 +38,7 @@ internal static class PopupFaces {
 
 internal static class PopupSurface {
     public static Scope Push(in PopupProfile profile, float? scale = null, bool transparent = false) {
-        var atlas = UiMotion.IsAtlas;
-        var s = profile.Controls && !atlas ? AtlasTheme.ChromeScale : scale ?? AtlasTheme.ChromeScale;
+        var s = scale ?? AtlasTheme.ChromeScale;
         var background = transparent ? Vector4.Zero : profile.Background;
         if (!profile.Controls) {
             ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, profile.Radius * s);
@@ -52,13 +51,11 @@ internal static class PopupSurface {
         }
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, profile.Padding * s);
         ImGui.PushStyleVar(ImGuiStyleVar.PopupRounding, profile.Radius * s);
-        if (atlas) {
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, profile.Radius * s);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, profile.BorderSize);
-            ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, profile.ChildRadius * s);
-            ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, AtlasTheme.Radius.Inner(profile.FrameRadius * s, profile.GrabInset * s));
-            ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarRounding, AtlasTheme.Radius.Pill(new(ImGui.GetStyle().ScrollbarSize)));
-        }
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, profile.Radius * s);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, profile.BorderSize);
+        ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, profile.ChildRadius * s);
+        ImGui.PushStyleVar(ImGuiStyleVar.GrabRounding, AtlasTheme.Radius.Inner(profile.FrameRadius * s, profile.GrabInset * s));
+        ImGui.PushStyleVar(ImGuiStyleVar.ScrollbarRounding, AtlasTheme.Radius.Pill(new(ImGui.GetStyle().ScrollbarSize)));
         ImGui.PushStyleVar(ImGuiStyleVar.PopupBorderSize, profile.BorderSize);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, profile.FrameRadius * s);
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, profile.FramePadding * s);
@@ -77,7 +74,7 @@ internal static class PopupSurface {
         ImGui.PushStyleColor(ImGuiCol.Button, profile.Fill);
         ImGui.PushStyleColor(ImGuiCol.ButtonHovered, profile.HoverFill);
         ImGui.PushStyleColor(ImGuiCol.ButtonActive, profile.ActiveFill);
-        return new(atlas ? 11 : 6, 14);
+        return new(11, 14);
     }
 
     public readonly struct Scope(int variables, int colors) : IDisposable {

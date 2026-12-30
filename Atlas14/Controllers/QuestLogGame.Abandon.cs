@@ -16,7 +16,7 @@ public sealed partial class QuestLogGame {
         if (!quest.CanAbandon || quest.Bucket == QuestBucket.Scenario || quest.RowId < offset
             || quest.RowId - offset > ushort.MaxValue)
             return false;
-        if (!Service.ClientState.IsLoggedIn || Service.ClientState.IsPvP || !System.SystemConfig.IsAtlas)
+        if (!Service.ClientState.IsLoggedIn || Service.ClientState.IsPvP)
             return false;
         var manager = QuestManager.Instance();
         var journal = Journal.Instance();

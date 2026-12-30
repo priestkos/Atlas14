@@ -4,7 +4,6 @@ using System.Numerics;
 
 using KosLib;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 
 namespace Atlas14.Rendering;
@@ -99,27 +98,23 @@ internal static class SettingsColours
         return [.. window, .. components];
     }
 
-    internal readonly struct Scope(ImRaii.ColorDisposable colors, ImRaii.StyleDisposable styles) : global::System.IDisposable
+    internal readonly struct Scope(KosTheme.Scope window, ImRaii.ColorDisposable colors) : global::System.IDisposable
     {
         public void Dispose()
         {
-            try { styles.Dispose(); }
-            finally { colors.Dispose(); }
+            try { colors.Dispose(); }
+            finally { window.Dispose(); }
         }
     }
 
     public static Scope PushStyle(int index)
     {
         var colors = new ImRaii.ColorDisposable();
-        var styles = new ImRaii.StyleDisposable();
-        var scope = new Scope(colors, styles);
+        var window = KosTheme.PushWindow(KosAccent.KosMos, material: true, frosted: false);
+        var scope = new Scope(window, colors);
         try
         {
             foreach (var (slot, color) in Slots[(uint)index < Slots.Length ? index : 0]) colors.Push(slot, color);
-            var radius = (index switch { 1 => 3f, 2 => 0f, 3 => 12f, _ => 8f }) * ImGuiHelpers.GlobalScale;
-            styles.Push(ImGuiStyleVar.WindowRounding, radius);
-            styles.Push(ImGuiStyleVar.FrameRounding, radius * .5f);
-            styles.Push(ImGuiStyleVar.PopupRounding, radius);
             return scope;
         }
         catch

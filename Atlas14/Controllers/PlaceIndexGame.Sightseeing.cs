@@ -11,7 +11,7 @@ namespace Atlas14.Controllers;
 public sealed partial class PlaceIndexGame {
     private SightseeingRow[]? sightseeingRows;
     private unsafe IEnumerable<PlaceEntry> SightseeingEntries() {
-        if (!System.SystemConfig.IsAtlas || !System.SystemConfig.SightseeingLog
+        if (!System.SystemConfig.SightseeingLog
             || !Service.ClientState.IsLoggedIn || Service.ClientState.IsPvP)
             return [];
         sightseeingRows ??= Sightseeing.Load(() => Service.DataManager.GetExcelSheet<Adventure>(), a => {

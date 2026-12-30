@@ -46,7 +46,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
         ObserveViewIdentity();
         if (manual)
             UseManualView("explicit zoom");
-        else if (host.Config.IsAtlas && AutoFit.Mode == ViewportViewMode.Manual)
+        else if (AutoFit.Mode == ViewportViewMode.Manual)
             return;
         CancelViewportMotion();
         restoringView = null;
@@ -91,7 +91,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
         followTargetOffset = host.CoordinateOffset(position);
         if (Spotlight.OwnsViewport)
             return;
-        if (host.Config.IsAtlas && host.Config.FollowReturnToPlayer) {
+        if (host.Config.FollowReturnToPlayer) {
             followTargetOffset = host.CoordinateOffset(followPlayerPosition);
             return;
         }
@@ -108,7 +108,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
         if (viewportMotion.HasAdvanced(host.FrameId))
             return;
         var validWindow = ValidSize(viewportSize);
-        if (host.Config.IsAtlas && (!validWindow || !host.TextureReady || !ValidSize(textureSize))) {
+        if ((!validWindow || !host.TextureReady || !ValidSize(textureSize))) {
             viewportReady = false;
             AutoFit.Wait(host.Now, validWindow);
             return;
@@ -131,7 +131,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
     }
 
     public void ZoomViewport(float requestedScale, Vector2 cursorFromCenter, bool animate = true) {
-        if (host.Config.IsAtlas && !viewportReady)
+        if (!viewportReady)
             return;
         UseManualView("wheel/cluster zoom");
         openCenter = null;
@@ -145,10 +145,6 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
             InteractWithViewport();
         if (animate && QueueViewportZoom(requestedScale, cursorFromCenter))
             return;
-        if (!config.ClampToMap && !config.IsAtlas) {
-            WriteScale(requestedScale);
-            return;
-        }
         var minimum = ViewportMath.Limits(config, viewportSize, viewportTextureSize).Minimum;
         var scale = Constrain(viewportZoom.Resolve(viewportSize, requestedScale, config.ScaleWithFrame, minimum),
             DrawOffset).Scale;
@@ -165,7 +161,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
     public void ZoomToCluster(Vector2 localPosition, float scale) {
         var texturePosition = (localPosition - DrawPosition) / scale;
         CancelViewportMotion();
-        if (host.Config.IsAtlas && host.Config.FollowReturnToPlayer)
+        if (host.Config.FollowReturnToPlayer)
             InteractWithViewport();
         else
             host.Config.FollowPlayer = false;
@@ -197,7 +193,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
     }
 
     public void InteractWithViewport(bool drag = false) {
-        if (host.Config.IsAtlas && !viewportReady)
+        if (!viewportReady)
             return;
         UseManualView(drag ? "drag pan" : "viewport input");
         if (drag)
@@ -211,7 +207,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
     }
 
     public void PanViewport(Vector2 delta) {
-        if (host.Config.IsAtlas && !viewportReady)
+        if (!viewportReady)
             return;
         if (delta == Vector2.Zero)
             return;
@@ -259,7 +255,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
 
     public void DrawMapImage(DrawTexture texture) {
         PrepareViewport(texture.Size);
-        if (host.Config.IsAtlas && !viewportReady) {
+        if (!viewportReady) {
             ImGui.Dummy(Vector2.Zero);
             return;
         }
@@ -282,12 +278,12 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
             ImGui.GetWindowDrawList().AddRectFilled(ImGui.GetWindowPos(), ImGui.GetWindowPos() + ImGui.GetWindowSize(),
                 0xff1f1916);
         host.DrawBackgroundTexture();
-        if (host.Config.IsAtlas && !viewportMotion.HasAdvanced(host.FrameId))
+        if (!viewportMotion.HasAdvanced(host.FrameId))
             PrepareViewport(Vector2.Zero);
     }
 
     public void DrawDynamicElements() {
-        if (host.Config.IsAtlas && !ViewportReady) {
+        if (!ViewportReady) {
             MapDrawContext.Current.EdgePointers.Begin(this);
             MapDrawContext.Current.MarkerTargets.Begin(this);
             return;

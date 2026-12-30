@@ -148,7 +148,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         var frame = ImGui.GetFrameCount();
         var press = pressFrame == frame - 1 ? pressedPin : null;
         pressedPin = null;
-        if (!host.Config.IsAtlas || !host.Config.Pins)
+        if (!host.Config.Pins)
             return;
         if (!host.Renderer.ViewportReady) {
             hover = null;
@@ -264,7 +264,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         EditorBounds = Vector4.Zero;
         if (MapDrawContext.Current.ReportCapture)
             return;
-        if (!host.Config.IsAtlas || !host.Config.Pins) {
+        if (!host.Config.Pins) {
             CancelEditor();
             hover = null;
             return;
@@ -340,7 +340,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
     }
 
     internal void ReserveCompactRoom(IMapWindowHost host) {
-        if (!host.Config.IsAtlas || !host.Config.Pins || MapDrawContext.Current.IsPvP
+        if (!host.Config.Pins || MapDrawContext.Current.IsPvP
             || MapDrawContext.Current.ReportCapture || Draft == null && (hover == null || host.Palette?.IsOpen == true
                 || ImGui.GetTime() - lastHover > .6 || ImGui.IsKeyDown(ImGuiKey.Escape)))
             return;

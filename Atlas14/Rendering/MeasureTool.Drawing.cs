@@ -53,7 +53,7 @@ public sealed partial class MeasureTool {
     }
 
     internal void ReserveDistance(IMapWindowHost host) {
-        if (labelRoom is not { } room || !Active || !host.Config.IsAtlas || !host.Config.MeasureTool
+        if (labelRoom is not { } room || !Active || !host.Config.MeasureTool
             || !host.Renderer.ViewportReady || MapId != host.Renderer.ViewedMapId
             || LocationMenuDrawing.IsOpen || host.Palette?.IsOpen == true)
             return;

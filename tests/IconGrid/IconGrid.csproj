@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Atlas14/Windows/SettingsIconOverrides.cs" />
+    <Compile Include="../../Atlas14/Windows/FamilyInput.cs" />
     <Compile Include="../../Atlas14/Classes/IconOverridesSeen.cs" />
     <Compile Include="../../Atlas14/Rendering/IconOverrides.cs" />
   </ItemGroup>

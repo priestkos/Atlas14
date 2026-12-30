@@ -146,9 +146,9 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
         var paths = terrain.Resolve(selected,
             agent->SelectedMapPath.Length > 0 ? $"{agent->SelectedMapPath.ToString()}.tex" : "",
             agent->SelectedMapBgPath.Length > 0 ? $"{agent->SelectedMapBgPath.ToString()}.tex" : "",
-            System.SystemConfig.IsAtlas, origin, factor);
+            origin, factor);
         terrainTrace.Begin(selected, agent->SelectedTerritoryId, agent->CurrentMapId, agent->CurrentTerritoryId,
-            origin, factor, System.SystemConfig.IsAtlas ? terrain.ForMap(selected) : default,
+            origin, factor, terrain.ForMap(selected),
             agent->SelectedMapPath.Length > 0, paths);
         var hasPath = paths.Foreground.Length > 0;
         if (!hasMap || !hasPath) {
@@ -169,7 +169,7 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
         var foregroundPath = paths.Foreground;
         var layered = paths.Background.Length > 0;
         string? layerBackground = layered ? paths.Background : null;
-        contentBounds = System.SystemConfig.IsAtlas && System.SystemConfig.FitSmallRoomsToContent
+        contentBounds = System.SystemConfig.FitSmallRoomsToContent
             ? mapContents.Get(selected, foregroundPath,
                 () => MapPixelStore.Wait(foregroundPath, layerBackground).ForegroundPixels)
             : null;
@@ -189,7 +189,7 @@ public unsafe partial class MapRenderer : Rendering.IMapRendererHost, IDisposabl
                     failed = true;
             }
         }
-        var useForeground = Rendering.MapTerrain.UseForeground(layered, nativeTextureReady, System.SystemConfig.IsAtlas);
+        var useForeground = Rendering.MapTerrain.UseForeground(layered, nativeTextureReady);
         if (useForeground) {
             var shared = Service.TextureProvider.GetFromGame(foregroundPath);
             if (shared.TryGetWrap(out var texture, out var error)) {

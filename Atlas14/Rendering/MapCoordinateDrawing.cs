@@ -1,5 +1,4 @@
 using System.Numerics;
-using Dalamud.Bindings.ImGui;
 
 namespace Atlas14.Rendering;
 
@@ -8,33 +7,7 @@ public static class MapCoordinateDrawing {
         var context = MapDrawContext.Current;
         if (!context.Config.ShowCoordinateBar)
             return;
-        if (context.Config.IsAtlas) {
-            MapWindowDrawing.DrawCoordinates(showCharacter ? character : null, cursor);
-            CoordinateCopy.Draw(showCharacter ? character : null, cursor);
-            return;
-        }
-        using var chromeAlpha = new ChromeVisibility.AlphaScope(
-            context.Config.IsAtlas, context.Chrome.ControlsAlpha(context.Config));
-        if (!chromeAlpha.Visible)
-            return;
-        var size = new Vector2(DrawBinding.ContentRegionMax().X, 20 * context.GlobalScale);
-        ImGui.SetCursorPos(DrawBinding.ContentRegionMax() - size);
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero with { W = context.Config.CoordinateBarFade });
-        var visible = ImGui.BeginChild("coordinate_child", size);
-        try {
-            if (!visible)
-                return;
-            var text = $"Character  {character.X:F1}  {character.Y:F1}";
-            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + 2 * context.GlobalScale);
-            var textSize = ImGui.CalcTextSize(text);
-            ImGui.SetCursorPosX(DrawBinding.ContentRegionMax().X / 3 - textSize.X / 2);
-            if (showCharacter)
-                ImGui.TextColored(context.Config.CoordinateTextColor, text);
-            if (cursor is { } mouse) {
-                ImGui.SameLine(DrawBinding.ContentRegionMax().X * 2 / 3 - textSize.X / 2);
-                ImGui.TextColored(context.Config.CoordinateTextColor, $"Cursor  {mouse.X:F1}  {mouse.Y:F1}");
-            }
-        }
-        finally { ImGui.EndChild(); ImGui.PopStyleColor(); }
+        MapWindowDrawing.DrawCoordinates(showCharacter ? character : null, cursor);
+        CoordinateCopy.Draw(showCharacter ? character : null, cursor);
     }
 }

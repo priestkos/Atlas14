@@ -20,11 +20,13 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Numerics;
+using Atlas14.Windows;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using KosLib;
 
 namespace Atlas14.Compat.Window;
 
@@ -103,7 +105,7 @@ public abstract class SelectionWindowBase<T> : Window where T : notnull {
             RefreshSearchResults();
         }
 
-        if ((ImGui.IsKeyPressed(ImGuiKey.Enter) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter))
+        if (ImGui.IsItemFocused() && (ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false))
             && filteredResults is not null && filteredResults.Count > 0) {
             if (!selected.Contains(filteredResults.First())) {
                 selected.Add(filteredResults.First());
@@ -118,7 +120,7 @@ public abstract class SelectionWindowBase<T> : Window where T : notnull {
 
     private void DrawResults() {
         var sectionSize = new Vector2(ImGui.GetContentRegionAvail().X,
-            ImGui.GetContentRegionAvail().Y - 40.0f * ImGuiHelpers.GlobalScale);
+            MathF.Max(1, ImGui.GetContentRegionAvail().Y - ImGui.GetFrameHeight() - 2 * ImGui.GetStyle().ItemSpacing.Y));
 
         using var searchResults = ImRaii.Child("resultsChild", sectionSize, false, ImGuiWindowFlags.NoMove);
         if (!searchResults)
@@ -147,17 +149,14 @@ public abstract class SelectionWindowBase<T> : Window where T : notnull {
         if (!confirmationButtons)
             return;
 
-        ImGuiHelpers.ScaledDummy(5.0f);
-
         using (ImRaii.Disabled(selected.Count is 0)) {
-            if (ImGui.Button("Confirm", ImGuiHelpers.ScaledVector2(100.0f, 25.0f))) {
+            if (SecondaryControls.Button("Confirm", kind: MaterialButton.Filled)) {
                 ConfirmSelection();
+                return;
             }
         }
 
-        ImGui.SameLine();
-        ImGui.SetCursorPosX(ImGui.GetContentRegionMax().X - 100.0f * ImGuiHelpers.GlobalScale);
-        if (ImGui.Button("Cancel", ImGuiHelpers.ScaledVector2(100.0f, 25.0f))) {
+        if (SecondaryControls.Button("Cancel", inline: true, kind: MaterialButton.Text)) {
             CancelSelection();
         }
     }

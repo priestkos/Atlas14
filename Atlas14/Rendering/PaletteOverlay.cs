@@ -200,7 +200,7 @@ public sealed partial class PaletteOverlay(IPaletteSource source) {
             return;
         }
         CapturesInput = IsOpen;
-        if (!config.IsAtlas || !config.Palette) {
+        if (!config.Palette) {
             IsOpen = false;
             CapturesInput = false;
             return;

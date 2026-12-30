@@ -110,29 +110,25 @@ public sealed class SettingsEntry {
         var changed = false;
         switch (value) {
             case bool flag:
-                changed = config.IsAtlas ? SettingsTheme.Toggle("##value", ref flag)
-                    : ImGui.Checkbox("##value", ref flag);
+                changed = SettingsTheme.Toggle("##value", ref flag);
                 value = flag;
                 break;
             case float number:
                 var sizeScale = Path == "FlatMarkerSize" ? MathF.Max(config.IconScale / .5f, .001f) : 1;
                 number *= sizeScale;
-                changed = config.IsAtlas
-                    ? SettingsTheme.Slider("##value", ref number, minimum, maximum, format, AtlasTheme.SettingsScheme?.Primary ?? config.AccentColor)
-                    : ImGui.SliderFloat("##value", ref number, minimum, maximum, format);
+                changed = SettingsTheme.Slider("##value", ref number, minimum, maximum, format,
+                    AtlasTheme.SettingsScheme?.Primary ?? config.AccentColor);
                 value = number / sizeScale;
                 break;
             case int number:
-                if (config.IsAtlas && choices is null) {
+                if (choices is null) {
                     float numeric = number;
                     changed = SettingsTheme.Slider("##value", ref numeric, minimum, maximum, "%d", AtlasTheme.SettingsScheme?.Primary ?? config.AccentColor,
                         true);
                     number = (int)numeric;
                 }
                 else
-                    changed = choices is null ? ImGui.SliderInt("##value", ref number, (int)minimum, (int)maximum)
-                        : config.IsAtlas ? ChromeControls.Combo("##value", ref number, choices, SettingsTheme.Scale)
-                        : ImGui.Combo("##value", ref number, choices, choices.Length);
+                    changed = ChromeControls.Combo("##value", ref number, choices, SettingsTheme.Scale);
                 value = number;
                 break;
             case FadeMode mode:
@@ -145,9 +141,7 @@ public sealed class SettingsEntry {
                     foreach (var (bit, name) in new[] { (1, "Always"), (4, "When moving"), (8, "When focused"),
                         (16, "When unfocused") }) {
                         var on = (selected & bit) != 0;
-                        var toggled = config.IsAtlas
-                            ? SettingsTheme.Toggle("##" + name, ref on, name)
-                            : ImGui.Checkbox(name, ref on);
+                        var toggled = SettingsTheme.Toggle("##" + name, ref on, name);
                         if (toggled) {
                             selected = on ? selected | bit : selected & ~bit;
                             changed = true;
@@ -160,20 +154,15 @@ public sealed class SettingsEntry {
             case Enum option:
                 var names = choices ?? (enumNames ??= Enum.GetNames(option.GetType()));
                 var index = Convert.ToInt32(option);
-                changed = config.IsAtlas ? ChromeControls.Combo("##value", ref index, names, SettingsTheme.Scale)
-                    : ImGui.Combo("##value", ref index, names, names.Length);
+                changed = ChromeControls.Combo("##value", ref index, names, SettingsTheme.Scale);
                 value = Enum.ToObject(option.GetType(), index);
                 break;
             case Vector2 vector:
-                if (config.IsAtlas) {
-                    var width = ImGui.CalcItemWidth();
-                    ImGui.SetNextItemWidth(width);
-                    changed = SettingsTheme.Slider("##x", ref vector.X, minimum, maximum, format, AtlasTheme.SettingsScheme?.Primary ?? config.AccentColor);
-                    ImGui.SetNextItemWidth(width);
-                    changed |= SettingsTheme.Slider("##y", ref vector.Y, minimum, maximum, format, AtlasTheme.SettingsScheme?.Primary ?? config.AccentColor);
-                }
-                else
-                    changed = ImGui.SliderFloat2("##value", ref vector, minimum, maximum, format);
+                var width = ImGui.CalcItemWidth();
+                ImGui.SetNextItemWidth(width);
+                changed = SettingsTheme.Slider("##x", ref vector.X, minimum, maximum, format, AtlasTheme.SettingsScheme?.Primary ?? config.AccentColor);
+                ImGui.SetNextItemWidth(width);
+                changed |= SettingsTheme.Slider("##y", ref vector.Y, minimum, maximum, format, AtlasTheme.SettingsScheme?.Primary ?? config.AccentColor);
                 value = vector;
                 break;
             case Vector3 vector:

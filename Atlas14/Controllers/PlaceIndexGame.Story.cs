@@ -10,13 +10,10 @@ public sealed partial class PlaceIndexGame {
     public void ShowMainStory() {
         refreshed = double.NegativeInfinity;
         Refresh();
-        if (System.SystemConfig.IsAtlas) {
-            System.ZoneSwitchController?.NotifyUserAction();
-            System.MapWindow.ProcessingCommand = true;
-        }
+        System.ZoneSwitchController?.NotifyUserAction();
+        System.MapWindow.ProcessingCommand = true;
         MapDrawContext.Current.Story.Show(System.MapRenderer.Frame, Entries, Context);
         Chat.Print("[Atlas14] " + MapDrawContext.Current.Story.Diagnostics());
-        if (System.SystemConfig.IsAtlas)
-            System.MapWindow.IsOpen = true;
+        System.MapWindow.IsOpen = true;
     }
 }

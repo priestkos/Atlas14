@@ -28,7 +28,7 @@ public sealed partial class MapWindowFrame {
             host.Flags |= GhostInputFlags;
         else
             host.Flags &= ~GhostInputFlags;
-        if (config.IsAtlas && config.GhostMode && !config.GhostHintSeen) {
+        if (config.GhostMode && !config.GhostHintSeen) {
             config.GhostHintSeen = true;
             hintUntil = host.Now + 5;
             context.SaveConfig();
@@ -36,8 +36,6 @@ public sealed partial class MapWindowFrame {
     }
 
     private void DrawGhostHint(IMapWindowHost host) {
-        if (!host.Config.IsAtlas)
-            return;
         var alpha = UiMotion.Visibility(ImGui.GetID("##ghost-coach"), host.Config.GhostMode && host.Now < hintUntil);
         if (alpha <= .001f)
             return;

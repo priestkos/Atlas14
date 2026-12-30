@@ -7,7 +7,7 @@ public sealed partial class MapRendererFrame {
     private bool viewportReady, sawLocks, previousZoomLock, previousCenterLock;
     private MapContentBounds? roomBounds;
     private RememberedMapView? restoredMetadata;
-    public bool ViewportReady => viewportReady && (!host.Config.IsAtlas || AutoFit.Matches(host.MapKey, host.ViewSession));
+    public bool ViewportReady => viewportReady && AutoFit.Matches(host.MapKey, host.ViewSession);
     internal (ulong Key, long Session) ViewIdentity => (host.MapKey, host.ViewSession);
     private static bool ValidSize(Vector2 size) => float.IsFinite(size.X) && float.IsFinite(size.Y) && size.X > 1
         && size.Y > 1;
@@ -24,7 +24,7 @@ public sealed partial class MapRendererFrame {
     private void ObserveViewIdentity() {
         var previous = AutoFit.MapKey;
         var manual = AutoFit.Mode == ViewportViewMode.Manual;
-        if (!host.Config.IsAtlas || !AutoFit.Observe(host.MapKey, host.ViewSession, host.Now))
+        if (!AutoFit.Observe(host.MapKey, host.ViewSession, host.Now))
             return;
         ResolveRememberedTerritory(previous, manual);
         viewportTextureSize = Vector2.Zero;
@@ -39,8 +39,6 @@ public sealed partial class MapRendererFrame {
     }
 
     public void UseManualView(string reason = "explicit viewport", bool restoreRemembered = false) {
-        if (!host.Config.IsAtlas)
-            return;
         ObserveViewIdentity();
         AutoFit.Manual(host.Now, reason);
         restoredMetadata = restoringView = null;
@@ -51,8 +49,6 @@ public sealed partial class MapRendererFrame {
     private void PrepareSmallRoomView() {
         var config = host.Config;
         config.ViewportSmallMap = false;
-        if (!config.IsAtlas)
-            return;
         if (config.ZoomLocked && viewportMotion.PendingZoom.HasValue)
             viewportMotion.CancelZoom();
         if (sawLocks && ((!previousZoomLock && config.ZoomLocked) || (!previousCenterLock && config.LockCenterOnMap)))
@@ -86,8 +82,6 @@ public sealed partial class MapRendererFrame {
     }
 
     private void ApplyAutoFit() {
-        if (!host.Config.IsAtlas)
-            return;
         if (Spotlight.Visible && !Spotlight.OwnsViewport)
             UseManualView("spotlight released");
         AutoFit.Evaluate(host.Config, viewportSize, viewportTextureSize, MapDrawContext.Current.GlobalScale, roomBounds,
@@ -107,7 +101,7 @@ public sealed partial class MapRendererFrame {
     }
 
     private Vector2 SmallRoomFollowTarget(Vector2 target) {
-        if (!host.Config.IsAtlas || !host.Config.FitSmallRoomsToContent || !ZoomLimits.Small
+        if (!host.Config.FitSmallRoomsToContent || !ZoomLimits.Small
             || roomBounds is not { } bounds || Scale > ZoomLimits.Fit * 1.001f)
             return target;
         var half = (ViewportMath.HalfFrame(viewportSize, host.Config.MapCircle)

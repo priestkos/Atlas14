@@ -5,16 +5,21 @@ using System.Numerics;
 namespace Atlas14.Rendering;
 
 public enum PlayerArrowDirection {
-    Camera, Character
+    Camera = 0, Character = 1, CharacterWithCameraCone = 2
 }
 
 public readonly record struct PlayerAngleSelection(float Character, float? Camera, float Raw,
     PlayerArrowDirection Source, bool Fallback, float? NativeConeDegrees, float? ManagerYaw, float CharacterRotation);
 
 public sealed class PlayerOrientation {
-    public PlayerHeading Smoothing { get; } = new();
+    public PlayerHeading Smoothing { get; private set; } = new();
+    private PlayerHeading? cameraCone;
+    private bool Split => Preference == PlayerArrowDirection.CharacterWithCameraCone;
+    private PlayerArrowDirection ConeSource => cameraCone is null ? Selection.Source : PlayerArrowDirection.Camera;
+    private bool ConeFallback => Selection.Fallback || (Split && !Selection.Camera.HasValue);
     public PlayerAngleSelection Selection { get; private set; }
     public float Angle { get; private set; }
+    public float ConeAngle { get; private set; }
     public PlayerArrowDirection Preference { get; private set; }
     public long LastFrame { get; private set; } = -1;
     public static float CameraAngle(float yaw) => (float)PlayerHeading.Wrap(yaw - Math.PI / 2);
@@ -35,16 +40,27 @@ public sealed class PlayerOrientation {
 
     public float Advance(MapDrawingConfig config, float characterRotation, float? cameraYaw, double now, long frame,
         ulong map, Vector3 position, float? nativeConeDegrees = null) {
-        if (frame >= 0 && LastFrame == frame) {
-            Smoothing.Advance(Selection.Raw, now, config.PlayerArrowSmoothing, map, position,
-                (config.InterfaceAnimations == InterfaceAnimationMode.Off) || !config.IsAtlas, frame);
+        var changed = Preference != config.ArrowPoints;
+        var reduced = config.InterfaceAnimations == InterfaceAnimationMode.Off;
+        if (!changed && frame >= 0 && LastFrame == frame) {
+            Smoothing.Advance(Selection.Raw, now, config.PlayerArrowSmoothing, map, position, reduced, frame);
             return Angle;
         }
-        Preference = config.IsAtlas ? config.ArrowPoints : PlayerArrowDirection.Character;
-        Selection = Select(Preference, characterRotation, cameraYaw, nativeConeDegrees);
+        Preference = config.ArrowPoints;
+        var next = Select(Preference, characterRotation, cameraYaw, nativeConeDegrees);
+        if (changed || next.Source != Selection.Source)
+            Smoothing = new();
+        Selection = next;
         LastFrame = frame;
-        Angle = Smoothing.Advance(Selection.Raw, now, config.PlayerArrowSmoothing, map, position,
-            (config.InterfaceAnimations == InterfaceAnimationMode.Off) || !config.IsAtlas, frame);
+        Angle = Smoothing.Advance(Selection.Raw, now, config.PlayerArrowSmoothing, map, position, reduced, frame);
+        if (Split && Selection.Camera is { } camera) {
+            cameraCone ??= new();
+            ConeAngle = cameraCone.Advance(camera, now, config.PlayerArrowSmoothing, map, position, reduced, frame);
+        } else {
+            // Discard stale camera history on fallback or leaving split mode.
+            cameraCone = null;
+            ConeAngle = Angle;
+        }
         return Angle;
     }
 
@@ -59,16 +75,17 @@ public sealed class PlayerOrientation {
             + $"cameraAngle={Degrees(Selection.Camera)} characterAngle={Degrees(Selection.Character)} "
             + $"finalArrowAngle={Degrees(Angle)} requested={Preference} "
             + $"source={Selection.Source} fallback={Selection.Fallback} "
+            + $"finalConeAngle={Degrees(ConeAngle)} coneSource={ConeSource} coneFallback={ConeFallback} "
             + $"cameraRead={readState} cameraContract=native-map-cone lastDrawFrame={LastFrame} "
             + "(map angles: degrees, east=0 clockwise)";
     }
 
     public string MotionDiagnostics(MapDrawingConfig config, string clock = "host") => Smoothing.Diagnostics()
         + $" source={Selection.Source} fallback={Selection.Fallback} "
-        + $"reduceMotion={(config.InterfaceAnimations == InterfaceAnimationMode.Off)} classicBypass={!config.IsAtlas} bypass={SmoothingBypass(config)} "
+        + $"coneSource={ConeSource} coneFallback={ConeFallback} finalConeAngle={Degrees(ConeAngle)} "
+        + $"reduceMotion={(config.InterfaceAnimations == InterfaceAnimationMode.Off)} bypass={SmoothingBypass(config)} "
         + $"clock={clock}";
     private static string SmoothingBypass(MapDrawingConfig config) {
-        if (!config.IsAtlas) return "Classic";
         if (config.InterfaceAnimations == InterfaceAnimationMode.Off) return "ReduceMotion";
         return config.PlayerArrowSmoothing == PlayerArrowSmoothing.Off ? "Off" : "none";
     }

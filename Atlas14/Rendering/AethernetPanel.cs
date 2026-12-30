@@ -116,7 +116,7 @@ public sealed partial class AethernetPanel {
             return false;
         }
         visiting = true;
-        if (!config.UseAethernetWindow || !config.IsAtlas || isPvP || dismissed) {
+        if (!config.UseAethernetWindow || isPvP || dismissed) {
             LetGo();
             return false;
         }

@@ -71,10 +71,10 @@ public sealed class MarkerVisibility {
         Array.Clear(Counts);
         Array.Clear(PriorityCounts);
         var config = context.Config;
-        var peek = config.IsAtlas && !ImGui.GetIO().WantTextInput
+        var peek = !ImGui.GetIO().WantTextInput
             && (ImGui.IsWindowHovered() || ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows))
             && IsPeekDown(config.PeekKey);
-        if (config.IsAtlas && config.LensCycleKey != 0 && !ImGui.GetIO().WantTextInput
+        if (config.LensCycleKey != 0 && !ImGui.GetIO().WantTextInput
             && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows)
             && Enum.IsDefined((ImGuiKey)config.LensCycleKey)
             && ImGui.IsKeyPressed((ImGuiKey)config.LensCycleKey, false)) {
@@ -116,7 +116,7 @@ public sealed class MarkerVisibility {
     public MarkerVisibilityState State(MarkerGroup group, bool priority = false) =>
         Resolve(initialized ? states[(int)group] : MarkerVisibilityState.Normal, Overrides[(int)group], priority, Peek);
     public Vector2 Visual(MarkerInfo marker) {
-        if (!MapDrawContext.Current.Config.IsAtlas || ZoneAreaStyle.IsZoneArea(marker))
+        if (ZoneAreaStyle.IsZoneArea(marker))
             return Vector2.One;
         var group = Group(marker);
         if (initialized && group == MarkerGroup.Transport && !Peek) {

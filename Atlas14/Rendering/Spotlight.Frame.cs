@@ -12,7 +12,7 @@ public sealed partial class MapRendererFrame {
             Spotlight.Reject(request, "PvP: search spotlight disabled");
             return false;
         }
-        if (!host.Config.IsAtlas || request.MapId != host.MapId || !float.IsFinite(request.Target.X)
+        if (request.MapId != host.MapId || !float.IsFinite(request.Target.X)
             || !float.IsFinite(request.Target.Y)) {
             Spotlight.Reject(request, "normal behaviour: unavailable map/target/style");
             return false;

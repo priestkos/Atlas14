@@ -21,7 +21,7 @@ public sealed class EdgePointers {
     internal readonly List<EdgePointerBounds> HitAreas = [];
     public bool PointerOver {
         get {
-            if (!MapDrawContext.Current.Config.IsAtlas || !MapDrawContext.Current.Config.EdgePointers)
+            if (!MapDrawContext.Current.Config.EdgePointers)
                 return false;
             var mouse = ImGui.GetMousePos();
             foreach (var area in HitAreas)
@@ -48,7 +48,7 @@ public sealed class EdgePointers {
         if (MapDrawContext.Current.IsPvP && PvpMapPolicy.IsPlayer(marker))
             return;
         var config = MapDrawContext.Current.Config;
-        if (!config.IsAtlas || !config.EdgePointers || renderer == null)
+        if (!config.EdgePointers || renderer == null)
             return;
         var quest = MarkerIcon.TryQuest(marker.IconId, out var q) && q.MainScenario
             && q.State is QuestMarkerState.InProgress or QuestMarkerState.Complete;
@@ -84,7 +84,7 @@ public sealed class EdgePointers {
         Drawn.Clear();
         HitAreas.Clear();
         InputActive = false;
-        if (!host.Config.IsAtlas || !host.Config.EdgePointers || !host.Renderer.ViewportReady)
+        if (!host.Config.EdgePointers || !host.Renderer.ViewportReady)
             return;
         var context = MapDrawContext.Current;
         var s = context.GlobalScale;

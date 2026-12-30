@@ -1,5 +1,4 @@
 using System;
-using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
 using Dalamud.Bindings.ImGui;
@@ -22,36 +21,18 @@ public static class SettingsWindowPresets {
         changed |= Choice("##window-open-at", settings, ref settings.OpenAt, "Last position (default)", width);
         ImGui.TextUnformatted("In duties / instances");
         changed |= Choice("##window-duty-at", settings, ref settings.DutyOpenAt, "Use Open map at (default)", width);
-        var lineUsed = 0f;
+        var first = true;
         foreach (var preset in settings.Presets) {
-            var chipWidth = MathF.Min(width, ImGui.CalcTextSize(preset.Name).X + ImGui.GetStyle().FramePadding.X * 2);
-            var label = ChromeControls.FitLabel(preset.Name,
-                MathF.Max(1, chipWidth - ImGui.GetStyle().FramePadding.X * 2));
-            if (lineUsed > 0 && lineUsed + ImGui.GetStyle().ItemSpacing.X + chipWidth <= width) {
-                ImGui.SameLine();
-                lineUsed += ImGui.GetStyle().ItemSpacing.X + chipWidth;
-            }
-            else
-                lineUsed = chipWidth;
             ImGui.PushID(preset.Slot);
-            ImGui.PushStyleColor(ImGuiCol.Button,
-                ReferenceEquals(editing, preset) ? AtlasTheme.WarmAccent with { W = .2f } : AtlasTheme.Surface);
-            var start = ImGui.GetCursorScreenPos();
-            var height = ImGui.GetFrameHeight();
-            if (ChromeControls.TextButton("##preset-chip", new Vector2(chipWidth, height), scale: SettingsTheme.Scale)) {
+            if (SettingsProfilesDrawing.NameChip("##preset-chip", preset.Name, ReferenceEquals(editing, preset), width, !first)) {
                 editing = preset;
                 name = preset.Name;
             }
-            ImGui.GetWindowDrawList().AddText(start
-                + new Vector2(ImGui.GetStyle().FramePadding.X, (height - ImGui.GetFontSize()) / 2),
-                ImGui.GetColorU32(AtlasTheme.Primary), label);
-            ImGui.PopStyleColor();
-            if (label != preset.Name)
-                ChromeControls.Tooltip(preset.Name, scale: config.IsAtlas ? SettingsTheme.Scale : null);
             ImGui.PopID();
+            first = false;
         }
         ImGui.BeginDisabled(settings.Presets.Count >= WindowPresetSettings.Limit);
-        if (ChromeControls.TextButton("Save current as preset", new Vector2(width, 0), scale: SettingsTheme.Scale))
+        if (SecondaryControls.Button("Save current as preset", kind: KosLib.MaterialButton.Filled))
             changed |= controller.SaveCurrent(config);
         ImGui.EndDisabled();
         if (settings.Presets.Count >= WindowPresetSettings.Limit)
@@ -59,21 +40,19 @@ public static class SettingsWindowPresets {
         if (editing != null && settings.Find(editing.Slot) == editing) {
             ImGui.SetNextItemWidth(width);
             ImGui.InputText("##window-preset-name", ref name, 80);
-            if (ChromeControls.TextButton("Apply preset", new Vector2(width, 0), scale: SettingsTheme.Scale))
+            if (SecondaryControls.Button("Apply preset", kind: KosLib.MaterialButton.Filled))
                 controller.Request(editing.Slot);
-            var half = MathF.Max(1, (width - ImGui.GetStyle().ItemSpacing.X) / 2);
-            if (ChromeControls.TextButton("Rename", new Vector2(half, 0), scale: SettingsTheme.Scale)) {
+            if (SecondaryControls.Button("Rename", inline: true)) {
                 editing.Name = WindowPresetSettings.CleanName(name, editing.Slot);
                 name = editing.Name;
                 changed = true;
             }
-            ImGui.SameLine();
-            if (ChromeControls.TextButton("Delete", new Vector2(half, 0), scale: SettingsTheme.Scale)) {
+            if (SecondaryControls.Button("Delete", inline: true)) {
                 changed |= SettingsUndo.DeletePreset(config, editing.Slot, ImGui.GetTime(), controller);
                 editing = null;
             }
         }
-        if (ChromeControls.TextButton("Reset window presets", new Vector2(width, 0), scale: SettingsTheme.Scale)) {
+        if (SecondaryControls.Button("Reset window presets")) {
             changed |= SettingsUndo.ResetPresets(config, ImGui.GetTime(), controller);
             editing = null;
         }

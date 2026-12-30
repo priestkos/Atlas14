@@ -33,17 +33,19 @@ public class ConfigurationWindow : Window {
     private SettingsTheme? theme;
     private SettingsColours.Scope? colours;
 
+    public override void OnClose() {
+        layout.DisarmReset();
+        base.OnClose();
+    }
+
     public override void PreDraw() {
         var context = Rendering.MapDrawContext.Current;
-        context.SettingsTypography = System.SystemConfig.IsAtlas;
+        context.SettingsTypography = true;
         try {
-            if (context.SettingsTypography) {
-                context.PrepareSettingsFont(System.SystemConfig.SettingsFont);
-                AtlasTheme.SettingsScheme = SettingsColours.Get(System.SystemConfig.SettingsPalette);
-            }
+            context.PrepareSettingsFont(System.SystemConfig.SettingsFont);
+            AtlasTheme.SettingsScheme = SettingsColours.Get(System.SystemConfig.SettingsPalette);
             theme = SettingsTheme.Push(System.SystemConfig);
-            if (context.SettingsTypography)
-                colours = SettingsColours.PushStyle(System.SystemConfig.SettingsPalette);
+            colours = SettingsColours.PushStyle(System.SystemConfig.SettingsPalette);
         }
         catch {
             PostDraw();
@@ -54,9 +56,9 @@ public class ConfigurationWindow : Window {
     public override void PostDraw() {
         try {
             colours?.Dispose();
-            theme?.Pop();
         }
         finally {
+            theme?.Pop();
             colours = null;
             AtlasTheme.SettingsScheme = null;
             Rendering.MapDrawContext.Current.SettingsTypography = false;
@@ -65,6 +67,7 @@ public class ConfigurationWindow : Window {
     }
 
     protected override void DrawContents() {
+        using var font = SettingsTheme.Font(14);
         if (!layout.Draw(System.SystemConfig, DrawExtensions, ResetExtensions))
             return;
         if (System.MapWindow.SizeConstraints is { } constraints) {
@@ -100,8 +103,11 @@ public class ConfigurationWindow : Window {
     }
 
     private static void OpenTool(string tool) {
+        if (tool == "FATE list") {
+            System.MapWindow.OpenFateList();
+            return;
+        }
         Window? existing = tool switch {
-            "FATE list" => System.WindowManager.GetWindow<FateListWindow>(),
             "Quest list" => System.WindowManager.GetWindow<QuestListWindow>(),
             "Flag history" => System.WindowManager.GetWindow<FlagHistoryWindow>(),
             _ => null,
@@ -111,7 +117,6 @@ public class ConfigurationWindow : Window {
             return;
         }
         Window? window = tool switch {
-            "FATE list" => new FateListWindow(),
             "Quest list" => new QuestListWindow(),
             "Flag history" => new FlagHistoryWindow(),
             _ => null,

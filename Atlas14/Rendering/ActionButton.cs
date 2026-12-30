@@ -191,7 +191,6 @@ public static class ActionButton {
     }
 
     private static bool DrawNative(string id, Vector2 size, float s, float? radius, in ActionProfile face) {
-        if (!UiMotion.IsAtlas) return ImGui.Button(id, size);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, radius ?? face.Radius * s);
         var list = ImGui.GetWindowDrawList();
         var first = list.VtxBuffer.Size;

@@ -77,7 +77,6 @@ internal sealed class ReportCommand : IDisposable {
                 ctx.SynchronizePvp();
                 yield return ("PvP", ctx.Pvp.Diagnostics());
                 yield return ("Marker paths", ctx.MarkerRendering.Diagnostics());
-                yield return ("Glass", ctx.Blur.Status(Settings, false));
                 yield return ("Chrome", ctx.Chrome.TakeDiagnostics(Settings, ImGui.GetTime()));
                 yield return ("Motion", System.MapRenderer.TakeMotionDiagnostics());
                 yield return ("Interface motion", UiMotion.Diagnostics());

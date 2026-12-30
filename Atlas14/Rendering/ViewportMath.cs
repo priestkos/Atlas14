@@ -23,15 +23,14 @@ public static class ViewportMath {
     public static ZoomLimits Limits(MapDrawingConfig config, Vector2 frame, Vector2 texture,
         MapContentBounds? content = null, float dpi = 1) {
         texture = Vector2.Max(Vector2.One, texture);
-        var small = config.IsAtlas
-            && (config.ViewportSmallMap || MathF.Max(texture.X, texture.Y) <= 1024
+        var small = (config.ViewportSmallMap || MathF.Max(texture.X, texture.Y) <= 1024
                 || content?.IsSmall(texture) == true);
-        frame = Vector2.Max(Vector2.One, HalfFrame(frame, config.IsAtlas && config.MapCircle) * 2);
+        frame = Vector2.Max(Vector2.One, HalfFrame(frame, config.MapCircle) * 2);
         var cover = MinimumScale(frame, texture, false);
         var contain = MathF.Max(.001f,
             MathF.Min(MathF.Max(1, frame.X - 32) / texture.X, MathF.Max(1, frame.Y - 32) / texture.Y));
         var min = config.ClampToMap ? (small ? contain : cover) : .05f;
-        var max = config.IsAtlas ? NativeMaximum : float.MaxValue;
+        var max = NativeMaximum;
         if (!small)
             max = MathF.Max(max, min);
         min = MathF.Min(min, max);
@@ -43,10 +42,8 @@ public static class ViewportMath {
 
     public static (float Scale, Vector2 Offset) Constrain(MapDrawingConfig config, Vector2 frame, Vector2 texture,
         float scale, Vector2 offset) {
-        if (!config.ClampToMap && !config.IsAtlas)
-            return (scale, offset);
         var limits = Limits(config, frame, texture);
-        var circle = config.IsAtlas && config.MapCircle;
+        var circle = config.MapCircle;
         scale = Math.Clamp(float.IsFinite(scale) ? scale : limits.Fit, limits.Minimum, limits.Maximum);
         if (!float.IsFinite(offset.X) || !float.IsFinite(offset.Y))
             offset = Vector2.Zero;
@@ -126,7 +123,7 @@ public static class ViewportMath {
         Vector2 cursorFromCenter, float oldScale, float newScale) {
         var center = ZoomAtCursor(new Vector2(1024) - offset, cursorFromCenter, oldScale, newScale);
         if (config.ClampToMap)
-            center = ClampCenter(center, frame, texture, newScale, config.MapCircle && config.IsAtlas);
+            center = ClampCenter(center, frame, texture, newScale, config.MapCircle);
         return new Vector2(1024) - center;
     }
 

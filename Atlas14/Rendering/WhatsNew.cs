@@ -4,7 +4,7 @@ using System.Globalization;
 namespace Atlas14.Rendering;
 
 public enum WhatsNewVerdict {
-    Show, Classic, Disabled, UpToDate, LoggedOut, Loading, Duty, Cutscene, Combat, PvP
+    Show, Disabled, UpToDate, LoggedOut, Loading, Duty, Cutscene, Combat, PvP
 }
 
 public readonly record struct WhatsNewGates(bool LoggedIn, bool BetweenAreas, bool InDuty, bool InCutscene,
@@ -12,8 +12,6 @@ public readonly record struct WhatsNewGates(bool LoggedIn, bool BetweenAreas, bo
 
 public static class WhatsNew {
     public static WhatsNewVerdict Evaluate(MapDrawingConfig config, in WhatsNewGates gates) {
-        if (!config.IsAtlas)
-            return WhatsNewVerdict.Classic;
         if (!config.ShowWhatsNew)
             return WhatsNewVerdict.Disabled;
         if (!IsOlder(config.LastSeenChangelogVersion, Changelog.Latest))

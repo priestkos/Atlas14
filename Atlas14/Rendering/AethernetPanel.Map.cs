@@ -243,7 +243,7 @@ public sealed partial class AethernetPanel {
             list.AddImageRounded(texture.Handle, imageMin, imageMax, uv0, uv1, white, rounding);
         else
             list.AddImage(texture.Handle, imageMin, imageMax, uv0, uv1, white);
-        if (context.Config is { IsAtlas: true, LensTintsMap: true }
+        if (context.Config is { LensTintsMap: true }
             && Lenses.Find(context.Config, context.Visibility.EffectiveLens).MapTint is { W: > 0 } tint)
             list.AddRectFilled(min, max, ImGui.GetColorU32(tint), rounding);
 

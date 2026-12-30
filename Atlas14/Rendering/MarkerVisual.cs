@@ -5,11 +5,11 @@ using Atlas14.Classes;
 namespace Atlas14.Rendering;
 
 public static class MarkerVisual {
-    public static bool UseFlatIcons => MapDrawContext.Current.Config is { IsAtlas: true, MarkerStyle: 1 } config
+    public static bool UseFlatIcons => MapDrawContext.Current.Config is { MarkerStyle: 1 } config
         && config.Markers.IconStyle != MarkerIconStyle.Game;
 
     public static bool UseFlatMarker(MarkerInfo marker) => !ZoneAreaStyle.IsZoneArea(marker)
-        && (UseFlatIcons || MapDrawContext.Current.Config.IsAtlas && PlayerDrawing.IsPlayerMarker(marker));
+        && (UseFlatIcons || PlayerDrawing.IsPlayerMarker(marker));
 
     public static float FlatSize(MarkerInfo marker) {
         var context = MapDrawContext.Current;
@@ -22,8 +22,6 @@ public static class MarkerVisual {
         var context = MapDrawContext.Current;
         var config = context.Config;
         var settings = config.Markers;
-        if (!config.IsAtlas)
-            return (config.ScaleWithZoom ? marker.Scale : 1) * IconOverrides.ScaleOf(marker.Override);
         var spotlight = context.Spotlight;
         var lensScale = context.Visibility.Visual(marker).Y;
         var zoomScale = settings.ScaleWithZoom
@@ -44,8 +42,6 @@ public static class MarkerVisual {
     public static float Alpha(MarkerInfo marker) {
         var context = MapDrawContext.Current;
         var config = context.Config;
-        if (!config.IsAtlas)
-            return 1;
         return context.Visibility.Visual(marker).X
             * (config.Markers.DimIrrelevant && !marker.IsRelevant && !MarkerRelevance.IsProtected(marker)
                 ? Math.Clamp(config.Markers.IrrelevantAlpha, .1f, 1) : 1);

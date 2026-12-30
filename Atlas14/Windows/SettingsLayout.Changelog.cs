@@ -45,7 +45,7 @@ public sealed partial class SettingsLayout {
                     var (text, setting) = Changelog.Split(line);
                     ImGui.TextUnformatted(text);
                     ImGui.PopTextWrapPos();
-                    if (setting is not null && WhatsNewPanel.SettingLink(setting, config.IsAtlas))
+                    if (setting is not null && WhatsNewPanel.SettingLink(setting))
                         OpenSetting(setting, config);
                     ImGui.Unindent(indent);
                 }

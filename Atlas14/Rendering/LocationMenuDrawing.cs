@@ -43,8 +43,7 @@ public static class LocationMenuDrawing {
     public static Vector4 CardBounds { get; private set; }
     public static Vector4 PopoverBounds { get; private set; }
     public static Vector4 SearchBounds { get; private set; }
-    private static bool Current => ReferenceEquals(context, MapDrawContext.Current)
-        && MapDrawContext.Current.Config.IsAtlas && !MapDrawContext.Current.IsPvP
+    private static bool Current => ReferenceEquals(context, MapDrawContext.Current) && !MapDrawContext.Current.IsPvP
         && frame >= ImGui.GetFrameCount() - 1;
     public static bool IsOpen => Current && open;
     public static bool CapturesKeyboard => Current && (open || closing || swallowEscape && ImGui.IsKeyDown(ImGuiKey.Escape));
@@ -85,7 +84,7 @@ public static class LocationMenuDrawing {
         CardBounds = card;
         PopoverBounds = SearchBounds = Vector4.Zero;
         rows.Clear();
-        if (!current.Config.IsAtlas || current.IsPvP || current.LocationMenu is not { } source) {
+        if (current.IsPvP || current.LocationMenu is not { } source) {
             open = false;
             ImGui.Dummy(new(card.Z - card.X, card.W - card.Y));
             if (textCut && ImGui.IsItemHovered())
@@ -151,7 +150,7 @@ public static class LocationMenuDrawing {
 
     private static bool TryGetUp(out LocationMenuParent up) {
         var current = MapDrawContext.Current;
-        if (current.Config.IsAtlas && !current.IsPvP && current.LocationMenu is { } source
+        if (!current.IsPvP && current.LocationMenu is { } source
             && source.Parents is { Count: > 0 } list) {
             up = list[0];
             return true;

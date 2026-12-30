@@ -12,14 +12,14 @@ public static class MapShape {
     public static float Rounding(Vector2 size) {
         var config = MapDrawContext.Current.Config;
         var half = MathF.Min(size.X, size.Y) * 0.5f;
-        var radius = config.IsAtlas && config.NeutralFrame ? config.FlatCornerRadius : config.MapRounding;
+        var radius = config.NeutralFrame ? config.FlatCornerRadius : 0f;
         return config.MapCircle ? half : MathF.Min(radius * MapDrawContext.Current.GlobalScale, half);
     }
 
     public static void Update(Vector2 size) => Current = Rounding(size);
 
     public static (Vector2 Min, Vector2 Max) Bounds(Vector2 position, Vector2 size) {
-        if (MapDrawContext.Current.Config is { IsAtlas: true, MapCircle: true }) {
+        if (MapDrawContext.Current.Config is { MapCircle: true }) {
             var half = new Vector2(MathF.Min(size.X, size.Y) / 2);
             var center = position + size / 2;
             return (center - half, center + half);
@@ -27,7 +27,7 @@ public static class MapShape {
         return (position, position + size);
     }
 
-    public static float FeatherWidth => MapDrawContext.Current.Config is { IsAtlas: true, FeatherEnabled: true } config
+    public static float FeatherWidth => MapDrawContext.Current.Config is { FeatherEnabled: true } config
         ? Math.Clamp(float.IsFinite(config.FeatherWidth) ? config.FeatherWidth : 6, 0, 48)
             * MapDrawContext.Current.GlobalScale
         : 0;

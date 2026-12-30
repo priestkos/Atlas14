@@ -45,7 +45,7 @@ public sealed partial class MapWindowFrame {
 
     public SubZoneBanner ZoneBanner { get; } = new();
     public void PreDraw(IMapWindowHost host) {
-        if (isDragStarted && host.Config.IsAtlas && dragView != host.Renderer.ViewIdentity)
+        if (isDragStarted && dragView != host.Renderer.ViewIdentity)
             isDragStarted = false;
         MapDrawContext.Current.WindowPresets.PrepareWindow(host, MoveHandle.Dragging || MoveHandle.Resizing || isDragStarted);
         MoveHandle.PrepareWindow(host);
@@ -67,8 +67,7 @@ public sealed partial class MapWindowFrame {
         MapDrawContext.Current.Trace?.BeginFrame(ImGui.GetFrameCount());
         PrepareCorner(host, ImGui.GetWindowPos(), ImGui.GetWindowSize());
         host.UpdateWindow();
-        if (host.Config.IsAtlas)
-            UiMotion.Begin();
+        UiMotion.Begin();
         UiMotion.IncludeGhost(Ghost.AnimationActive, Ghost.AnimationKeys);
         ZoneBanner.Update(host.Config, host.SubZone, host.Now);
         MapDrawContext.Current.Measure.BeginFrame();
@@ -76,12 +75,12 @@ public sealed partial class MapWindowFrame {
         MapDrawContext.Current.Assistance?.Prepare(host);
         host.Palette?.Prepare(host.Config, ImGui.IsWindowFocused(ImGuiFocusedFlags.ChildWindows));
         var paletteInput = host.Palette?.CapturesInput == true;
-        var questInput = host.Config.IsAtlas && (MapDrawContext.Current.QuestLog.InputActive
-            || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive);
+        var questInput = MapDrawContext.Current.QuestLog.InputActive
+            || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive;
         MapDrawContext.Current.ContextMenu.Prepare(host.Config);
         var assistanceInput = MapDrawContext.Current.Assistance?.BlocksMapInput(isDragStarted) == true
             || MapDrawContext.Current.ContextMenu.CapturesInput;
-        var filterInput = host.Config.IsAtlas && !MoveHandle.Dragging && FilterBarDrawing.PointerOver;
+        var filterInput = !MoveHandle.Dragging && FilterBarDrawing.PointerOver;
         var measureGesture = MapDrawContext.Current.Measure.WantsGesture(host.Config);
         if (paletteInput || assistanceInput || measureGesture || questInput)
             MoveHandle.Cancel();
@@ -107,18 +106,10 @@ public sealed partial class MapWindowFrame {
             HoveredFlags |= HoverFlags.Window;
         }
 
-        if (!host.Config.IsAtlas && host.Config.BlurBackground) {
-            var blurMin = ImGui.GetCursorScreenPos();
-            MapWindowDrawing.DrawWindowBackgroundBlur(ImGui.GetWindowDrawList(), blurMin,
-                blurMin + ImGui.GetContentRegionAvail(), MapShape.Rounding(ImGui.GetContentRegionAvail()), true,
-                host.Config.BlurStrength);
-        }
-
         MapDrawOffset = ImGui.GetCursorScreenPos();
         bool mouseOverFrame;
-        var ghostEnabled = host.Config.IsAtlas && host.Config.GhostMode;
-        var opacity = ghostEnabled ? Ghost.Opacity : host.ShouldFade ? host.Config.FadePercent : 1;
-        using var fade = FrameScopes.PushStyle(ImGuiStyleVar.Alpha, opacity, host.Config.IsAtlas || host.ShouldFade);
+        var opacity = host.Config.GhostMode ? Ghost.Opacity : host.ShouldFade ? host.Config.FadePercent : 1;
+        using var fade = FrameScopes.PushStyle(ImGuiStyleVar.Alpha, opacity, true);
         using (var renderChild = FrameScopes.Child("render_child", ImGui.GetContentRegionAvail(),
             ImGuiWindowFlags.NoScrollWithMouse
             | ImGuiWindowFlags.NoScrollbar
@@ -143,11 +134,6 @@ public sealed partial class MapWindowFrame {
                 && ImGui.IsAnyItemActive())
                 activity |= ChromeActivity.FocusedActiveItem;
             MapDrawContext.Current.Chrome.Update(host.Config, host.Now, activity, parentAlpha: ImGui.GetStyle().Alpha);
-            if (host.Config.IsAtlas) {
-                var (min, max) = MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-                MapWindowDrawing.DrawWindowBackgroundBlur(ImGui.GetWindowDrawList(), min, max, MapShape.Current,
-                    host.Config.BlurBackground, host.Config.BlurStrength);
-            }
             var mapFocused = ImGui.IsWindowFocused(ImGuiFocusedFlags.ChildWindows);
             var mapInteracting = !paletteInput && !questInput
                 && (isDragStarted || !MapDrawContext.Current.EdgePointers.PointerOver
@@ -155,20 +141,16 @@ public sealed partial class MapWindowFrame {
                     && (ImGui.IsAnyMouseDown() || ImGui.IsAnyItemActive() || ImGui.GetIO().MouseWheel != 0));
             host.Renderer.UpdateFollowInteraction(!moveBlocked && mapInteracting, !moveBlocked && mouseOverFrame,
                 mapFocused, host.PlayerPosition);
-            if (host.Config.IsAtlas)
-                MapDrawContext.Current.Visibility.BeginFrame(MapDrawContext.Current);
+            MapDrawContext.Current.Visibility.BeginFrame(MapDrawContext.Current);
             using (var moveInput = new MoveHandleInput.InputScope(moveBlocked)) {
                 using (var measureInput = new MoveHandleInput.InputScope(measureGesture || paletteInput || questInput))
                     DrawMapElements(host);
 
                 ImGui.SetCursorPos(Vector2.Zero);
                 ImGui.Dummy(Vector2.Zero);
-                if (host.Config.IsAtlas)
-                    DrawFrameEffects();
+                DrawFrameEffects();
                 MapDrawContext.Current.Trace?.Chrome("toolbar-call");
-                MapToolbarDrawing.LocationTitle = host.Title;
-                if (host.Config.IsAtlas)
-                    BottomCardsDrawing.Prepare(host.Title, host.SubZone, host.Location);
+                BottomCardsDrawing.Prepare(host.Title, host.SubZone, host.Location);
                 DrawToolbar(host);
                 using (var paletteBlock = new MoveHandleInput.InputScope(paletteInput)) {
                     MapDrawContext.Current.Assistance?.PinLayer?.ReserveCompactRoom(host);
@@ -176,14 +158,11 @@ public sealed partial class MapWindowFrame {
                     MapDrawContext.Current.Measure.ReserveDistance(host);
                     MapDrawContext.Current.Trace?.Chrome("coordinates-call");
                     DrawCoordinateBar(host);
-                    if (!host.Config.IsAtlas)
-                        DrawFrameEffects();
                     MapDrawContext.Current.Trace?.Chrome("title-call");
                     MapWindowDrawing.DrawTitleOnMap(host.Title);
                     LocationMenuDrawing.FinishLayout();
                     SubZoneBannerDrawing.Draw(ZoneBanner);
-                    if (host.Config.IsAtlas)
-                        FilterBarDrawing.Draw();
+                    FilterBarDrawing.Draw();
                     MapDrawContext.Current.Assistance?.Draw(host, earlyTravel);
                     MoveHandle.Draw(host.Config);
                     MapDrawContext.Current.Measure.Draw(host, MoveHandle.Geometry);
@@ -224,7 +203,7 @@ public sealed partial class MapWindowFrame {
         var pointers = MapDrawContext.Current.EdgePointers;
         pointers.ReturningToolbar = default;
         if (!ShouldShowToolbar(host)) {
-            if (host.Config.IsAtlas && host.Config.EdgePointers && (host.Config.AutoHideChrome
+            if (host.Config.EdgePointers && (host.Config.AutoHideChrome
                 || host.Config.ShowToolbarOnHover || host.Config.AlwaysShowToolbar))
                 pointers.ReturningToolbar = MapToolbarDrawing.ReturningToolbarBounds();
             return;
@@ -241,19 +220,15 @@ public sealed partial class MapWindowFrame {
 
     private void DrawCoordinateBar(IMapWindowHost host) {
         if (!host.Config.ShowCoordinateBar) {
-            if (host.Config.IsAtlas && host.Renderer.ViewportReady && ChromeVisibility.IsMapFrameHovered())
+            if (host.Renderer.ViewportReady && ChromeVisibility.IsMapFrameHovered())
                 host.DrawCoordinates(true, MapDrawOffset);
             return;
         }
 
         using (FrameScopes.Group()) {
-            if (host.Config.IsAtlas) {
-                ImGui.PushID(global::System.HashCode.Combine(host.Renderer.ViewedTerritoryId, host.Renderer.ViewedMapId));
-                try { host.DrawCoordinates(host.Renderer.ViewportReady && ChromeVisibility.IsMapFrameHovered(), MapDrawOffset); }
-                finally { ImGui.PopID(); }
-            }
-            else
-                host.DrawCoordinates(HoveredFlags.HasFlag(HoverFlags.MapTexture), MapDrawOffset);
+            ImGui.PushID(global::System.HashCode.Combine(host.Renderer.ViewedTerritoryId, host.Renderer.ViewedMapId));
+            try { host.DrawCoordinates(host.Renderer.ViewportReady && ChromeVisibility.IsMapFrameHovered(), MapDrawOffset); }
+            finally { ImGui.PopID(); }
         }
 
         if (ImGui.IsItemHovered()) {
@@ -264,9 +239,9 @@ public sealed partial class MapWindowFrame {
     private void DrawFrameEffects() => MapWindowDrawing.DrawFrameEffects();
 
     private bool ShouldShowToolbar(IMapWindowHost host) {
-        if (host.Config.IsAtlas && host.Palette?.IsOpen == true)
+        if (host.Palette?.IsOpen == true)
             return true;
-        if (host.Config.IsAtlas && (host.Config.AutoHideChrome || host.Config.PinChrome))
+        if (host.Config.AutoHideChrome || host.Config.PinChrome)
             return MapDrawContext.Current.Chrome.ControlsAlpha(host.Config) * ImGui.GetStyle().Alpha >= .05f;
         if (isDragStarted)
             return false;
@@ -279,29 +254,20 @@ public sealed partial class MapWindowFrame {
     }
 
     private void ProcessInputs(IMapWindowHost host, bool panelInput, bool mouseOverFrame) {
-        if (panelInput || host.Config.IsAtlas && !host.Renderer.ViewportReady
-            || host.Config.IsAtlas && (MapDrawContext.Current.QuestLog.InputActive
-                || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive)) {
+        if (panelInput || !host.Renderer.ViewportReady || MapDrawContext.Current.QuestLog.InputActive
+            || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive
+            || MapDrawContext.Current.Measure.InputActive) {
             isDragStarted = false;
             host.Flags |= ImGuiWindowFlags.NoMove;
             return;
         }
-        if (host.Config.IsAtlas && MapDrawContext.Current.Measure.InputActive) {
-            isDragStarted = false;
+        if (!isDragStarted && MapDrawContext.Current.EdgePointers.InputActive) {
             host.Flags |= ImGuiWindowFlags.NoMove;
             return;
         }
-        if (host.Config.IsAtlas && !isDragStarted && MapDrawContext.Current.EdgePointers.InputActive) {
-            host.Flags |= ImGuiWindowFlags.NoMove;
-            return;
-        }
-        if (host.Config.IsAtlas
-            && (MapDrawContext.Current.Assistance?.BlocksMapInput(isDragStarted) == true
-                || MapDrawContext.Current.ContextMenu.CapturesInput || !isDragStarted && CoordinateCopy.InputActive)) {
-            isDragStarted = false;
-            return;
-        }
-        if (host.Config.IsAtlas && (FilterBarDrawing.InputActive || LocationMenuDrawing.InputActive)) {
+        if (MapDrawContext.Current.Assistance?.BlocksMapInput(isDragStarted) == true
+            || MapDrawContext.Current.ContextMenu.CapturesInput || !isDragStarted && CoordinateCopy.InputActive
+            || FilterBarDrawing.InputActive || LocationMenuDrawing.InputActive) {
             isDragStarted = false;
             return;
         }
@@ -310,19 +276,16 @@ public sealed partial class MapWindowFrame {
             host.Flags |= ImGuiWindowFlags.NoMove;
             return;
         }
-        if (host.Config.IsAtlas && host.Config.AtlasContextMenu) {
-            if (ImGui.IsMouseDown(ImGuiMouseButton.Right)) {
-                isDragStarted = false;
-                return;
-            }
+        if (host.Config.AtlasContextMenu && ImGui.IsMouseDown(ImGuiMouseButton.Right)) {
+            isDragStarted = false;
+            return;
         }
         // EndChild leaves a rectangular item, including the invisible margins of a circular map.
-        var canStart = !host.Config.IsAtlas || mouseOverFrame;
-        if (canStart && ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
+        if (mouseOverFrame && ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
             ImGui.OpenPopup("Atlas_Context_Menu");
         }
         else {
-            if (canStart && HoveredFlags.Any()) {
+            if (mouseOverFrame && HoveredFlags.Any()) {
                 if (!host.Config.LockWindow && host.Config.EnableShiftDragMove && ImGui.GetIO().KeyShift) {
                     host.Flags &= ~ImGuiWindowFlags.NoMove;
                 }
@@ -337,7 +300,7 @@ public sealed partial class MapWindowFrame {
             ProcessMapDragEnd();
         }
 
-        if (!host.Config.IsAtlas || !host.Config.AtlasContextMenu)
+        if (!host.Config.AtlasContextMenu)
             host.DrawContextMenu(MapDrawOffset);
     }
 
@@ -371,17 +334,12 @@ public sealed partial class MapWindowFrame {
 
     private void ProcessMapDragStart(IMapWindowHost host) {
         if (ImGui.GetWindowSize() == lastWindowSize) {
-            var pressed = host.Config.IsAtlas
-                ? ImGui.IsMouseClicked(ImGuiMouseButton.Left) && ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows
-                    | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)
-                        && (!HoveredFlags.HasFlag(HoverFlags.Toolbar)
-                            || MapToolbarDrawing.SearchExitPointerOver) : ImGui.IsItemClicked(ImGuiMouseButton.Left);
+            var pressed = ImGui.IsMouseClicked(ImGuiMouseButton.Left)
+                && ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem)
+                && (!HoveredFlags.HasFlag(HoverFlags.Toolbar) || MapToolbarDrawing.SearchExitPointerOver);
             if (pressed && !isDragStarted) {
                 isDragStarted = true;
-                if (host.Config.IsAtlas)
-                    dragView = host.Renderer.ViewIdentity;
-                else
-                    host.Renderer.InteractWithViewport(true);
+                dragView = host.Renderer.ViewIdentity;
             }
         }
         else {

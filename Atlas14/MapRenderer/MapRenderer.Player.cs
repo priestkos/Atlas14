@@ -1,8 +1,6 @@
-using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
-using FFXIVClientStructs.FFXIV.Client.UI.Arrays;
 using Atlas14.Classes;
 using Atlas14.Extensions;
 
@@ -34,26 +32,20 @@ public partial class MapRenderer {
             var position = windowOrigin + texturePosition * Scale;
 
             var config = Rendering.MapDrawContext.Current.Config;
-            var raw = -localPlayer.Rotation + MathF.PI / 2.0f;
             var camera = cameraHeading.Latest;
             var angle = playerOrientation.Advance(config, localPlayer.Rotation, camera.Yaw, now,
                 ImGui.GetFrameCount(), AgentMap.Instance()->CurrentMapId, localPlayer.Position,
                 camera.NativeConeDegrees);
-            Rendering.PlayerDrawing.DrawLookLine(position, Scale, config.IsAtlas ? angle : GetCameraRotation());
-            DrawPlayerIcon(position, config.IsAtlas ? angle : raw);
+            Rendering.PlayerDrawing.DrawLookLine(position, Scale, playerOrientation.ConeAngle);
+            DrawPlayerIcon(position, angle);
         }
     }
-
-    private static unsafe float GetCameraRotation() => -DegreesToRadians(AreaMapNumberArray.Instance()->ConeRotation)
-        - 0.5f * MathF.PI;
-
-    private static float DegreesToRadians(float degrees) => MathF.PI / 180.0f * degrees;
 
     private void DrawPlayerIcon(Vector2 position, float angle) {
         if (!System.SystemConfig.ShowPlayerIcon)
             return;
         var drawTexture = default(Rendering.DrawTexture);
-        if (Rendering.MapDrawContext.Current.Config is not { IsAtlas: true, FlatPlayer: true }) {
+        if (!Rendering.MapDrawContext.Current.Config.FlatPlayer) {
             drawTexture = Rendering.MapDrawContext.Current.GetIcon(60443);
             if (drawTexture.Size.X <= 0)
                 return;

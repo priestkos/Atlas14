@@ -34,12 +34,12 @@ public static class ChromeLayout {
     }
 
     public static bool QuestButtonsShown(MapDrawContext context) =>
-        context.Config.IsAtlas && context.QuestLogSource != null && !context.IsPvP;
+        context.QuestLogSource != null && !context.IsPvP;
 
-    public static bool FateButtonShown(MapDrawContext context) => context.Config.IsAtlas && context.FateSource != null;
+    public static bool FateButtonShown(MapDrawContext context) => context.FateSource != null;
 
     public static bool SharedFateButtonShown(MapDrawContext context) =>
-        context.Config.IsAtlas && context.SharedFateSource != null;
+        context.SharedFateSource != null;
 
     public static bool SharedFateButtonFits(MapDrawContext context, float safeWidth) {
         var scale = AtlasTheme.ChromeScale;
@@ -79,7 +79,7 @@ public static class ChromeLayout {
         context = MapDrawContext.Current;
         occupied.Clear();
         handleBounds = Vector4.Zero;
-        if (context.Config.IsAtlas) {
+        {
             void Reserve(Vector4 bounds) {
                 if (bounds.Z > bounds.X && bounds.W > bounds.Y)
                     occupied.Add(("activity", bounds, ChromeAnchor.TopRight));
@@ -96,7 +96,7 @@ public static class ChromeLayout {
             if (context.SharedFates.ReservePanel)
                 Reserve(context.SharedFates.Bounds);
         }
-        if (context.Config.IsAtlas && context.Config is Atlas14.Data.SystemConfig { MoveHandle: true }) {
+        if (context.Config is Atlas14.Data.SystemConfig { MoveHandle: true }) {
             var (min, max) = MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
             var handle = MoveHandleMath.Geometry(min, max, context.Config.MapCircle, context.GlobalScale);
             handleBounds = new(handle.HitMin.X, handle.HitMin.Y, handle.HitMax.X, handle.HitMax.Y);
@@ -322,7 +322,7 @@ public static class ChromeLayout {
         var scale = AtlasTheme.ChromeScale;
         var result = TravelPopoverMath.Resolve(min, max, size, target, obstacles, 20 * scale, allowOverlap,
             AtlasTheme.Grid * scale);
-        if (result == default && MapDrawContext.Current.Config is { IsAtlas: true, MapCircle: true }) {
+        if (result == default && MapDrawContext.Current.Config is { MapCircle: true }) {
             var (lo, hi) = MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
             var radius = (hi.X - lo.X) / 2 - MathF.Ceiling(MathF.Max(AtlasTheme.Inset * scale, MapShape.FeatherWidth));
             result = TravelPopoverMath.ResolveInCircle((lo + hi) / 2, radius, size, target, obstacles,

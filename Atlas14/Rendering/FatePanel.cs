@@ -37,18 +37,18 @@ public sealed class FatePanel {
     public IReadOnlyList<FateListEntry> Results => sorted;
     public bool ReservesSpace => !suspended && (IsOpen || Opacity > .001f);
     internal bool ReservePanel => ReservesSpace && corner.ReservePanel;
-    public bool CapturesKeyboard => MapDrawContext.Current.Config.IsAtlas && swallowEscape;
+    public bool CapturesKeyboard => swallowEscape;
+
+    internal bool OpenOrRequested => IsOpen || requestedOpen;
 
     public bool RequestOpen() {
-        if (!MapDrawContext.Current.Config.IsAtlas || Reason.Length > 0 && initialized)
-            return false;
+        // Prepare checks the newly selected map and the space left by the quest log.
         requestedOpen = true;
-        Open();
         return true;
     }
 
     public void Toggle() {
-        if (IsOpen)
+        if (OpenOrRequested)
             Close();
         else if (Reason.Length == 0)
             Open();
@@ -68,8 +68,7 @@ public sealed class FatePanel {
 
     public void OnOpen() {
         initialized = true;
-        IsOpen = requestedOpen;
-        requestedOpen = false;
+        IsOpen = false;
         swallowEscape = gesture = false;
     }
 
@@ -92,7 +91,7 @@ public sealed class FatePanel {
         var context = MapDrawContext.Current;
         if (!initialized)
             OnOpen();
-        if (!host.Config.IsAtlas || context.FateSource == null) {
+        if (context.FateSource == null) {
             OnClose();
             Reason = "";
             source = null;
@@ -111,6 +110,10 @@ public sealed class FatePanel {
             Reason = FateList.NoRoomReason;
         if (Reason.Length > 0)
             Close();
+        else if (requestedOpen) {
+            requestedOpen = false;
+            Open();
+        }
         var questOpen = context.QuestLog.IsOpen;
         if (IsOpen && questOpen && !questWasOpen && !host.Config.QuestLogPinned)
             Close();
@@ -157,7 +160,7 @@ public sealed class FatePanel {
         var context = MapDrawContext.Current;
         rows.Clear();
         ListBounds = CloseBounds = Vector4.Zero;
-        if (!host.Config.IsAtlas || source == null || !cornerValid || suspended)
+        if (source == null || !cornerValid || suspended)
             return;
         var s = AtlasTheme.ChromeScale;
         var parent = ImGui.GetWindowDrawList();

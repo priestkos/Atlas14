@@ -23,11 +23,6 @@ public static class SettingsPresets {
         ["Motion.ZoneSlidePixels"] = 8f, ["PlayerArrowSmoothing"] = PlayerArrowSmoothing.Low,
     };
 
-    private static readonly Dictionary<string, object> GlassFrosted = new() {
-        ["GlassEnabled"] = true, ["GlassBlur"] = true, ["GlassBlurRadius"] = 4f, ["GlassTintOpacity"] = 0f,
-        ["GlassHighlight"] = .21f, ["GlassGrain"] = false,
-    };
-
     private static readonly Dictionary<string, object> LabelsNormal = new() {
         ["ShowTextLabels"] = true, ["LargeAreaTextScale"] = 1f, ["SmallAreaTextScale"] = .5f,
         ["LargeAreaTextOpacity"] = .3f, ["SmallAreaTextOpacity"] = 1f,
@@ -82,16 +77,6 @@ public static class SettingsPresets {
                 ["NeutralFrame"] = true, ["FramePreset"] = FramePreset.DoubleRing, ["FlatCornerRadius"] = 8f,
                 ["FeatherEnabled"] = false }),
         ], Keep: ["NeutralFrame", "FramePreset", "FlatCornerRadius", "FeatherEnabled"]),
-
-        new("glass", "Appearance", "Glass surfaces", "Glass", "How frosted the panels look.", [
-            new("Off", new() { ["GlassEnabled"] = false }),
-            new("Light", new() {
-                ["GlassEnabled"] = true, ["GlassBlur"] = false, ["GlassTintOpacity"] = .02f, ["GlassHighlight"] = .21f,
-                ["GlassGrain"] = false }),
-            new("Frosted", GlassFrosted),
-            new("Frosted + grain", With(GlassFrosted, ("GlassGrain", true), ("GlassGrainIntensity", .028f),
-                ("GlassBlurRadius", 12f))),
-        ]),
 
         new("map-labels", "Map", "Map labels", "Map labels", "How loud the map's place names are.", [
             new("Off", new() { ["ShowTextLabels"] = false }),

@@ -34,7 +34,7 @@ public sealed class MapMotion {
     private int firstFrame;
     private bool wasEnabled;
 
-    public static bool IsEnabled(MapDrawingConfig config) => config is { IsAtlas: true, InterfaceAnimations: not InterfaceAnimationMode.Off };
+    public static bool IsEnabled(MapDrawingConfig config) => config is { InterfaceAnimations: not InterfaceAnimationMode.Off };
     public static bool Enabled => IsEnabled(MapDrawContext.Current.Config);
 
     public void BeginMap(uint id, double now) {

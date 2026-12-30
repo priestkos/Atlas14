@@ -15,7 +15,7 @@ public sealed partial class SettingsLayout {
     }
 
     private static readonly EssentialCard[] EssentialDefinitions = [
-        new("look", "Map appearance", AtlasIcons.Eye, ["VisualStyle", "AccentColor", "MapCircle", "FlatCornerRadius"]),
+        new("look", "Map appearance", AtlasIcons.Eye, ["AccentColor", "MapCircle", "FlatCornerRadius"]),
         new("settings-window", "Settings window", AtlasIcons.Layers, ["SettingsPalette", "SettingsFont"]),
         new("controls", "Controls and motion", AtlasIcons.Layers, ["FollowPlayer"],
             ["controls-visibility", "map-fade", "motion"], ["hide-map"]),
@@ -70,31 +70,10 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    private bool DrawLookChips(SystemConfig config, float scale) {
-        var looks = LookPresets.All;
-        var current = LookPresets.Current(config);
-        var changed = false;
-        for (var i = 0; i < looks.Count; i++) {
-            if (TextTab(looks[i].Name, i == current, i == 0, scale) && i != current)
-                changed |= LookUndo.Apply(config, i, ImGui.GetTime());
-        }
-        return changed;
-    }
-
-    private const float SettingsRowHeight = 44, SettingsCaptionHeight = 12;
-    private static float RowHeight(bool captioned, float s) =>
-        (SettingsRowHeight + (captioned ? SettingsCaptionHeight : 0)) * s;
-
-    private void DrawHelperLine(string key, string text, float width, float rowTop, float s) {
-        if (!helperLabels.TryGetValue(key, out var cache))
-            helperLabels.Add(key, cache = new());
-        ImGui.SetCursorPosY(rowTop + ImGui.GetStyle().FramePadding.Y + ImGui.GetTextLineHeight() + 2 * s);
-        string fitted;
-        using (SettingsTheme.Font(12)) {
-            fitted = cache.Fit(text, MathF.Max(1, width));
-            ImGui.TextColored(AtlasTheme.Secondary, fitted);
-        }
-        if (fitted != text)
-            ChromeControls.Tooltip(text, scale: s);
+    private static void DrawHelperLine(string text) {
+        using var font = SettingsTheme.Font(12);
+        ImGui.PushTextWrapPos();
+        ImGui.TextColored(AtlasTheme.Secondary, text);
+        ImGui.PopTextWrapPos();
     }
 }

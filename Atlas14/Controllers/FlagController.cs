@@ -46,12 +46,9 @@ public unsafe class FlagController : IDisposable {
         HookSafety.ExecuteSafe(() => {
             var newFlagData = new Flag(territoryId, mapId, x, y, iconId);
             var dataFile = System.FlagConfig;
-            var atlas = System.SystemConfig.IsAtlas;
-            Rendering.FlagHistoryRetention.TrackPlacement(atlas, restoring,
+            Rendering.FlagHistoryRetention.TrackPlacement(restoring,
                 () => setFlagMapMarkerHook!.Original.Invoke(thisPtr, territoryId, mapId, x, y, iconId),
                 newFlagData.IsFlagSet, arrival.FlagSet, () => {
-                    if (!atlas && dataFile.FlagHistory.Contains(newFlagData))
-                        return;
                     dataFile.FlagHistory.Remove(newFlagData);
                     dataFile.FlagHistory.AddFirst(newFlagData);
                     Rendering.FlagHistoryRetention.Trim(dataFile.FlagHistory, dataFile.HistoryLimit);

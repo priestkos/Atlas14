@@ -1,5 +1,5 @@
-﻿using System.Collections.Immutable;
-using System.Drawing;
+﻿using System;
+using System.Collections.Immutable;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -7,38 +7,44 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Atlas14.Compat.Window;
 using Atlas14.Data;
+using Atlas14.Rendering;
 
 namespace Atlas14.Windows;
 
 public class FlagHistoryWindow : Window {
-    private static float FlagElementHeight => 95.0f * ImGuiHelpers.GlobalScale;
-
     public FlagHistoryWindow() : base("Atlas14 Flag History Window", new Vector2(400.0f, 400.0f)) {
     }
 
     protected override void DrawContents() {
-        ImGuiClip.ClippedDraw(System.FlagConfig.FlagHistory.ToImmutableList(), DrawFlag, FlagElementHeight);
+        var width = ImGui.GetContentRegionAvail().X;
+        var gap = MathF.Max(ImGui.GetStyle().ItemSpacing.X, 8 * SettingsTheme.Scale);
+        var buttons = SecondaryControls.Width("Focus") + gap + SecondaryControls.Width("Place");
+        var image = MathF.Min(155 * ImGuiHelpers.GlobalScale, width - gap - buttons - 2);
+        if (image < ImGui.GetFrameHeight() * 2)
+            image = 0;
+        var rows = width >= buttons + 2 ? 1 : 2;
+        var height = MathF.Ceiling(4 * ImGui.GetTextLineHeightWithSpacing()
+            + rows * ImGui.GetFrameHeightWithSpacing());
+        ImGuiClip.ClippedDraw(System.FlagConfig.FlagHistory.ToImmutableList(),
+            flag => DrawFlag(flag, height, image), height + ImGui.GetStyle().ItemSpacing.Y);
     }
 
-    private void DrawFlag(Flag flag) {
+    private void DrawFlag(Flag flag, float height, float image) {
         using var id = ImRaii.PushId(flag.GetIdString());
-
-        using (ImRaii.Child("flag_container",
-            new Vector2(ImGui.GetContentRegionAvail().X, FlagElementHeight - ImGui.GetStyle().FramePadding.Y * 2.0f))) {
-            using (ImRaii.Child("flag_image_container",
-                new Vector2(155.0f * ImGuiHelpers.GlobalScale, ImGui.GetContentRegionAvail().Y))) {
+        using var container = ImRaii.Child("flag_container", new Vector2(0, height));
+        if (!container.Success)
+            return;
+        if (image > 0) {
+            using (ImRaii.Child("flag_image_container", new Vector2(image, ImGui.GetContentRegionAvail().Y))) {
                 DrawFlagImage(flag);
             }
-
             ImGui.SameLine();
-
-            using (ImRaii.Child("flag_contents_container", ImGui.GetContentRegionAvail())) {
-                DrawFlagData(flag);
-                DrawButtons(flag);
-            }
         }
-
-        ImGui.Spacing();
+        using var content = ImRaii.Child("flag_contents_container", ImGui.GetContentRegionAvail());
+        if (content.Success) {
+            DrawFlagData(flag);
+            DrawButtons(flag);
+        }
     }
 
     private void DrawFlagImage(Flag flag) {
@@ -48,42 +54,34 @@ public class FlagHistoryWindow : Window {
                 new Vector2(0.85f, 0.85f));
         }
         else {
-            ImGuiHelpers.ScaledDummy(ImGui.GetContentRegionAvail());
+            ImGui.Dummy(ImGui.GetContentRegionAvail());
         }
     }
 
     private void DrawFlagData(Flag flag) {
-        ImGui.Text(flag.GetMap().PlaceName.Value.Name.ExtractText());
-
-        ImGui.SameLine();
-        var flagCoordinate = flag.GetMapCoordinate();
-        var coordinateString = $"{flagCoordinate.X:F1}, {flagCoordinate.Y:F1}";
-        var coordinateStringSize = ImGui.CalcTextSize(coordinateString);
-        ImGui.SetCursorPosX(ImGui.GetContentRegionMax().X - coordinateStringSize.X);
-        ImGui.Text(coordinateString);
-
-        ImGui.TextColored(KnownColor.Gray.Vector().Lighten(0.20f),
-            flag.GetTerritoryType().PlaceNameZone.Value.Name.ExtractText());
-
-        if (flag.IsFlagSet()) {
-            ImGui.Spacing();
-            ImGui.TextColored(KnownColor.ForestGreen.Vector().Lighten(0.40f), "Flag is currently active");
+        var width = ImGui.GetContentRegionAvail().X;
+        void Line(string text, Vector4 color) {
+            var label = ChromeControls.FitLabel(text, width);
+            ImGui.TextColored(color, label);
+            if (label != text)
+                ChromeControls.Tooltip(text, scale: SettingsTheme.Scale);
         }
+        Line(flag.GetMap().PlaceName.Value.Name.ExtractText(), AtlasTheme.Primary);
+        var coordinate = flag.GetMapCoordinate();
+        Line($"{coordinate.X:F1}, {coordinate.Y:F1}", AtlasTheme.Primary);
+        Line(flag.GetTerritoryType().PlaceNameZone.Value.Name.ExtractText(), AtlasTheme.Secondary);
+        if (flag.IsFlagSet())
+            Line("Flag is currently active", AtlasTheme.Crystal);
+        else
+            ImGui.Dummy(new Vector2(1, ImGui.GetTextLineHeight()));
     }
 
     private void DrawButtons(Flag flag) {
-        var buttonSize = ImGuiHelpers.ScaledVector2(100.0f, 24.0f);
-
-        ImGui.SetCursorPos(new Vector2(0.0f, ImGui.GetContentRegionMax().Y - buttonSize.Y));
-        if (ImGui.Button("Focus", buttonSize)) {
+        if (SecondaryControls.Button("Focus", requireFullHeight: true))
             flag.Focus();
-        }
-
-        ImGui.SetCursorPos(ImGui.GetContentRegionMax() - buttonSize);
         using (ImRaii.Disabled(flag.IsFlagSet())) {
-            if (ImGui.Button("Place", buttonSize)) {
+            if (SecondaryControls.Button("Place", inline: true, requireFullHeight: true))
                 flag.PlaceFlag();
-            }
         }
     }
 

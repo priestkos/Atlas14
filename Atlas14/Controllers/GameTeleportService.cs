@@ -34,7 +34,7 @@ internal sealed class GameTeleportService {
             ClearConfirmation();
             return "Teleport unavailable in PvP";
         }
-        if (!System.SystemConfig.IsAtlas || !enabled || place.IsShard || place.Kind != PlaceKind.Aetheryte
+        if (!enabled || place.IsShard || place.Kind != PlaceKind.Aetheryte
             || place.AetheryteId == 0)
             return "This place is display-only.";
         if (!Service.ClientState.IsLoggedIn || !UIState.Instance()->IsAetheryteUnlocked(place.AetheryteId))

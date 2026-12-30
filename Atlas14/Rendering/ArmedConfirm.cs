@@ -9,13 +9,15 @@ public sealed class ArmedConfirm {
 
     public bool IsArmed(string key) => armed == key && ImGui.GetTime() < until;
 
-    public bool Click(string key) {
-        if (IsArmed(key)) {
+    public bool Click(string key) => ClickAt(key, ImGui.GetTime());
+
+    internal bool ClickAt(string key, double now) {
+        if (armed == key && now < until) {
             armed = null;
             return true;
         }
         armed = key;
-        until = ImGui.GetTime() + Seconds;
+        until = now + Seconds;
         return false;
     }
 

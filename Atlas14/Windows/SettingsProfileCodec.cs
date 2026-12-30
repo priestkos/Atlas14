@@ -158,6 +158,17 @@ public static class ProfileCodec {
     }
 
     private static void MigrateRetired(Dictionary<string, JsonElement> values) {
+        if (values.Remove("VisualStyle", out var layout) && layout.ValueKind == JsonValueKind.Number
+            && layout.TryGetInt32(out var style) && style != 0) {
+            // Match MapDrawingConfig's opt-outs in sparse profiles: omit only the default-false switches.
+            var off = JsonSerializer.SerializeToElement(false);
+            values[nameof(SystemConfig.TravelActions)] = off;
+            values[nameof(SystemConfig.PaletteTeleportButton)] = off;
+            values[nameof(SystemConfig.AetheryteChips)] = off;
+            values[nameof(SystemConfig.UseAethernetWindow)] = off;
+            values.Remove(nameof(SystemConfig.QuestLogReplaceJournal));
+            values.Remove(nameof(SystemConfig.GhostMode));
+        }
         if (values.TryGetValue("ReduceMotion", out var reduce) && reduce.ValueKind == JsonValueKind.True)
             values["InterfaceAnimations"] = JsonSerializer.SerializeToElement((int)InterfaceAnimationMode.Off);
         values.Remove("ReduceMotion");
@@ -231,13 +242,26 @@ public static class ProfileCodec {
             && TryRead(e, e.Value(defaults), element, out _));
     }
 
+    private static object Target(SettingsEntry entry, object fallback, ProfileData data) =>
+        data.Values.TryGetValue(entry.Path, out var element) && TryRead(entry, fallback, element, out var parsed)
+            ? parsed : fallback;
+
+    // Compare what Apply would set, without firing editor callbacks or stripping unknown data on rename.
+    internal static bool Matches(SystemConfig config, SystemConfig defaults, ProfileData? data = null) {
+        foreach (var entry in Portable) {
+            var fallback = entry.Value(defaults);
+            if (!Equals(entry.Value(config), data == null ? fallback : Target(entry, fallback, data)))
+                return false;
+        }
+        return true;
+    }
+
     public static int Apply(SystemConfig config, ProfileData data) {
         var defaults = new SystemConfig();
         var changed = 0;
         foreach (var entry in Portable) {
             var fallback = entry.Value(defaults);
-            var target = data.Values.TryGetValue(entry.Path, out var element) && TryRead(entry, fallback, element,
-                out var parsed) ? parsed : fallback;
+            var target = Target(entry, fallback, data);
             if (Equals(entry.Value(config), target))
                 continue;
             if (Equals(target, fallback))

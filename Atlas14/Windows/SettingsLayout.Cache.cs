@@ -82,10 +82,10 @@ public sealed partial class SettingsLayout {
                 Count++;
             }
             for (var i = 0; i < presets.Length; i++)
-                if (config.IsAtlas && presetMatches[i])
+                if (presetMatches[i])
                     presetGroups[i].VisiblePresets.Add(presets[i]);
             for (var i = 0; i < multiSelects.Length; i++)
-                if (config.IsAtlas && multiMatches[i])
+                if (multiMatches[i])
                     multiGroups[i].VisibleMultis.Add(multiSelects[i]);
             foreach (var group in groups)
                 if (group.Visible.Count > 0 || group.VisiblePresets.Count > 0 || group.VisibleMultis.Count > 0)

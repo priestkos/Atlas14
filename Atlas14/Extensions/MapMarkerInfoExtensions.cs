@@ -80,7 +80,7 @@ public static class MapMarkerInfoExtensions {
         if (!System.SystemConfig.ShowTextLabels)
             return true;
         var opacity = TextOpacity(marker);
-        return Rendering.MapDrawContext.Current.Config.IsAtlas && float.IsFinite(opacity) && opacity <= .01f;
+        return float.IsFinite(opacity) && opacity <= .01f;
     }
 
     public static void Draw(this MapMarkerInfo marker, Vector2 offset, float scale) {
@@ -116,7 +116,7 @@ public static class MapMarkerInfoExtensions {
                 _ => Rendering.MarkerCategory.Auto,
             },
             PrimaryText = GetMarkerPrimaryTooltip(marker, tooltipText, callbacks),
-            OnLeftClicked = Rendering.MapDrawContext.Current.Config.IsAtlas && marker.DataType is 3 or 4 ? null
+            OnLeftClicked = marker.DataType is 3 or 4 ? null
                 : callbacks.OnClicked,
             SecondaryText = callbacks.Secondary,
         };
@@ -146,7 +146,7 @@ public static class MapMarkerInfoExtensions {
         }
 
         var opacity = TextOpacity(marker);
-        var fade = Rendering.MapDrawContext.Current.Config.IsAtlas && float.IsFinite(opacity);
+        var fade = float.IsFinite(opacity);
         if (fade && opacity <= .01f)
             return;
         if (fade)
@@ -175,7 +175,7 @@ public static class MapMarkerInfoExtensions {
     }
 
     private static bool Inert(uint iconId) => DrawHelpers.IsDisallowedIcon(iconId)
-        && !(DrawHelpers.IsRegionIcon(iconId) && Rendering.MapDrawContext.Current.Config.IsAtlas);
+        && !DrawHelpers.IsRegionIcon(iconId);
 
     private static void OnMapLinkMarkerClicked(ref MapMarkerInfo marker) {
         if (marker.DataKey is 0)

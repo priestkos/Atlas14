@@ -10,7 +10,7 @@ public static class MapTextureDrawing {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.Texture);
         var size = texture.Size * scale;
         var rounding = MapShape.Rounding(ImGui.GetWindowSize());
-        if (MapShape.FeatherWidth > 0 || MapDrawContext.Current.Config.IsAtlas && rounding > 0) {
+        if (MapShape.FeatherWidth > 0 || rounding > 0) {
             var origin = ImGui.GetCursorScreenPos();
             ImGui.Dummy(size);
             FeatheredMapDrawing.Draw(ImGui.GetWindowDrawList(), texture, origin, size, ImGui.GetWindowPos(),
@@ -33,7 +33,7 @@ public static class MapTextureDrawing {
         if (visibleMax.X <= visibleMin.X || visibleMax.Y <= visibleMin.Y)
             return;
 
-        if (MapDrawContext.Current.Config.IsAtlas && MapDrawContext.Current.Config.MapCircle) {
+        if (MapDrawContext.Current.Config.MapCircle) {
             DrawCircularImage(ImGui.GetWindowDrawList(), texture, imageMin, size, clipMin, clipMax, visibleMin,
                 visibleMax);
             return;

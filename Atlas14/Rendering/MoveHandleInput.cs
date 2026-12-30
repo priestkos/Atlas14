@@ -24,8 +24,8 @@ public sealed class MoveHandleInput {
     public MoveHandleGeometry Geometry { get; private set; }
     public bool Resizing => resizeZone != WindowEdgeZone.None;
     public WindowEdgeZone Zone => Resizing ? resizeZone : Dragging && dragZone != WindowEdgeZone.None ? dragZone : zone;
-    public static bool Enabled(SystemConfig config) => config.IsAtlas ? config.MoveHandle : config.ClassicMoveHandle;
-    public static bool EdgesEnabled(SystemConfig config) => config.IsAtlas && config.MoveHandle && !config.LockWindow;
+    public static bool Enabled(SystemConfig config) => config.MoveHandle;
+    public static bool EdgesEnabled(SystemConfig config) => config.MoveHandle && !config.LockWindow;
     public void YieldEdges() {
         if (!held)
             zone = near = WindowEdgeZone.None;
@@ -129,9 +129,9 @@ public sealed class MoveHandleInput {
         }
         var bandHovered = WindowEdgeZones.IsMove(zone);
         var cornerHovered = WindowEdgeZones.IsCorner(zone);
-        var alt = config.AltDragMovesWindow && (config.IsAtlas || config.ClassicMoveHandle) && ImGui.GetIO().KeyAlt;
+        var alt = config.AltDragMovesWindow && ImGui.GetIO().KeyAlt;
         var altReady = alt && overWindow && inMap;
-        var legacyShift = config.EnableShiftDragMove && (config.IsAtlas || config.ClassicMoveHandle)
+        var legacyShift = config.EnableShiftDragMove
             && ImGui.GetIO().KeyShift;
         var shiftReady = legacyShift && overWindow && inMap && (held || !itemWantsPointer);
         var grabbed = Hovered || bandHovered || cornerHovered;
@@ -202,10 +202,8 @@ public sealed class MoveHandleInput {
         var cue = shown != WindowEdgeZone.None ? shown : near;
         if (cue != WindowEdgeZone.None)
             glowZone = cue;
-        glow = config.IsAtlas
-            ? UiMotion.Value(ImGui.GetID("##edge-zone-glow"), 13, shown != WindowEdgeZone.None ? 1 : cue != WindowEdgeZone.None ? .55f : 0,
-                InterfaceMotionTokens.Micro, initial: 0, opacity: true)
-            : 0;
+        glow = UiMotion.Value(ImGui.GetID("##edge-zone-glow"), 13, shown != WindowEdgeZone.None ? 1 : cue != WindowEdgeZone.None ? .55f : 0,
+                InterfaceMotionTokens.Micro, initial: 0, opacity: true);
         if (Hovered && config.LockWindow)
             UiMotion.TooltipText("Window position is locked. Unlock it in Advanced settings to move the map.");
         var topHover = overWindow && mouse.X >= min.X && mouse.X <= max.X && mouse.Y >= min.Y
@@ -214,10 +212,8 @@ public sealed class MoveHandleInput {
             && (topHover || Hovered || Dragging || context.Chrome.ControlsAlpha(config) > .05f);
         var dt = double.IsFinite(lastTime) ? Math.Max(0, host.Now - lastTime) : 0;
         lastTime = host.Now;
-        visibility = config.IsAtlas
-            ? UiMotion.Value(ImGui.GetID("##move-handle-reveal"), 12, targetVisibility ? 1 : 0,
-                InterfaceMotionTokens.Micro, initial: 0, opacity: true)
-            : Math.Clamp(visibility + (float)(dt / .12) * (targetVisibility ? 1 : -1), 0, 1);
+        visibility = UiMotion.Value(ImGui.GetID("##move-handle-reveal"), 12, targetVisibility ? 1 : 0,
+                InterfaceMotionTokens.Micro, initial: 0, opacity: true);
     }
 
     private void Apply(IMapWindowHost host, Vector2 position, Vector2 size, Vector2 contentOffset, Vector2 contentSize,
@@ -348,7 +344,7 @@ public sealed class MoveHandleInput {
         color.W = (Dragging ? .85f : config.LockWindow ? .2f : .4f) * visibility;
         var half = new Vector2(18, 2) * scale;
         ImGui.GetWindowDrawList().AddRectFilled(Geometry.Center - half, Geometry.Center + half,
-            ImGui.GetColorU32(color), config.IsAtlas ? AtlasTheme.Radius.Pill(2 * half) : 2 * scale);
+            ImGui.GetColorU32(color), AtlasTheme.Radius.Pill(2 * half));
     }
 
     public readonly struct InputScope : IDisposable {

@@ -105,7 +105,7 @@ public static partial class MapToolbarDrawing {
             var origin = ImGui.GetWindowPos();
             var list = ImGui.GetWindowDrawList();
             MapWindowDrawing.DrawSurface(surfaceList, surfaceOrigin, surfaceOrigin + new Vector2(width, height),
-                AtlasTheme.Radius.Card * scale, surface: GlassSurface.Toolbar);
+            AtlasTheme.Radius.Card * scale, chromeId: "Toolbar");
             var inset = smallSearch ? 0 : 4 * scale;
             var x = inset;
             var divider = 0;

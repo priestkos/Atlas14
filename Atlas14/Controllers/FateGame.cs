@@ -75,7 +75,7 @@ public sealed unsafe class FateGame : IFateListSource {
     }
 
     public bool Locate(FateListEntry fate) {
-        if (!System.SystemConfig.IsAtlas || Service.ClientState.IsPvP)
+        if (Service.ClientState.IsPvP)
             return false;
         var agent = AgentMap.Instance();
         if (agent == null || agent->SelectedMapId != agent->CurrentMapId || snapshot.TerritoryId == 0

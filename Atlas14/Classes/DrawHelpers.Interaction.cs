@@ -39,7 +39,7 @@ public static partial class DrawHelpers {
     }
 
     private static void ProcessInteractions(MarkerInfo marker, bool clickOnRelease = false) {
-        if (MapDrawContext.Current.Config is { IsAtlas: true, AtlasContextMenu: true }) {
+        if (MapDrawContext.Current.Config is { AtlasContextMenu: true }) {
             MapDrawContext.Current.ContextMenu.Observe(marker);
             if (ImGui.IsItemClicked(ImGuiMouseButton.Right))
                 return;
@@ -80,10 +80,9 @@ public static partial class DrawHelpers {
         }
 
         if (isActivatedViaRadius || ImGui.IsItemHovered()) {
-            using var textFont = MapDrawContext.Current.Config.IsAtlas
-                ? MapDrawContext.Current.GetChromeFont(AtlasTheme.TextSize * MapDrawContext.Current.GlobalScale, ChromeFontRole.Body)?.Push()
-                : null;
-            if (MapDrawContext.Current.Config.IsAtlas && MapDrawContext.Current.Config.HoverCardStyle == 0) {
+            using var textFont = MapDrawContext.Current.GetChromeFont(
+                AtlasTheme.TextSize * MapDrawContext.Current.GlobalScale, ChromeFontRole.Body)?.Push();
+            if (MapDrawContext.Current.Config.HoverCardStyle == 0) {
                 string key, title, body;
                 using (BenchmarkProbe.Measure(BenchmarkSection.HoverText)) {
                     key = FlatMarkerDrawing.Key(marker);
@@ -115,13 +114,11 @@ public static partial class DrawHelpers {
                 return;
             }
             if (marker.PrimaryText?.Invoke() is { Length: > 0 } primaryText) {
-                using var popupStyle = MapDrawContext.Current.Config.IsAtlas ? PopupSurface.Push(PopupFaces.Chrome) : (PopupSurface.Scope?)null;
+                using var popupStyle = PopupSurface.Push(PopupFaces.Chrome);
                 ImGui.SetNextWindowViewport(ImGui.GetWindowViewport().ID);
                 ImGui.BeginTooltip();
-                if (MapDrawContext.Current.Config.IsAtlas) {
-                    UiMotion.DrawPopupEdge(AtlasTheme.ChromeScale);
-                    PopupDiagnostics.Capture("marker-tooltip", AtlasTheme.Radius.Popup * AtlasTheme.ChromeScale);
-                }
+                UiMotion.DrawPopupEdge(AtlasTheme.ChromeScale);
+                PopupDiagnostics.Capture("marker-tooltip", AtlasTheme.Radius.Popup * AtlasTheme.ChromeScale);
 
                 ImGui.Image(MapDrawContext.Current.GetIcon(marker.IconId).Handle,
                     new Vector2(32.0f) * MapDrawContext.Current.GlobalScale);
@@ -131,8 +128,7 @@ public static partial class DrawHelpers {
                 var cursorPosition = ImGui.GetCursorPos();
                 ImGui.Text(primaryText);
 
-                if ((MapDrawContext.Current.Config.IsAtlas ? marker.FateProgress?.Text ?? marker.SecondaryText?.Invoke()
-                    : marker.SecondaryText?.Invoke()) is { Length: > 0 } secondaryText) {
+                if ((marker.FateProgress?.Text ?? marker.SecondaryText?.Invoke()) is { Length: > 0 } secondaryText) {
                     ImGui.SameLine();
                     ImGui.SetCursorPos(cursorPosition);
                     ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(128 / 255.0f, 128 / 255.0f, 128 / 255.0f, 1));

@@ -48,7 +48,6 @@ public abstract class MapDrawContext {
     public MainStoryObjective Story { get; } = new();
     public WindowPresetController WindowPresets { get; } = new();
     public ChromeVisibility Chrome { get; } = new();
-    public BlurDiagnostics Blur { get; } = new();
     public int HoverCardFrame { get; set; } = -1;
     public MarkerBatch Markers { get; } = new();
     public MarkerRendering MarkerRendering { get; } = new();
@@ -94,8 +93,6 @@ public abstract class MapDrawContext {
     public virtual DrawTexture GetExpansionCrest(uint id) => GetIcon(id);
     public abstract bool PrepareMarker(MarkerInfo marker);
     public abstract bool IsRadiusHovered(Vector2 center, float radius);
-    public abstract IDisposable? PushLargeFont();
-    public abstract IDrawFont? GetTitleFont(int choice, float size);
     internal bool SettingsTypography { get; set; }
     internal virtual void PrepareSettingsFont(int choice) { }
     public abstract IDrawFont? GetChromeFont(float size, ChromeFontRole role);
@@ -104,15 +101,9 @@ public abstract class MapDrawContext {
     public virtual bool TryIconGlyphBounds(char glyph, out Vector4 bounds) =>
         DrawBinding.TryGlyphBounds(ImGui.GetFont(), glyph, out bounds);
     public virtual string IconFontDiagnostics() => "icon-fonts=host-unavailable";
-    public virtual string TextDiagnostics() => $"text face={(Config.IsAtlas ? "Geist-Regular" : "Classic")} "
-        + $"legacyFontChoice={Config.FrameFont}(ignored-in-Atlas14) uiScale={GlobalScale:0.###} "
+    public virtual string TextDiagnostics() => $"text face=Geist-Regular uiScale={GlobalScale:0.###} "
         + "nativePixels=true positionSnap=integer "
         + $"sizeLadder=[{string.Join(",", TextDrawing.Sizes)}] {TextDrawing.LastDraw}";
-    public abstract bool IconButton(ToolbarAction action, string id, string tooltip);
-    public abstract float SettingsButtonWidth { get; }
     public virtual MapColourPreset ActiveColourPreset => MapColourPreset.Original;
     public virtual MapColourParameters ActiveColourParameters => MapColour.Preset(ActiveColourPreset);
-    public virtual bool TryBlurBehind(ImDrawListPtr list, Vector2 min, Vector2 max, float rounding, float radius,
-        float opacity = 1, bool prepend = false) =>
-        false;
 }

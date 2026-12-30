@@ -5,12 +5,12 @@ namespace Atlas14.Rendering;
 
 // Only the viewport inputs from the game-dependent part of MapDrawingConfig.
 public partial class MapDrawingConfig {
-    public bool IsAtlas, MapCircle, ClampToMap, ViewportSmallMap, FitSmallRoomsToContent;
+    public bool MapCircle, ClampToMap, ViewportSmallMap, FitSmallRoomsToContent;
 }
 
 public class CircularViewportTests {
     private static readonly Vector2 Texture = new(2048);
-    private readonly MapDrawingConfig config = new() { IsAtlas = true, MapCircle = true, ClampToMap = true };
+    private readonly MapDrawingConfig config = new() { MapCircle = true, ClampToMap = true };
 
     [Theory]
     [InlineData(1000, 500)]

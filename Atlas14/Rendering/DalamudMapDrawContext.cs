@@ -2,21 +2,15 @@
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Atlas14.Classes;
 using Atlas14.Compat.Extensions;
-using Math = global::System.Math;
 
 namespace Atlas14.Rendering;
 
 internal sealed partial class DalamudMapDrawContext : MapDrawContext, IDisposable {
-    private bool loggedBlurSuccess;
-
-    private bool loggedBlurFailure;
-
     public override bool IsPvP => Service.ClientState.IsPvP;
 
     public override ILocationMenuSource? LocationMenu => System.MapWindow.PlacePalette;
@@ -26,46 +20,6 @@ internal sealed partial class DalamudMapDrawContext : MapDrawContext, IDisposabl
     public override void JournalReplacementChanged() => System.JournalController?.Refresh();
 
     public override void OpenFilterSettings() => System.ConfigWindow.OpenSection("Filters");
-
-    public override bool TryBlurBehind(ImDrawListPtr list, Vector2 min, Vector2 max, float rounding, float radius,
-        float opacity = 1, bool prepend = false) {
-        var frame = ImGui.GetFrameCount();
-        if (!Blur.CanAttempt(frame) || !float.IsFinite(radius) || radius <= 0 || !float.IsFinite(opacity)
-            || opacity < 1 / 255f)
-            return false;
-        var strength = BlurDiagnostics.Strength(radius, Math.Clamp(opacity, 0, 1));
-        Blur.Attempt(strength);
-        try {
-            AddHostBlur(list, min, max, rounding, strength, prepend);
-            Blur.Succeeded();
-            if (!loggedBlurSuccess) {
-                loggedBlurSuccess = true;
-                Service.Log.Information(
-                    $"[Atlas14] First blur callback recorded (strength {strength:0.##}); /atlas glass "
-                    + "reports recording status, not GPU completion.");
-            }
-            return true;
-        }
-        catch (Exception error) {
-            Blur.Failed(error, frame);
-            if (!loggedBlurFailure) {
-                loggedBlurFailure = true;
-                Service.Log.Information("[Atlas14] First blur recording failure; using tinted glass and retrying after "
-                    + $"120 frames: {Blur.LastException}");
-            }
-            return false;
-        }
-    }
-
-    [global::System.Runtime.CompilerServices.MethodImpl(
-        global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static void AddHostBlur(ImDrawListPtr list, Vector2 min, Vector2 max, float rounding, float strength,
-        bool prepend) {
-        if (prepend)
-            ImGuiHelpers.PrependBlurBehind(list, min, max, strength, rounding, Vector4.Zero, Vector4.Zero, 0);
-        else
-            ImGuiHelpers.AddBlurBehind(list, min, max, strength, rounding, Vector4.Zero, Vector4.Zero, 0);
-    }
 
     public override MapDrawingConfig Config => System.SystemConfig;
 
@@ -145,7 +99,7 @@ internal sealed partial class DalamudMapDrawContext : MapDrawContext, IDisposabl
     }
 
     public override bool PrepareMarker(MarkerInfo marker) {
-        if (Config.IsAtlas && Config.AetheryteAttunementStyle)
+        if (Config.AetheryteAttunementStyle)
             marker.AetheryteAttuned = System.MapWindow.PlacePalette.MarkerAttunement(marker.DataId ?? 0,
                 MarkerIcon.Family(marker));
         if (marker.IsDynamicMarker) {
@@ -163,36 +117,13 @@ internal sealed partial class DalamudMapDrawContext : MapDrawContext, IDisposabl
 
     public void Dispose() {
         CancelIconPlateReads();
-        classicAxis?.Dispose();
-        foreach (var font in titleFonts.Values)
+        foreach (var font in textHandles.Values)
             font.Dispose();
-        titleFonts.Clear();
+        textHandles.Clear();
         textDrawFonts.Clear();
         foreach (var font in iconFonts.Values)
             font.Dispose();
         iconFonts.Clear();
         iconDrawFonts.Clear();
-    }
-
-    private static FontAwesomeIcon Icon(ToolbarAction action) => action switch {
-        ToolbarAction.Parent => FontAwesomeIcon.ArrowUp,
-        ToolbarAction.Layers => FontAwesomeIcon.LayerGroup,
-        ToolbarAction.Follow => FontAwesomeIcon.LocationArrow,
-        ToolbarAction.CenterPlayer => FontAwesomeIcon.ArrowsToCircle,
-        ToolbarAction.CenterMap => FontAwesomeIcon.MapMarked,
-        ToolbarAction.Search => FontAwesomeIcon.Search,
-        ToolbarAction.Settings => FontAwesomeIcon.Cog,
-        ToolbarAction.Close => FontAwesomeIcon.Times,
-        _ => throw new ArgumentOutOfRangeException(nameof(action)),
-    };
-
-    public override bool IconButton(ToolbarAction action, string id, string tooltip) =>
-        AtlasGuiTweaks.IconButton(Icon(action), id, tooltip);
-
-    public override float SettingsButtonWidth {
-        get {
-            using var font = Service.PluginInterface.UiBuilder.IconFontFixedWidthHandle.Push();
-            return ImGui.CalcTextSize(FontAwesomeIcon.Cog.ToIconString()).X + ImGui.GetStyle().FramePadding.X * 2.0f;
-        }
     }
 }

@@ -20,10 +20,9 @@ public partial class MapRenderer {
     }
 
     private unsafe void DrawStaticTextMarkers() {
-        var atlas = Rendering.MapDrawContext.Current.Config.IsAtlas;
         var agent = AgentMap.Instance();
         var count = agent->MapMarkerCount;
-        for (var pass = atlas ? 0 : 1; pass < 2; pass++) {
+        for (var pass = 0; pass < 2; pass++) {
             for (var index = 0; index < count; index++) {
                 ref var marker = ref agent->MapMarkers[index];
 
@@ -33,7 +32,7 @@ public partial class MapRenderer {
                     continue;
                 if (marker.MapMarker.SubtextOrientation is 0)
                     continue;
-                if (atlas && (marker.MapMarker.SubtextStyle is 1) != (pass == 0))
+                if ((marker.MapMarker.SubtextStyle is 1) != (pass == 0))
                     continue;
 
                 marker.Draw(DrawPosition, Scale);

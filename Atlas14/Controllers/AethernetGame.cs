@@ -44,7 +44,7 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
     private static bool BetweenAreas => Service.Condition[ConditionFlag.BetweenAreas]
         || Service.Condition[ConditionFlag.BetweenAreas51];
     private static bool PadMode => UIModule.Instance() == null || UIModule.Instance()->IsPadModeEnabled();
-    private bool Enabled => !disposed && enabled() && System.SystemConfig.IsAtlas && Service.ClientState.IsLoggedIn;
+    private bool Enabled => !disposed && enabled() && Service.ClientState.IsLoggedIn;
 
     public AethernetGame(Func<bool> enabled, Func<bool> canPresent, Func<IEnumerable<PlaceEntry>> places) {
         this.enabled = enabled ?? throw new ArgumentNullException(nameof(enabled));
@@ -232,7 +232,7 @@ public sealed unsafe class AethernetGame : IAethernetSource, IAethernetTravel, I
         var eligible = !state.Released && present && addon != null && addon->IsReady && addon->RootNode != null
             && !betweenAreas && TryRead(out entries, out current, out why);
         if (!eligible)
-            Trace($"not eligible: enabled={on} isAtlas={System.SystemConfig.IsAtlas} pvp={pvp} pad={pad} present={present}"
+            Trace($"not eligible: enabled={on} pvp={pvp} pad={pad} present={present}"
                 + $" released={state.Released} ready={addon != null && addon->IsReady} betweenAreas={betweenAreas} read={why}");
         else Trace($"eligible, {entries.Length} entries, current {current}");
         var wasOpen = state.Open;

@@ -17,7 +17,7 @@ public sealed class SubZoneBanner {
             return;
         var old = Location;
         Location = location;
-        if (!config.IsAtlas || !config.SubZoneBanner || location is null || location.MapId == 0 || now < lastTime) {
+        if (!config.SubZoneBanner || location is null || location.MapId == 0 || now < lastTime) {
             began = double.NegativeInfinity;
             Opacity = 0;
             Text = Zone = "";

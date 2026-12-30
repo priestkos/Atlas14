@@ -93,7 +93,7 @@ public partial class MapRenderer {
                 + DrawHelpers.GetMapCenterOffsetVector()) * Scale;
             if (position.X < 0 || position.Y < 0 || position.X > 2048 * Scale || position.Y > 2048 * Scale) continue;
             var center = ImGui.GetWindowPos() + DrawPosition + position;
-            var extent = new Vector2((context.Config.IsAtlas && engaged ? 10 : 5) * context.GlobalScale);
+            var extent = new Vector2((engaged ? 10 : 5) * context.GlobalScale);
             if (!ImGui.IsRectVisible(center - extent, center + extent) || !MapShape.Contains(center)
                 || !MapShape.ContainsSymbol(center, extent)) continue;
             var native = (GameObject*)npc.Address;
@@ -120,7 +120,7 @@ public partial class MapRenderer {
     private static bool IsEnemy(IBattleNpc npc, Vector3 from) => EnemyMarkers.IsVisibleEnemy(npc.IsTargetable,
         npc.BattleNpcKind == BattleNpcSubKind.Combatant, (npc.StatusFlags & StatusFlags.Hostile) != 0,
         npc.CurrentHp, Vector3.DistanceSquared(npc.Position, from),
-        System.SystemConfig.IsAtlas && GameObjectMarkers.IsDummy(npc.NameId));
+        GameObjectMarkers.IsDummy(npc.NameId));
 
     private void DrawEnemyTooltip() {
         var context = MapDrawContext.Current;
@@ -128,7 +128,7 @@ public partial class MapRenderer {
             || !System.SystemConfig.ShowEnemies || context.IsPvP || context.ReportCapture
             || context.QuestLog.InputActive || context.HoverCardFrame == ImGui.GetFrameCount()
             || !ImGui.IsWindowHovered() || ImGui.IsAnyItemHovered()) return;
-        if (context.Config.IsAtlas && context.Config.HoverCardStyle == 0) {
+        if (context.Config.HoverCardStyle == 0) {
             HoverCardDrawing.Draw("enemy:" + npc.EntityId, npc.Name.ToString(),
                 EnemyMarkers.Details(npc.Level, hoveredQuest, hoveredFate, hoveredHunting), MarkerCategory.Poi);
             return;

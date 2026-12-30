@@ -28,9 +28,7 @@ public sealed class ViewportMotion {
     public float LastStep { get; private set; }
     public bool HasAdvanced(long frameId) => frame == frameId;
 
-    private static float Minimum(MapDrawingConfig c, Vector2 size, Vector2 texture) => c.IsAtlas
-        ? ViewportMath.Limits(c, size, texture).Minimum : c.ClampToMap ? ViewportMath.MinimumScale(size, texture, false)
-        : 0;
+    private static float Minimum(MapDrawingConfig c, Vector2 size, Vector2 texture) => ViewportMath.Limits(c, size, texture).Minimum;
     private float Resolve(MapDrawingConfig c, Vector2 size, Vector2 texture, float scale, float minimum) =>
         ViewportMath.Constrain(c, size, texture, Zoom.Resolve(size, scale, c.ScaleWithFrame, minimum),
             Vector2.Zero).Scale;
@@ -154,12 +152,7 @@ public sealed class ViewportMotion {
             CancelPan();
         if (!interacting && PanVelocity != Vector2.Zero)
             gliding = true;
-        var returnEnabled = config.IsAtlas && config.FollowReturnToPlayer;
-        if (!config.IsAtlas) {
-            Cancel();
-            offset = ClampOffset(config, size, texture, scale, offset);
-            return;
-        }
+        var returnEnabled = config.FollowReturnToPlayer;
 
         var before = offset;
         var previousState = Follow.State;

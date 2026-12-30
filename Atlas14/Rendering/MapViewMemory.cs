@@ -67,7 +67,7 @@ public sealed class MapViewMemory {
 
     public bool Capture(MapDrawingConfig config, uint mapId, float scale, Vector2 offset, Vector2 frame,
         bool manual = true, Vector2 texture = default, ulong mapKey = 0, long session = 0) {
-        if (!config.IsAtlas || (!config.RememberMapView && !config.RememberMapLens) || mapId == 0
+        if ((!config.RememberMapView && !config.RememberMapLens) || mapId == 0
             || (!manual && !config.RememberMapLens) || frame.X <= 1 || frame.Y <= 1 || !float.IsFinite(scale)
             || scale is < .001f or > 100 || !float.IsFinite(offset.X) || !float.IsFinite(offset.Y))
             return false;

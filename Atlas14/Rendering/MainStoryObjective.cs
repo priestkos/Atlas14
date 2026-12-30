@@ -23,10 +23,6 @@ public sealed class MainStoryObjective {
     public int OnMap { get; private set; }
     public void Show(MapRendererFrame renderer, IEnumerable<PlaceEntry> entries, PlaceSearchContext search) {
         var context = MapDrawContext.Current;
-        if (!context.Config.IsAtlas) {
-            Message = "Main story Spotlight is available in Atlas14 style.";
-            return;
-        }
         var objectives = entries.Concat(context.MarkerTargets.Entries).Where(IsObjective).ToArray();
         OnMap = objectives.Count(p => p.MapId == renderer.ViewedMapId);
         Target = Select(objectives, renderer.ViewedMapId, search.Player);

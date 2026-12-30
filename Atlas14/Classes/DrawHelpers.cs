@@ -15,7 +15,6 @@ public static partial class DrawHelpers {
             return;
 
         var context = MapDrawContext.Current;
-        // Icon settings apply in both looks, as they did in Mappy
         IconOverridesSeen.Note(marker.IconId);
         marker.Override = IconOverrides.Find(context.Config.IconOverrides, marker.IconId);
         if (IconOverrides.Hides(marker.Override, marker.IsFlag || marker.IsTarget))
@@ -24,20 +23,18 @@ public static partial class DrawHelpers {
         context.Pvp.BeginFrame(context.IsPvP, ImGui.GetFrameCount());
         if (!context.Pvp.Consider(marker))
             return;
-        if (context.Config.IsAtlas) {
-            marker.IconId = RemapIcon(marker);
-            marker.IsSpotlighted = context.Spotlight?.Matches(marker) == true;
-            context.Visibility.BeginFrame(context);
-            if (!context.PrepareMarker(marker) && context.Spotlight?.Matches(marker) != true)
-                return;
-            context.Visibility.Count(marker);
-            if (!context.IsPvP || !PvpMapPolicy.IsPlayer(marker)) {
-                context.EdgePointers.Observe(marker);
-                context.MarkerTargets.Observe(marker);
-            }
+        marker.IconId = RemapIcon(marker);
+        marker.IsSpotlighted = context.Spotlight?.Matches(marker) == true;
+        context.Visibility.BeginFrame(context);
+        if (!context.PrepareMarker(marker) && context.Spotlight?.Matches(marker) != true)
+            return;
+        context.Visibility.Count(marker);
+        if (!context.IsPvP || !PvpMapPolicy.IsPlayer(marker)) {
+            context.EdgePointers.Observe(marker);
+            context.MarkerTargets.Observe(marker);
         }
 
-        if ((!context.Config.IsAtlas || !ZoneAreaStyle.IsZoneArea(marker))
+        if (!ZoneAreaStyle.IsZoneArea(marker)
             && !MapShape.Contains(marker.Position + marker.Offset + ImGui.GetWindowPos()))
             return;
 
@@ -45,22 +42,16 @@ public static partial class DrawHelpers {
             || marker.Position.Y > 2048.0f * marker.Scale)
             return;
 
-        marker.IconId = RemapIcon(marker, includeClassic: true);
-
         if (DebugMode)
             PrepareDebugMarker(marker);
 
-        if (!context.Config.IsAtlas && !context.PrepareMarker(marker))
-            return;
-        if (context.Config.IsAtlas) {
-            var center = marker.Position + marker.Offset + ImGui.GetWindowPos();
-            var half = ZoneAreaStyle.IsZoneArea(marker) ? ZoneAreaStyle.TargetHalf(context) : MarkerVisual.HalfSize(marker);
-            marker.IsHovered = !context.QuestLog.InputActive
-                && ImGui.IsMouseHoveringRect(center - half, center + half, false) && ImGui.IsWindowHovered();
-        }
+        var center = marker.Position + marker.Offset + ImGui.GetWindowPos();
+        var half = ZoneAreaStyle.IsZoneArea(marker) ? ZoneAreaStyle.TargetHalf(context) : MarkerVisual.HalfSize(marker);
+        marker.IsHovered = !context.QuestLog.InputActive
+            && ImGui.IsMouseHoveringRect(center - half, center + half, false) && ImGui.IsWindowHovered();
         context.Motion.Observe(marker);
 
-        if (context.Config.IsAtlas && context.Visibility.Visual(marker).X <= .001f)
+        if (context.Visibility.Visual(marker).X <= .001f)
             return;
 
         if (context.Markers.Enqueue(marker))
@@ -73,8 +64,8 @@ public static partial class DrawHelpers {
         marker.PrimaryText = () => $"[Debug] IconId: {marker.IconId}";
     }
 
-    internal static uint RemapIcon(MarkerInfo marker, bool includeClassic = false) => marker.IconId switch {
-        >= 60483 and <= 60494 when includeClassic && !MapDrawContext.Current.Config.IsAtlas || marker.IsObjective
+    internal static uint RemapIcon(MarkerInfo marker) => marker.IconId switch {
+        >= 60483 and <= 60494 when marker.IsObjective
             || marker.ObjectiveId is > 0 || marker.MarkerType is MarkerType.Fate or MarkerType.Stellar => QuestionMarkIcon,
         60091 => 61731,
         _ => marker.IconId,
@@ -95,7 +86,7 @@ public static partial class DrawHelpers {
         if (marker.IsFlag)
             alpha *= MapDrawContext.Current.FlagArrival.FlagAlpha;
         alpha *= MapDrawContext.Current.Spotlight?.MarkerAlpha(marker) ?? 1;
-        if (MapDrawContext.Current.Config.IsAtlas && !marker.IsHovered)
+        if (!marker.IsHovered)
             alpha *= MarkerVisual.Opacity;
         if (alpha <= .001f)
             return;
@@ -129,9 +120,9 @@ public static partial class DrawHelpers {
         }
         AetheryteAttunementDrawing.Ring(marker);
         FateProgress.Draw(marker);
-        if (context.Config.IsAtlas && !MarkerVisual.UseFlatMarker(marker))
+        if (!MarkerVisual.UseFlatMarker(marker))
             ElevationArrow.DrawOnIcon(marker);
-        if (context.Config.IsAtlas && MarkerOrder.Tier(marker) > 0) {
+        if (MarkerOrder.Tier(marker) > 0) {
             var center = marker.Position + marker.Offset + ImGui.GetWindowPos();
             var half = MarkerVisual.HalfSize(marker) + new Vector2(context.GlobalScale);
             LabelLayout.Reserve(center - half, center + half);
@@ -167,29 +158,19 @@ public static partial class DrawHelpers {
     }
 
     private static void DrawRadiusCircle(MarkerInfo marker, Vector2 center, float radius) {
-        var fillColor = ImGui.GetColorU32(marker.RadiusColor with { W = MapDrawContext.Current.Config.AreaColor.W });
-        var radiusColor = ImGui.GetColorU32(
-            marker.RadiusOutlineColor with { W = MapDrawContext.Current.Config.AreaOutlineColor.W });
-
-        if (MapDrawContext.Current.Config.IsAtlas) {
-            var (fill, outline) = AreaCircleColours.Flat(marker, MapDrawContext.Current.Config);
-            fillColor = ImGui.GetColorU32(fill);
-            radiusColor = ImGui.GetColorU32(outline);
-            var list = ImGui.GetWindowDrawList();
-            var scale = MapDrawContext.Current.GlobalScale;
-            list.AddCircleFilled(center, radius, fillColor);
-            if (AreaCircleColours.IsQuest(marker)) {
-                list.AddCircle(center, radius, ImGui.GetColorU32(AreaCircleColours.Halo(outline)), 0,
-                    (AreaCircleColours.QuestOutlineWidth + 2 * AreaCircleColours.HaloExtra) * scale);
-                list.AddCircle(center, radius, radiusColor, 0, AreaCircleColours.QuestOutlineWidth * scale);
-            }
-            else
-                list.AddCircle(center, radius, radiusColor, 0, scale);
-            return;
+        var (fill, outline) = AreaCircleColours.Flat(marker, MapDrawContext.Current.Config);
+        var fillColor = ImGui.GetColorU32(fill);
+        var radiusColor = ImGui.GetColorU32(outline);
+        var list = ImGui.GetWindowDrawList();
+        var scale = MapDrawContext.Current.GlobalScale;
+        list.AddCircleFilled(center, radius, fillColor);
+        if (AreaCircleColours.IsQuest(marker)) {
+            list.AddCircle(center, radius, ImGui.GetColorU32(AreaCircleColours.Halo(outline)), 0,
+                (AreaCircleColours.QuestOutlineWidth + 2 * AreaCircleColours.HaloExtra) * scale);
+            list.AddCircle(center, radius, radiusColor, 0, AreaCircleColours.QuestOutlineWidth * scale);
         }
-
-        ImGui.GetWindowDrawList().AddCircleFilled(center, radius, fillColor);
-        ImGui.GetWindowDrawList().AddCircle(center, radius, radiusColor, 0, 3.0f);
+        else
+            list.AddCircle(center, radius, radiusColor, 0, scale);
     }
 
     private static bool DrawIcon(MarkerInfo marker) {
@@ -203,10 +184,7 @@ public static partial class DrawHelpers {
         }
 
         if (IsRegionIcon(marker.IconId)) {
-            if (!MapDrawContext.Current.Config.IsAtlas)
-                scale = marker.Scale;
-            else
-                scale = ViewportMath.SymbolScale(scale);
+            scale = ViewportMath.SymbolScale(scale);
             iconScale = 0.42f;
         }
 
@@ -220,7 +198,7 @@ public static partial class DrawHelpers {
         }
 
         DrawRadiusUnderlay(marker);
-        if (MapDrawContext.Current.Config.IsAtlas && !MapDrawContext.Current.IconPlated(marker.IconId)) {
+        if (!MapDrawContext.Current.IconPlated(marker.IconId)) {
             var list = ImGui.GetWindowDrawList();
             var step = MapDrawContext.Current.GlobalScale;
             var ink = ImGui.GetColorU32(new Vector4(0, 0, 0, .8f));

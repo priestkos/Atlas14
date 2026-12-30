@@ -63,19 +63,17 @@ public sealed class ChromeVisibility {
             Count(name);
             interacting = true;
         }
-        if (!double.IsFinite(lastActivity) || now < lastUpdate || interacting || !config.IsAtlas
+        if (!double.IsFinite(lastActivity) || now < lastUpdate || interacting
             || !config.AutoHideChrome || config.PinChrome)
             SetVisible(now);
         lastUpdate = now;
         var delay = Finite(config.ChromeIdleDelay, 1.2f, 0, 10);
         var duration = Finite(config.ChromeFadeDurationMs, 180, 0, 2000) / 1000;
-        if (config.IsAtlas) {
-            duration /= Finite(config.AnimationSpeed, 1, .5f, 1.5f);
-            if ((config.InterfaceAnimations == InterfaceAnimationMode.Off) || config.EffectiveInterfaceMotion == InterfaceAnimationMode.Off)
-                duration = 0;
-            else if (config.EffectiveInterfaceMotion == InterfaceAnimationMode.Reduced)
-                duration = MathF.Min(duration, .06f);
-        }
+        duration /= Finite(config.AnimationSpeed, 1, .5f, 1.5f);
+        if ((config.InterfaceAnimations == InterfaceAnimationMode.Off) || config.EffectiveInterfaceMotion == InterfaceAnimationMode.Off)
+            duration = 0;
+        else if (config.EffectiveInterfaceMotion == InterfaceAnimationMode.Reduced)
+            duration = MathF.Min(duration, .06f);
         var elapsed = now - lastActivity - delay;
         var t = elapsed <= 0 ? 0 : duration <= 0 ? 1 : (float)Math.Clamp(elapsed / duration, 0, 1);
         Progress = fixedProgress is { } value && float.IsFinite(value) ? Math.Clamp(value, 0, 1)
@@ -117,8 +115,7 @@ public sealed class ChromeVisibility {
 
     public float TitleAlpha(MapDrawingConfig config) => Alpha(config, config.ChromeTitleMinAlpha, .35f);
     public float ControlsAlpha(MapDrawingConfig config) => Alpha(config, config.ChromeControlsMinAlpha, 0);
-    private float Alpha(MapDrawingConfig config, float minimum, float fallback) => !config.IsAtlas
-        || !config.AutoHideChrome || config.PinChrome
+    private float Alpha(MapDrawingConfig config, float minimum, float fallback) => !config.AutoHideChrome || config.PinChrome
         ? 1 : Finite(minimum, fallback, 0, 1) + (1 - Finite(minimum, fallback, 0, 1)) * Progress;
     private static float Finite(float value, float fallback, float min, float max) =>
         Math.Clamp(float.IsFinite(value) ? value : fallback, min, max);

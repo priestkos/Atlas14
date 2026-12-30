@@ -16,7 +16,7 @@ public static class MapMarkerDataExtensions {
             return;
         var questObjective = marker.ObjectiveId != 0 && Rendering.MarkerRelevance.IsActive(marker.ObjectiveId);
         var elevation = Rendering.ElevationDirection.Level;
-        if (agent != null && marker.ObjectiveId != 0 && Rendering.MapDrawContext.Current.Config.IsAtlas
+        if (agent != null && marker.ObjectiveId != 0
             && Rendering.ElevationArrow.Applies(marker.ObjectiveId, agent->SelectedMapId, agent->CurrentMapId,
                 agent->SelectedTerritoryId, agent->CurrentTerritoryId)
             && Service.ObjectTable.LocalPlayer is { } player)

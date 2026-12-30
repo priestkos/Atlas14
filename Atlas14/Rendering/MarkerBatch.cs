@@ -49,7 +49,7 @@ public sealed class MarkerBatch {
         protectedCells.Clear();
         maximumProtectedHalfSize = Vector2.Zero;
         protectedSpacing = 64 * MapDrawContext.Current.GlobalScale;
-        Enabled = MapDrawContext.Current.Config.IsAtlas;
+        Enabled = true;
         collecting = Enabled;
     }
 

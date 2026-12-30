@@ -37,7 +37,7 @@ public static class AetherCurrentsGame {
         return AetherProgress.Build(sets, eobjs, levels);
     }
 
-    private static bool Available => System.SystemConfig.IsAtlas && Service.ClientState.IsLoggedIn
+    private static bool Available => Service.ClientState.IsLoggedIn
         && !Service.ClientState.IsPvP;
 
     private static unsafe bool Unlocked(uint currentId) =>

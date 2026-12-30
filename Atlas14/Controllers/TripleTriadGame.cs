@@ -59,7 +59,7 @@ internal static class TripleTriadGame {
         is { } quest && Service.UnlockState.IsQuestCompleted(quest);
 
     internal static unsafe Point[] Visible() {
-        if (!System.SystemConfig.IsAtlas || !System.SystemConfig.TripleTriadOpponents
+        if (!System.SystemConfig.TripleTriadOpponents
             || !Service.ClientState.IsLoggedIn || Service.ClientState.IsPvP || UIState.Instance() == null) {
             points = [];
             refreshed = long.MinValue;

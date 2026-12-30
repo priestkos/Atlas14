@@ -29,14 +29,4 @@ public sealed partial class SettingsLayout {
             MapDrawContext.Current.WindowPresets.ResetCurrent(config);
         return clicked;
     }
-
-    private bool DrawWindowGeometryClassic(SystemConfig config) {
-        if (!ImGui.CollapsingHeader(GeometryLabel, ImGuiTreeNodeFlags.DefaultOpen))
-            return false;
-        var clicked = ImGui.Button(ResetGeometryLabel);
-        if (clicked)
-            MapDrawContext.Current.WindowPresets.ResetCurrent(config);
-        ImGui.Spacing();
-        return clicked;
-    }
 }

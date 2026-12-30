@@ -54,7 +54,7 @@ public sealed partial class QuestLogGame : IQuestLogSource, IDisposable {
     }
 
     private unsafe void Update(IFramework framework) {
-        if (!Service.ClientState.IsLoggedIn || Service.ClientState.IsPvP || !System.SystemConfig.IsAtlas) {
+        if (!Service.ClientState.IsLoggedIn || Service.ClientState.IsPvP) {
             Clear();
             return;
         }
@@ -265,7 +265,7 @@ public sealed partial class QuestLogGame : IQuestLogSource, IDisposable {
     }
 
     public unsafe bool Show(QuestLogQuest quest) {
-        if (!System.SystemConfig.IsAtlas || Service.ClientState.IsPvP)
+        if (Service.ClientState.IsPvP)
             return false;
         var agent = AgentMap.Instance();
         if (agent == null)

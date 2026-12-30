@@ -7,7 +7,7 @@ namespace Atlas14.Rendering;
 internal enum BenchmarkSection {
     Window, Texture, CollectMarkers, MarkerFlush, MapLabels, TextMeasure, TextDraw,
     QuestPrepare, QuestList, QuestRow, QuestSummary, ItemTooltip, Search, Palette, Settings, Surface, HoverCard,
-    Stroke, Glass, Toolbar, Coordinates, LocationPrepare, MarkerDraw, MarkerTooltip, FontPush, FontLookup, Label,
+    Stroke, Toolbar, Coordinates, LocationPrepare, MarkerDraw, MarkerTooltip, FontPush, FontLookup, Label,
     HoverText, HoverQueue, PaletteFind, PaletteBrowse, PaletteNearby, PaletteRows, Enemies, StaticMarkers, DynamicMarkers, GameObjects, GroupMembers, OtherMarkers, PlayerArrow, MapImage, PaletteOpen,
 }
 

@@ -8,7 +8,7 @@ public unsafe partial class MapRenderer {
     public void InteractWithViewport(bool drag = false) => frame.InteractWithViewport(drag);
     public void PanViewport(Vector2 delta) => frame.PanViewport(delta);
     public string TakeMotionDiagnostics() => frame.TakeMotionDiagnostics() + " " + HeadingDiagnostics()
-        + (System.SystemConfig.IsAtlas ? " " + terrainTrace.Describe() : "");
+        + " " + terrainTrace.Describe();
     public void PingTexturePosition(Vector2 position) => frame.PingTexturePosition(position);
     public void LocatePlayer() {
         if (Service.ObjectTable.LocalPlayer is not { } player)

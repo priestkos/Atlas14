@@ -20,7 +20,7 @@ public sealed partial class PaletteOverlay {
     public void Draw(MapDrawingConfig config) {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.Palette);
         ConfirmationCenter = default;
-        if (!config.IsAtlas || !config.Palette)
+        if (!config.Palette)
             return;
         var alpha = UiMotion.Visibility(ImGui.GetID("##palette-motion"), IsOpen);
         if (alpha <= .001f && !IsOpen)

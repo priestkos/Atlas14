@@ -3,6 +3,7 @@ using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
 
 namespace Atlas14.Windows;
 
@@ -15,18 +16,15 @@ public sealed partial class SettingsLayout {
         config.Markers ??= new MarkerSettings();
         var scale = SettingsTheme.Scale;
         var changed = false;
-        var searchingNav = SelectedTab != TweaksTab && !string.IsNullOrWhiteSpace(Search);
-        for (var i = 0; i < Tabs.Length; i++) {
-            if (!TextTab(Tabs[i], !searchingNav && SelectedTab == i, i == 0, scale))
-                continue;
-            SelectTab(i);
+        var next = DrawNavigation("##settings-tabs", Tabs, SelectedTab, ref lastTab, default, out var activated);
+        if (activated || next != SelectedTab) {
+            SelectTab(next);
             Search = "";
         }
-        ImGui.Separator();
         var filterTweaks = SelectedTab == TweaksTab;
         var searchFace = filterTweaks ? FieldFaces.Tweaks : FieldFaces.Settings;
-        if (TextField.Draw("##settings-search", ref Search, new(searchFace, Scale: scale)).Cleared)
-            Search = "";
+        var query = Search;
+        Search = TextField.Draw("##settings-search", ref query, new(searchFace, Scale: scale)).Cleared ? "" : query;
         ImGui.Spacing();
         var available = ImGui.GetContentRegionAvail();
 
@@ -57,7 +55,7 @@ public sealed partial class SettingsLayout {
             else
                 changed |= DrawTabPage(config, contentTab, drawExtension, resetExtension, scale);
             if (!found)
-                SettingsTheme.Helper("No settings match. Try another name or change the visual style.");
+                SettingsTheme.Helper("No settings match. Try another name.");
         }
         ImGui.EndChild();
         UiMotion.DrawTooltipTail();
@@ -76,7 +74,7 @@ public sealed partial class SettingsLayout {
                 continue;
             found = true;
             ImGui.PushID(section);
-            changed |= DrawPageHeader(config, SectionLabel(section), scale, false,
+            changed |= DrawPageHeader(config, SectionLabel(section), scale, false, SectionResetKey(section),
                 $"Reset all of {SectionLabel(section)} to defaults", out var reset);
             if (reset) {
                 Reset(config, section);
@@ -106,20 +104,34 @@ public sealed partial class SettingsLayout {
         var changed = false;
         var hasSubTabs = SubTabs[tab].Length > 0;
         ImGui.PushID(tab);
-        changed |= DrawPageHeader(config, Tabs[tab], scale, true,
-            hasSubTabs ? "Reset this page to defaults" : "Reset section to defaults", out var reset);
         var sub = EffectiveSubTab(tab);
+        var resetSub = hasSubTabs ? sub : -1;
+        var resetKey = PageResetKey(tab, resetSub);
+        if (lastResetPage != resetKey) {
+            DisarmReset();
+            lastResetPage = resetKey;
+        }
+        changed |= DrawPageHeader(config, Tabs[tab], scale, true, resetKey,
+            hasSubTabs ? $"Reset {SubTabs[tab][sub]} to defaults" : "Reset section to defaults", out var reset);
         if (hasSubTabs) {
             ImGui.Dummy(new Vector2(0, AtlasTheme.Grid * scale));
-            sub = DrawSubTabStrip(tab, sub, scale);
+            if (shownSubTabCount > 1) {
+                var next = DrawNavigation("##subtabs", SubTabs[tab], sub, ref lastSubTabs[tab],
+                    shownSubTabs.AsSpan(0, shownSubTabCount), out var activated);
+                if (activated || next != sub) {
+                    DisarmReset();
+                    reset = false;
+                    chosenSubTab[tab] = sub = next;
+                }
+            }
         }
-        if (reset) {
-            ResetPage(config, tab, hasSubTabs ? sub : -1, resetExtension);
+        if (reset && tab == SelectedTab) {
+            ResetPage(config, tab, resetSub, resetExtension);
             changed = true;
         }
         ImGui.Spacing();
         if (shownSubTabCount == 0)
-            SettingsTheme.Helper("Nothing here applies to the current visual style.");
+            SettingsTheme.Helper("No settings are available on this page.");
         if (tab == MapTab && sub == Sub.Filters)
             DrawFiltersIntro(config, scale);
         if (tab == MapTab && sub == Sub.Markers && ExtensionMatches(config, "Markers", "") && drawExtension is not null)
@@ -148,24 +160,41 @@ public sealed partial class SettingsLayout {
     private static bool IsHousekeeping(int tab, EntryGroup group) =>
         tab == AppearanceTab && group.Key is "Profiles";
 
-    private static readonly ArmedConfirm resetConfirm = new();
+    private readonly ArmedConfirm resetConfirm = new();
+    private string? lastResetPage;
+    private static string PageResetKey(int tab, int sub) => $"page:{tab}:{sub}";
+    private static string SectionResetKey(string section) => "section:" + section;
+    internal void DisarmReset() => resetConfirm.Clear();
 
     private bool DrawPageHeader(SystemConfig config, string title, float scale, bool advancedToggle,
-        string resetTip, out bool reset) {
+        string resetKey, string resetTip, out bool reset) {
         var changed = false;
         using (SettingsTheme.Font(14, ChromeFontRole.Title)) {
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(title);
         }
-        var resetX = MathF.Max(ImGui.GetCursorPosX(), ImGui.GetWindowWidth() - 40 * scale);
-        if (advancedToggle)
-            changed |= DrawAdvancedToggle(config, resetX,
-                ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + ImGui.GetScrollX(), scale);
-        ImGui.SameLine(resetX);
-        var resetKey = "reset:" + title;
+        var size = ImGui.GetFrameHeight();
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
+        if (advancedToggle) {
+            var required = SwitchWidth + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(AdvancedLabel).X;
+            if (ImGui.GetItemRectMax().X + gap + required + gap + size <= right)
+                ImGui.SameLine();
+            var shown = config.ShowAdvancedSettings;
+            ImGui.BeginGroup();
+            if (DrawSwitch("##show-advanced", AdvancedLabel, ref shown)) {
+                DisarmReset();
+                config.ShowAdvancedSettings = shown;
+                changed = true;
+            }
+            ImGui.EndGroup();
+            ChromeControls.Tooltip(AdvancedTip, scale: scale);
+        }
+        if (ImGui.GetItemRectMax().X + gap + size <= right)
+            ImGui.SameLine();
         var armed = resetConfirm.IsArmed(resetKey);
-        var resetClicked = ChromeControls.IconButton("##reset-section", armed ? AtlasIcons.Check : AtlasIcons.Repeat,
-            armed ? "Click again to confirm: " + resetTip : resetTip, new Vector2(36) * scale, scale);
+        var resetClicked = ChromeControls.IconButton("##reset-" + resetKey, armed ? AtlasIcons.Check : AtlasIcons.Repeat,
+            armed ? "Click again to confirm: " + resetTip : resetTip, new Vector2(size), scale);
         reset = resetClicked && resetConfirm.Click(resetKey);
         return changed;
     }
@@ -209,54 +238,44 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    private static bool TextTab(string label, bool current, bool first, float scale) {
-        var width = ImGui.CalcTextSize(label).X + 16 * scale;
-        var gap = ImGui.GetStyle().ItemSpacing.X;
-        if (!first && ImGui.GetItemRectMax().X + gap + width <= ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X)
-            ImGui.SameLine();
-        width = MathF.Min(width, MathF.Max(1, ImGui.GetContentRegionAvail().X));
-        var start = ImGui.GetCursorScreenPos();
-        var height = ImGui.GetFrameHeight();
-        ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(.5f));
-        ImGui.PushStyleColor(ImGuiCol.Text, current ? SectionHeader.SettingsGold : AtlasTheme.Primary);
-        var clicked = ImGui.Selectable(label, current, ImGuiSelectableFlags.None, new Vector2(width, height));
-        ImGui.PopStyleColor();
-        ImGui.PopStyleVar();
-        if (current) {
-            var edge = start + new Vector2(0, height);
-            ImGui.GetWindowDrawList().AddLine(edge, edge + new Vector2(width, 0),
-                ImGui.GetColorU32(SectionHeader.SettingsGold), 2 * scale);
-        }
-        return clicked;
-    }
+    private int? lastTab;
+    private readonly int?[] lastSubTabs = new int?[Tabs.Length];
 
-    private int DrawSubTabStrip(int tab, int selected, float scale) {
-        if (shownSubTabCount < 2)
+    // SetSelected takes effect on the next frame. The old visible item isn't a new choice.
+    private static int ResolveTab(int selected, bool requesting, int visible, int pressed) =>
+        pressed >= 0 ? pressed : requesting || visible < 0 ? selected : visible;
+
+    private static bool TabPressed() => ImGui.IsItemClicked() || (ImGui.IsWindowFocused()
+        && ImGui.IsItemVisible() && ImGui.IsItemFocused() &&
+        (ImGui.IsKeyPressed(ImGuiKey.Enter, false) || ImGui.IsKeyPressed(ImGuiKey.KeypadEnter, false)
+            || ImGui.IsKeyPressed(ImGuiKey.Space, false)));
+
+    private static int DrawNavigation(string id, string[] names, int selected, ref int? previous,
+        ReadOnlySpan<int> indices, out bool activated) {
+        activated = false;
+        using var bar = ImRaii.TabBar(id, ImGuiTabBarFlags.FittingPolicyScroll);
+        if (!bar)
             return selected;
-        ImGui.PushID("subtabs");
-        for (var i = 0; i < shownSubTabCount; i++) {
-            var sub = shownSubTabs[i];
-            if (TextTab(SubTabs[tab][sub], sub == selected, i == 0, scale))
-                chosenSubTab[tab] = selected = sub;
+        var requesting = previous != selected;
+        var visible = -1;
+        var pressed = -1;
+        for (var i = 0; i < (indices.IsEmpty ? names.Length : indices.Length); i++) {
+            var index = indices.IsEmpty ? i : indices[i];
+            var flags = requesting && index == selected ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+            if (ImGui.BeginTabItem(names[index], flags)) {
+                visible = index;
+                ImGui.EndTabItem();
+            }
+            if (TabPressed())
+                pressed = index;
         }
-        ImGui.PopID();
-        return selected;
+        activated = pressed >= 0;
+        var next = ResolveTab(selected, requesting, visible, pressed);
+        previous = pressed >= 0 && pressed != selected ? null : next;
+        return next;
     }
 
     private const string AdvancedLabel = "Show advanced";
-    private const string AdvancedTip = "Show every fine-tuning setting. Search always finds them, switched on or not.";
-
-    private bool DrawAdvancedToggle(SystemConfig config, float resetX, float titleEnd, float scale) {
-        var full = 44 * scale + ImGui.CalcTextSize(AdvancedLabel).X;
-        var labelled = resetX - 8 * scale - full >= titleEnd + 12 * scale;
-        var width = labelled ? full : 36 * scale;
-        var shown = config.ShowAdvancedSettings;
-        ImGui.SameLine(resetX - 8 * scale - width);
-        var changed = SettingsTheme.Toggle("##show-advanced", ref shown, labelled ? AdvancedLabel : null);
-        if (!labelled)
-            ChromeControls.Tooltip(AdvancedTip, scale: scale);
-        if (changed)
-            config.ShowAdvancedSettings = shown;
-        return changed;
-    }
+    private const string AdvancedTip = "Show fine-tuning settings. Search includes them even when this is off. "
+        + "Some settings depend on other options being enabled.";
 }

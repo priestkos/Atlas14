@@ -57,7 +57,7 @@ public unsafe class MapToolbar {
                     break;
                 }
             case ToolbarAction.Search: {
-                    if (System.SystemConfig.IsAtlas && System.SystemConfig.Palette) {
+                    if (System.SystemConfig.Palette) {
                         System.MapWindow.OpenPalette();
                         break;
                     }

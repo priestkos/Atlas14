@@ -42,7 +42,7 @@ internal sealed unsafe class CoordinateShareGame {
     public static void CopyPlayer() {
         var player = Service.ObjectTable.LocalPlayer;
         var agent = AgentMap.Instance();
-        if (!System.SystemConfig.IsAtlas || player == null || agent == null)
+        if (player == null || agent == null)
             return;
         var text = Text(agent->CurrentMapId, new(player.Position.X, player.Position.Z));
         if (text.Length > 0)
@@ -50,10 +50,6 @@ internal sealed unsafe class CoordinateShareGame {
     }
 
     private void Link(string[] args) {
-        if (!System.SystemConfig.IsAtlas) {
-            Chat.Print("[Atlas14] Map links are available in Atlas14 style.");
-            return;
-        }
         var agent = AgentMap.Instance();
         if (agent == null || !Service.ClientState.IsLoggedIn) {
             Chat.Print("[Atlas14] No map position is available.");

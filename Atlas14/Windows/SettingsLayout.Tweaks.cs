@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using Atlas14.Data;
@@ -38,61 +37,41 @@ public sealed partial class SettingsLayout {
             ImGui.Separator();
             foreach (var tweak in group) {
                 ImGui.PushID(tweak.Id);
-                if (ImGui.BeginTable("tweak", 3, ImGuiTableFlags.SizingStretchProp)) {
-                    ImGui.TableSetupColumn("Tweak", ImGuiTableColumnFlags.WidthStretch);
-                    ImGui.TableSetupColumn("Enabled", ImGuiTableColumnFlags.WidthFixed, 36 * s);
-                    ImGui.TableSetupColumn("Reset", ImGuiTableColumnFlags.WidthFixed, 36 * s);
-                    ImGui.TableNextRow();
-                    ImGui.TableNextColumn();
-                    var pos = ImGui.GetCursorScreenPos();
-                    var width = MathF.Max(1, ImGui.GetContentRegionAvail().X);
-                    var list = ImGui.GetWindowDrawList();
-                    AtlasIcons.Draw(list, pos + new Vector2(8, 10) * s, tweak.Icon, AtlasTheme.Secondary, 14 * s);
-                    ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 24 * s);
-                    var shownName = TweakEllipsis(tweak.Name, width - 24 * s);
-                    ImGui.TextUnformatted(shownName);
-                    if (shownName != tweak.Name && ImGui.IsItemHovered())
-                        UiMotion.TooltipText(tweak.Name, scale: SettingsTheme.Scale);
-                    using (SettingsTheme.Font(12)) {
-                        var shownDescription = TweakEllipsis(tweak.Description, width);
-                        ImGui.TextColored(AtlasTheme.Secondary, shownDescription);
-                        if (shownDescription != tweak.Description && ImGui.IsItemHovered())
-                            UiMotion.TooltipText(tweak.Description, scale: SettingsTheme.Scale);
-                        if (tweak.IntegrationNote is { } note) {
-                            var shownNote = TweakEllipsis(note, width);
-                            ImGui.TextColored(AtlasTheme.Secondary, shownNote);
-                            if (shownNote != note && ImGui.IsItemHovered())
-                                UiMotion.TooltipText(note, scale: SettingsTheme.Scale);
-                        }
-                    }
-                    if (tweak.ConfigureSection is not null) {
-                        if (ChromeControls.TextButton("Configure  >", scale: config.IsAtlas ? s : null))
-                            ConfigureTweak(tweak, config);
-                    }
-                    if (Array.Exists(Entries, entry => entry.Path == tweak.ConfigPath)) {
-                        ImGui.EndTable();
-                        ImGui.PopID();
-                        continue;
-                    }
-                    ImGui.TableNextColumn();
+                var pos = ImGui.GetCursorScreenPos();
+                ImGui.Dummy(new Vector2(16 * s, ImGui.GetFrameHeight()));
+                AtlasIcons.Draw(ImGui.GetWindowDrawList(), pos + new Vector2(8 * s, ImGui.GetFrameHeight() / 2),
+                    tweak.Icon, AtlasTheme.Secondary, 14 * s);
+                ImGui.SameLine();
+                var linked = Array.Exists(Entries, entry => entry.Path == tweak.ConfigPath);
+                if (linked) {
+                    ImGui.AlignTextToFramePadding();
+                    ImGui.PushTextWrapPos();
+                    ImGui.TextUnformatted(tweak.Name);
+                    ImGui.PopTextWrapPos();
+                }
+                else {
                     var value = tweak.Get(config);
                     ImGui.BeginDisabled(tweak.Locked);
-                    if (SettingsTheme.Toggle("##toggle", ref value)) {
+                    if (DrawSwitch("##toggle", tweak.Name, ref value) && !tweak.Locked) {
                         tweak.Set(config, value);
                         changed = true;
                     }
                     ImGui.EndDisabled();
-                    ImGui.TableNextColumn();
-                    if (tweak.IsModified(config)) {
-                        if (ChromeControls.IconButton("##reset", AtlasIcons.Repeat, "Reset " + tweak.Name,
-                            new Vector2(36) * s, s)) {
-                            tweak.Reset(config);
-                            changed = true;
-                        }
+                }
+                DrawHelperLine(tweak.Description);
+                if (tweak.IntegrationNote is { } note)
+                    DrawHelperLine(note);
+                if (tweak.ConfigureSection is not null && ChromeControls.TextButton("Configure", scale: s))
+                    ConfigureTweak(tweak, config);
+                if (!linked && tweak.IsModified(config)) {
+                    if (tweak.ConfigureSection is not null && ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X
+                        + ImGui.GetFrameHeight() <= ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X)
+                        ImGui.SameLine();
+                    if (ChromeControls.IconButton("##reset", AtlasIcons.Repeat, "Reset " + tweak.Name,
+                        new Vector2(ImGui.GetFrameHeight()), s)) {
+                        tweak.Reset(config);
+                        changed = true;
                     }
-                    else
-                        ImGui.Dummy(new Vector2(36) * s);
-                    ImGui.EndTable();
                 }
                 ImGui.PopID();
             }
@@ -105,10 +84,6 @@ public sealed partial class SettingsLayout {
             return;
         SelectedSection = Array.IndexOf(Sections, tweak.ConfigureSection);
         var group = tweak.ConfigureGroup ?? "";
-        if (config is { IsAtlas: false }) {
-            Search = group;
-            return;
-        }
         var entry = Array.Find(Entries, e => e.Path == tweak.ConfigPath);
         var home = entry is null ? Home(tweak.ConfigureSection, group) : Home(entry.Section, entry.Group);
         SelectTab(home.Tab, home.Sub);
@@ -117,17 +92,4 @@ public sealed partial class SettingsLayout {
             config.ShowAdvancedSettings = true;
     }
 
-    private static string TweakEllipsis(string text, float width) {
-        if (ImGui.CalcTextSize(text).X <= width)
-            return text;
-        const string ellipsis = "...";
-        var boundaries = StringInfo.ParseCombiningCharacters(text);
-        var length = boundaries.Length;
-        while (length > 0) {
-            var candidate = text[..boundaries[--length]] + ellipsis;
-            if (ImGui.CalcTextSize(candidate).X <= width)
-                return candidate;
-        }
-        return ImGui.CalcTextSize(ellipsis).X <= width ? ellipsis : "";
-    }
 }

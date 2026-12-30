@@ -11,7 +11,6 @@ namespace Atlas14;
 
 public sealed class Atlas14Plugin : IDalamudPlugin {
     private readonly Atlas14.Classes.ScreenshotCapture screenshotCapture;
-    private readonly Atlas14.Classes.GlassDiagnosticCommand glassDiagnosticCommand;
     private readonly Atlas14.Rendering.LensCommand lensCommand;
     private readonly Atlas14.Rendering.ReportLogBuffer reportLogs = new();
     private readonly Atlas14.Classes.ReportPluginLog reportLogger;
@@ -55,7 +54,6 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
         });
 
         screenshotCapture = new Atlas14.Classes.ScreenshotCapture();
-        glassDiagnosticCommand = new Atlas14.Classes.GlassDiagnosticCommand();
         lensCommand = new Atlas14.Rendering.LensCommand();
 
         System.FlagController = new FlagController();
@@ -83,10 +81,15 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
 
         System.CommandManager.RegisterCommand(new ToggleCommandHandler {
             BaseActivationPath = "/fatelist",
-            EnableDelegate = _ => System.WindowManager.OpenOrCreateUnique<FateListWindow>(WindowFlags.OpenImmediately
-                    | WindowFlags.RequireLoggedIn),
-            DisableDelegate = _ => System.WindowManager.GetWindow<FateListWindow>()?.Close(),
-            ToggleDelegate = _ => System.WindowManager.GetWindow<FateListWindow>()?.UnCollapseOrToggle(),
+            EnableDelegate = _ => System.MapWindow.OpenFateList(),
+            DisableDelegate = _ => Rendering.MapDrawContext.Current.Fates.Close(),
+            ToggleDelegate = _ => {
+                var panel = Rendering.MapDrawContext.Current.Fates;
+                if (panel.OpenOrRequested)
+                    panel.Close();
+                else
+                    System.MapWindow.OpenFateList();
+            },
         });
 
         System.CommandManager.RegisterCommand(new ToggleCommandHandler {
@@ -158,7 +161,6 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
         Release("probe command", probeCommand.Dispose);
         Release("report command", reportCommand.Dispose);
         Release("screenshot capture", screenshotCapture.Dispose);
-        Release("glass command", glassDiagnosticCommand.Dispose);
         Release("lens command", lensCommand.Dispose);
         Release("zone switch", () => {
             System.ZoneSwitchController?.Dispose();

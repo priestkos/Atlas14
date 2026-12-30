@@ -11,6 +11,8 @@ internal sealed partial class DalamudMapDrawContext {
     private readonly FontAtlasBudget geistBudget = new(FontAtlasBudget.MaximumTextHandles,
         FontAtlasBudget.MaximumArea / 2);
 
+    private readonly FontAtlasBudget fontBudget = new();
+    private readonly global::System.Collections.Generic.Dictionary<(int Choice, int Size), IFontHandle> textHandles = [];
     private readonly global::System.Collections.Generic.Dictionary<IFontHandle, TextFont> textDrawFonts = [];
 
     private DefaultTextFont? defaultText;
@@ -83,19 +85,7 @@ internal sealed partial class DalamudMapDrawContext {
 
     public override IDisposable PushDefaultTextFont() => DefaultText.Push();
 
-    public override IDrawFont? GetTitleFont(int choice, float size) {
-        if (Config.IsAtlas)
-            return GetChromeFont(size, ChromeFontRole.Body);
-        try {
-            var handle = GetNativeTitleFont(choice, size);
-            return handle is { Available: true } ? new Font(handle) : null;
-        }
-        catch (Exception error) { LogFontFailure(error); return null; }
-    }
-
     public override IDrawFont? GetChromeFont(float size, ChromeFontRole role) {
-        if (!Config.IsAtlas)
-            return null;
         try {
             return GetChromeFontCore(size);
         }
@@ -119,11 +109,11 @@ internal sealed partial class DalamudMapDrawContext {
     internal override void PrepareSettingsFont(int choice) {
         choice = SettingsFaces.Normalize(choice);
         if (choice == settingsFace) return;
-        foreach (var key in new global::System.Collections.Generic.List<(int Choice, int Size)>(titleFonts.Keys)) {
+        foreach (var key in new global::System.Collections.Generic.List<(int Choice, int Size)>(textHandles.Keys)) {
             if (key.Choice != 11) continue;
-            var handle = titleFonts[key];
+            var handle = textHandles[key];
             textDrawFonts.Remove(handle);
-            titleFonts.Remove(key);
+            textHandles.Remove(key);
             try { handle.Dispose(); }
             catch (Exception error) { LogFontFailure(error); }
         }
@@ -135,11 +125,11 @@ internal sealed partial class DalamudMapDrawContext {
         var pixels = TextDrawing.PixelSize(size);
         var key = (SettingsTypography ? 11 : 10, pixels);
         var budget = SettingsTypography ? settingsBudget : geistBudget;
-        if (!titleFonts.TryGetValue(key, out var handle)) {
+        if (!textHandles.TryGetValue(key, out var handle)) {
             if (!budget.Reserve(key.Item1, pixels, FontAtlasBudget.TextGlyphs)) {
                 IFontHandle? nearest = null;
                 var gap = int.MaxValue;
-                foreach (var pair in titleFonts)
+                foreach (var pair in textHandles)
                     if (pair.Key.Item1 == key.Item1 && Math.Abs(pair.Key.Item2 - pixels) < gap) {
                         gap = Math.Abs(pair.Key.Item2 - pixels);
                         nearest = pair.Value;
@@ -147,7 +137,7 @@ internal sealed partial class DalamudMapDrawContext {
                 return nearest is null ? DefaultText : GuardText(nearest, gap == int.MaxValue ? 0 : pixels);
             }
             handle = CreateTextFont(pixels, SettingsTypography ? settingsFace : null);
-            titleFonts[key] = handle;
+            textHandles[key] = handle;
         }
         return GuardText(handle, pixels);
     }
@@ -194,16 +184,15 @@ internal sealed partial class DalamudMapDrawContext {
         message.Append($" settings={SettingsFaces.FileName(settingsFace)} settingsHandles={settingsBudget.Count}/{FontAtlasBudget.MaximumTextHandles}"
             + $" settingsArea={settingsBudget.EstimatedArea} settingsDenied={settingsBudget.Denied}");
         message.Append($" handles={geistBudget.Count}/{FontAtlasBudget.MaximumTextHandles} "
-            + $"allOwnedHandles={titleFonts.Count + iconFonts.Count} "
+            + $"allOwnedHandles={textHandles.Count + iconFonts.Count} "
             + $"estimatedArea={totalArea}/{FontAtlasBudget.MaximumArea}px "
             + $"textArea={geistBudget.EstimatedArea} iconArea={iconArea} "
             + $"budgetWarning={geistBudget.Denied > 0 || settingsBudget.Denied > 0 || totalArea > FontAtlasBudget.MaximumArea / 2} "
-            + $"denied={geistBudget.Denied} iconLegacyDenied={fontBudget.Denied} "
+            + $"denied={geistBudget.Denied} iconDenied={fontBudget.Denied} "
             + $"defaultFallbacks={defaultFallbacks} oversample={textOversample}x1 pixelSnapH={textSnap} resetOnSettingsFaceChange=true");
-        foreach (var pair in titleFonts) {
+        foreach (var pair in textHandles) {
             textDrawFonts.TryGetValue(pair.Value, out var font);
-            var ranges = pair.Key.Choice == 1 ? "legacy" : pair.Key.Choice is >= 2 and <= 5 ? "game-bitmap"
-                : "0020-00FF,0300-03FF,2000-206F,221E,2502,2523,2528,2573,E0BE-E0BF";
+            const string ranges = "0020-00FF,0300-03FF,2000-206F,221E,2502,2523,2528,2573,E0BE-E0BF";
             message.Append($"; text({pair.Key.Choice},{pair.Key.Size}) built={pair.Value.Available} "
                 + $"loadError={pair.Value.LoadException?.GetType().Name ?? "none"} ranges={ranges} "
                 + $"validity={font?.Validity ?? "not-checked"} fallbacks={font?.Fallbacks ?? 0}");

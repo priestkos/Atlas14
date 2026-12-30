@@ -43,7 +43,7 @@ public sealed partial class QuestLogPanel {
         IsOpen = true;
     }
     public bool OpenQuest(uint rowId) {
-        if (presentation.Find(rowId) is not { } quest || !MapDrawContext.Current.Config.IsAtlas || suspended)
+        if (presentation.Find(rowId) is not { } quest || suspended)
             return false;
         OpenFromJournal();
         HideSearch();
@@ -67,7 +67,7 @@ public sealed partial class QuestLogPanel {
     public bool IsOpen { get; private set; }
     public bool PointerOver { get; private set; }
     public bool InputActive { get; private set; }
-    public bool CapturesKeyboard => !suspended && MapDrawContext.Current.Config.IsAtlas
+    public bool CapturesKeyboard => !suspended
         && !MapDrawContext.Current.IsPvP && (keyboard && (PointerOver || searchOpen) || swallowEscape);
     public QuestLogLayout Layout { get; private set; }
     public Vector4 Bounds => suspended ? Vector4.Zero : Layout.Panel;
@@ -88,7 +88,7 @@ public sealed partial class QuestLogPanel {
 
     public void OnOpen(MapDrawingConfig config) {
         initialized = true;
-        IsOpen = config.IsAtlas && (requestedOpen || config.QuestLogPinned || config.QuestLogOpenWithMap);
+        IsOpen = (requestedOpen || config.QuestLogPinned || config.QuestLogOpenWithMap);
         requestedOpen = false;
         keyboard = gesture = swallowEscape = focusSearch = false;
         searchOpen = false;
@@ -130,7 +130,7 @@ public sealed partial class QuestLogPanel {
         var context = MapDrawContext.Current;
         if (!initialized)
             OnOpen(host.Config);
-        if (!host.Config.IsAtlas || context.IsPvP || context.QuestLogSource == null) {
+        if (context.IsPvP || context.QuestLogSource == null) {
             OnClose();
             return;
         }
@@ -210,7 +210,7 @@ public sealed partial class QuestLogPanel {
         SearchBounds = ListBounds = ProgressBounds = PinToggleBounds = Vector4.Zero;
         ScenarioRimQuestId = 0;
         ScenarioRimOpacity = 0;
-        if (!host.Config.IsAtlas || context.IsPvP || source == null || suspended)
+        if (context.IsPvP || source == null || suspended)
             return;
         var s = AtlasTheme.ChromeScale;
         Layout = Layout.AvoidChrome(MapToolbarDrawing.LastBounds, MapWindowDrawing.TitleBounds,
@@ -717,7 +717,7 @@ public sealed partial class QuestLogPanel {
         ImGui.BeginChild("##quest-log", size, false, flags | ImGuiWindowFlags.AlwaysUseWindowPadding);
 
     public void DrawMarkerHover(Atlas14.Classes.MarkerInfo marker) {
-        if (!MapDrawContext.Current.Config.IsAtlas || !IsOpen || HoveredQuestId == 0
+        if (!IsOpen || HoveredQuestId == 0
             || marker.ObjectiveId is not { } id || (id < 65536 ? id + 65536 : id) != HoveredQuestId)
             return;
         var center = marker.Position + marker.Offset + ImGui.GetWindowPos();

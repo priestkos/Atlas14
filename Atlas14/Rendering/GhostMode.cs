@@ -34,7 +34,7 @@ public sealed class GhostMode {
             stationarySince = double.NaN;
         else if (double.IsNaN(stationarySince))
             stationarySince = now;
-        var enabled = config.IsAtlas && config.GhostMode;
+        var enabled = config.GhostMode;
         var delay = float.IsFinite(config.GhostRestoreDelay) ? Math.Clamp(config.GhostRestoreDelay, 0, 10) : .6f;
         var recentlyMoving = moving || ClickThrough && now - stationarySince < delay;
         var ghost = enabled && recentlyMoving && !hovered && !focused && !blocked && !interacting && now >= awakeUntil;

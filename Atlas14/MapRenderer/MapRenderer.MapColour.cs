@@ -22,7 +22,7 @@ public unsafe partial class MapRenderer {
     private void DrawColouredMapImage(IDalamudTextureWrap original, string source, Func<MapColourPixels> load) {
         var coloured = ColourFor(mapColours, source, original, load, out var pending);
         var tint = coloured is null ? default : new DrawTexture(coloured.Handle, coloured.Size);
-        var image = MapTerrain.Display(new(original.Handle, original.Size), tint, pending, System.SystemConfig.IsAtlas);
+        var image = MapTerrain.Display(new(original.Handle, original.Size), tint);
         terrainTrace.Display(original.Size, image, tint, pending);
         if (image.Handle != default)
             frame.DrawMapImage(image);

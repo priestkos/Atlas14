@@ -80,7 +80,7 @@ internal static class FrameMaterialDrawing {
     }
 
     internal static void DrawStroke(ImDrawListPtr list, Vector2 min, Vector2 max, float radius, float width,
-        Vector4 color, MapDrawingConfig? conic = null, bool topHighlight = false) {
+        Vector4 color, MapDrawingConfig? conic = null) {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.Stroke);
         var shortSide = MathF.Min(max.X - min.X, max.Y - min.Y);
         if (shortSide <= 2 || width <= 0)
@@ -91,7 +91,6 @@ internal static class FrameMaterialDrawing {
             return;
         var shape = StrokeShapeFor(min, max, radius, width, inset, conic is not null);
         var count = shape.Points.Length;
-        var center = (min + max) / 2;
         var angle = conic is null ? 0
             : (float)((conic.RingAngle + (conic.RingRotate ? ImGui.GetTime() * conic.RingRotationSpeed : 0)) % 360)
                 * MathF.PI / 180;
@@ -114,8 +113,6 @@ internal static class FrameMaterialDrawing {
                     Math.Clamp(conic.RingIntensity, 0, 1));
                 tint = Mix(tint, new Vector4(highlight, conic.RingAccentColor.W), sweep);
             }
-            if (topHighlight)
-                tint.W *= MathF.Pow(MathF.Max(0, -Vector2.Normalize(normal).Y), 2);
             tint.W *= MathF.Min(width, 1);
             var packed = ImGui.GetColorU32(tint);
             var clear = packed & 0x00FFFFFFu;
@@ -138,52 +135,5 @@ internal static class FrameMaterialDrawing {
                 list.PrimWriteIdx((ushort)(a + 1));
             }
         }
-    }
-
-    internal static float GlassTint(MapDrawingConfig config) =>
-        Math.Clamp(float.IsFinite(config.GlassTintOpacity) ? config.GlassTintOpacity : .04f, 0, .08f);
-
-    internal static float GlassGrain(MapDrawingConfig config) => config.GlassGrain
-        ? Math.Clamp(float.IsFinite(config.GlassGrainIntensity) ? config.GlassGrainIntensity : .018f, 0, .04f) : 0;
-
-    internal static float GlassChromeOpacity(MapDrawingConfig config) {
-        var film = 1 - (1 - GlassTint(config)) * (1 - GlassGrain(config));
-        var limit = (76 / 255f - film) / (1 - film);
-        return Math.Clamp((1 - limit) / (1 - AtlasTheme.Surface.Z), .78f, 1);
-    }
-
-    internal static float GlassBackingOpacity(MapDrawingConfig config) {
-        var film = 1 - (1 - GlassTint(config)) * (1 - GlassGrain(config));
-        var limit = (39 / 255f - film) / (1 - film);
-        return Math.Clamp((1 - limit) / (1 - AtlasTheme.Surface.Z), .86f, 1);
-    }
-
-    internal static void DrawGlass(ImDrawListPtr list, Vector2 min, Vector2 max, float radius, float alpha) {
-        using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.Glass);
-        var context = MapDrawContext.Current;
-        var config = context.Config;
-        var scale = context.GlobalScale;
-        list.AddRectFilled(min, max, ImGui.GetColorU32(new Vector4(1, 1, 1, GlassTint(config) * alpha)), radius);
-        var grainIntensity = GlassGrain(config);
-        if (grainIntensity > 0) {
-            var center = (min + max) / 2;
-            var half = (max - min) / 2 - new Vector2(2 * scale);
-            var r = MathF.Max(0, MathF.Min(radius - 2 * scale, MathF.Min(half.X, half.Y)));
-            for (var y = 3 * scale; y < max.Y - min.Y - 3 * scale; y += 4 * scale)
-                for (var x = 3 * scale; x < max.X - min.X - 3 * scale; x += 4 * scale) {
-                    var point = min + new Vector2(x, y);
-                    var q = Vector2.Abs(point - center) - half + new Vector2(r);
-                    if (Vector2.Max(q, Vector2.Zero).Length() + MathF.Min(MathF.Max(q.X, q.Y), 0) > r)
-                        continue;
-                    var hash = unchecked((uint)(x / scale) * 374761393u + (uint)(y / scale) * 668265263u);
-                    hash = (hash ^ (hash >> 13)) * 1274126177u;
-                    var grain = new Vector4((hash & 1) == 0 ? Vector3.One : Vector3.Zero,
-                        grainIntensity * alpha * (.4f + .6f * (hash >> 24) / 255f));
-                    list.AddRectFilled(point, point + new Vector2(scale), ImGui.GetColorU32(grain));
-                }
-        }
-        DrawStroke(list, min, max, radius, scale, new Vector4(1, 1, 1, config.GlassHighlight * alpha));
-        DrawStroke(list, min + new Vector2(scale), max - new Vector2(scale), MathF.Max(0, radius - scale), scale,
-            new Vector4(1, 1, 1, config.GlassHighlight * alpha), topHighlight: true);
     }
 }

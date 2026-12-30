@@ -15,7 +15,7 @@ public sealed partial class PlaceIndexGame {
 
     public unsafe string WeatherHint {
         get {
-            if (!System.SystemConfig.IsAtlas || !System.SystemConfig.ShowWeather
+            if (!System.SystemConfig.ShowWeather
                 || !Service.ClientState.IsLoggedIn || Service.ClientState.IsPvP) return "";
             var territoryId = AgentMap.Instance()->SelectedTerritoryId;
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
