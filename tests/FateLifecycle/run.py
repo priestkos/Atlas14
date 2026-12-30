@@ -48,8 +48,9 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
     if 'JournalController' in plugin or '/journal' in plugin or (rendering.parent / 'Controllers/AddonJournalController.cs').exists():
         raise AssertionError('native journal integration still present')
     presets = (rendering.parent / 'Windows/SettingsPresets.cs').read_text(encoding='utf-8-sig')
-    if '["FollowPlayer"] = true' not in section(presets, 'new("Follow me"', 'new("Centre the map"'):
-        raise AssertionError('Follow me preset does not enable the preference')
+    entry = (rendering.parent / 'Windows/SettingsEntry.cs').read_text(encoding='utf-8-sig')
+    if '"FollowPlayer"' in presets or 'config.SetFollowPlayer((bool)value)' not in entry:
+        raise AssertionError('Follow preference must use its own editor, not a preset')
     (root / 'Follow.cs').write_text('using System.Numerics; namespace Atlas14.Rendering; '
         + section(follow, 'public enum FollowState', '    private Vector2 velocity,')
         + 'private Vector2 velocity, previousPlayer = default, movementAnchor;'

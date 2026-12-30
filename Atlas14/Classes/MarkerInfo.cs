@@ -24,7 +24,6 @@ public class MarkerInfo {
     public Action? OnRightClicked { get; set; }
     public Action? OnLeftClicked { get; set; }
     public bool IsDynamicMarker { get; init; }
-    public bool IsRelevant { get; set; } = true;
     public bool IsTarget { get; init; }
     public bool IsFlag { get; init; }
     public bool IsTracked { get; init; }

@@ -119,8 +119,6 @@ public partial class MapRenderer {
                 _ => Rendering.MarkerIconFamily.Auto,
             },
             IsTarget = targetId == obj.EntityId,
-            IsRelevant = targetId == obj.EntityId
-                || Vector3.DistanceSquared(obj.Position, player.Position) < 10000,
             IconId = iconId,
             PrimaryText = () => named ? obj.Name.ToString() : GetTooltipForGameObject(obj),
             SecondaryText = () => obj is IPlayerCharacter character

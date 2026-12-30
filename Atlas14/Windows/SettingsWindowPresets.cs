@@ -17,10 +17,10 @@ public static class SettingsWindowPresets {
             name = editing?.Name ?? "";
         }
         var width = MathF.Max(1, ImGui.GetContentRegionAvail().X);
-        ImGui.TextUnformatted("Open map at");
-        changed |= Choice("##window-open-at", settings, ref settings.OpenAt, "Last position (default)", width);
-        ImGui.TextUnformatted("In duties / instances");
-        changed |= Choice("##window-duty-at", settings, ref settings.DutyOpenAt, "Use Open map at (default)", width);
+        SettingsLayout.EditorLabel("Open map at", 260 * SettingsTheme.Scale);
+        changed |= Choice("##window-open-at", settings, ref settings.OpenAt, "Last position (default)");
+        SettingsLayout.EditorLabel("In duties / instances", 260 * SettingsTheme.Scale);
+        changed |= Choice("##window-duty-at", settings, ref settings.DutyOpenAt, "Use Open map at (default)");
         var first = true;
         foreach (var preset in settings.Presets) {
             ImGui.PushID(preset.Slot);
@@ -52,7 +52,7 @@ public static class SettingsWindowPresets {
                 editing = null;
             }
         }
-        if (SecondaryControls.Button("Reset window presets")) {
+        if (FamilyInput.ResetButton("##reset-window-presets", "Reset window presets", caption: true)) {
             changed |= SettingsUndo.ResetPresets(config, ImGui.GetTime(), controller);
             editing = null;
         }
@@ -61,9 +61,9 @@ public static class SettingsWindowPresets {
         return changed;
     }
 
-    private static bool Choice(string id, WindowPresetSettings settings, ref int slot, string fallback, float width) {
+    private static bool Choice(string id, WindowPresetSettings settings, ref int slot, string fallback) {
         var changed = false;
-        ImGui.SetNextItemWidth(width);
+        ImGui.SetNextItemWidth(MathF.Max(1, ImGui.GetContentRegionAvail().X));
         if (ImGui.BeginCombo(id, settings.Find(slot)?.Name ?? fallback)) {
             if (ChromeControls.Selectable(fallback, slot == 0, scale: SettingsTheme.Scale)) {
                 slot = 0;

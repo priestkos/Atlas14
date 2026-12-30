@@ -67,8 +67,7 @@ public sealed partial class SettingsLayout {
                     if (tweak.ConfigureSection is not null && ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X
                         + ImGui.GetFrameHeight() <= ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X)
                         ImGui.SameLine();
-                    if (ChromeControls.IconButton("##reset", AtlasIcons.Repeat, "Reset " + tweak.Name,
-                        new Vector2(ImGui.GetFrameHeight()), s)) {
+                    if (FamilyInput.ResetButton("##reset", "Reset " + tweak.Name)) {
                         tweak.Reset(config);
                         changed = true;
                     }
@@ -88,8 +87,6 @@ public sealed partial class SettingsLayout {
         var home = entry is null ? Home(tweak.ConfigureSection, group) : Home(entry.Section, entry.Group);
         SelectTab(home.Tab, home.Sub);
         Search = tweak.Locked ? group : "";
-        if (entry is { Advanced: true } && config is not null)
-            config.ShowAdvancedSettings = true;
     }
 
 }

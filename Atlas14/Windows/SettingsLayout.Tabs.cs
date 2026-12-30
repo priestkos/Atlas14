@@ -37,8 +37,6 @@ public sealed partial class SettingsLayout {
 
     private static readonly Dictionary<string, (int Tab, int Sub)> Homes = new(StringComparer.Ordinal) {
         ["Map/Viewport"] = (MapTab, Sub.View),
-        ["Map/Zoom"] = (MapTab, Sub.View),
-        ["Map/On open"] = (MapTab, Sub.View),
         ["Map/Zone changes"] = (MapTab, Sub.View),
         ["Map/Map links"] = (MapTab, Sub.View),
         ["Map/Map labels"] = (MapTab, Sub.View),

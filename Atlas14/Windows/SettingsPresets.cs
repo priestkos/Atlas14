@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
@@ -29,7 +28,7 @@ public static class SettingsPresets {
     };
 
     private static SettingsPresetDefinition MarkerColour(string path, string label, Vector4 normal) =>
-        new(path, "Markers", "Marker colours and size", label, "Special colours win. Custom picker is under Advanced.", [
+        new(path, "Markers", "Marker colours and size", label, "Special colours win. Use the colour picker below for a custom shade.", [
             new("Default", new() { [path] = normal }),
             new("Sky", new() { [path] = new Vector4(.35f, .75f, 1, .9f) }),
             new("Lilac", new() { [path] = new Vector4(.8f, .55f, 1, .9f) }),
@@ -68,43 +67,11 @@ public static class SettingsPresets {
                 ["FadeMode"] = (FadeMode)0, ["GhostMode"] = true }, "Click-through while moving"),
         ], Keep: ["FadeMode"]),
 
-        new("map-labels", "Map", "Map labels", "Map labels", "How loud the map's place names are.", [
+        new("map-labels", "Map", "Map labels", "Map labels", "Hide place names or choose their size.", [
             new("Off", new() { ["ShowTextLabels"] = false }),
-            new("Quiet", new() {
-                ["ShowTextLabels"] = true, ["LargeAreaTextOpacity"] = .15f, ["SmallAreaTextOpacity"] = .7f,
-                ["HideOverlappingLabels"] = true }),
             new("Normal", LabelsNormal),
             new("Large", With(LabelsNormal, ("LargeAreaTextScale", 1.5f), ("SmallAreaTextScale", .75f))),
         ]),
 
-        new("spotlight", "Map", "Spotlight", "Spotlight", "How strongly quest targets stand out.", [
-            new("Off", new() { ["QuestSpotlight"] = false }),
-            new("Subtle", new() {
-                ["QuestSpotlight"] = true, ["SpotlightDim"] = .15f, ["SpotlightPulse"] = false,
-                ["SpotlightSeconds"] = 4f, ["SpotlightGuideLine"] = false, ["SpotlightHideOthers"] = false }),
-            new("Full", new() {
-                ["QuestSpotlight"] = true, ["SpotlightDim"] = .35f, ["SpotlightPulse"] = true,
-                ["SpotlightSeconds"] = 8f, ["SpotlightGuideLine"] = true, ["SpotlightHideOthers"] = true }),
-        ]),
-
-        new("follow-return", "Map", "Viewport", "After I drag the map", "Whether the map comes back to you.", [
-            new("Stay", new() { ["FollowReturnToPlayer"] = false }, "Stay where I dragged it"),
-            new("Return when I move", new() {
-                ["FollowReturnToPlayer"] = true, ["FollowReturnTrigger"] = FollowReturnTrigger.WhenPlayerMoves }),
-            new("Return after idle", new() {
-                ["FollowReturnToPlayer"] = true, ["FollowReturnTrigger"] = FollowReturnTrigger.AfterIdle,
-                ["FollowReturnIdleSeconds"] = 3f }),
-        ]),
-
-        new("map-open", "Map", "On open", "When the map opens", "Where the map points when it opens.", [
-            new("Follow me", new() { ["FollowPlayer"] = true, ["FollowOnOpen"] = true, ["CenterOnOpen"] = CenterTarget.Player }),
-            new("Centre the map", new() { ["FollowOnOpen"] = false, ["CenterOnOpen"] = CenterTarget.Map }),
-            new("Stay as I left it", new() {
-                ["FollowOnOpen"] = false, ["CenterOnOpen"] = CenterTarget.Disabled, ["RememberMapView"] = true },
-                "Reopen each map as you left it"),
-        ], Keep: ["RememberMapView", "FollowPlayer"]),
     ];
-
-    internal static HashSet<string> CoveredPaths() => [.. Definitions.SelectMany(definition =>
-        definition.Choices.SelectMany(choice => choice.Values.Keys).Except(definition.Keep ?? []))];
 }

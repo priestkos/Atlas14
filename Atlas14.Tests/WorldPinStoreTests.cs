@@ -64,32 +64,6 @@ public class PinRuleTests {
         Assert.Equal(Other, kept.OwnerHash);
     }
 
-    [Fact]
-    public void WukLamarkPinBecomesAnAtlasPin() {
-        var source = new WorldPin { Name = "Gpose spot", Note = "n", TerritoryId = 399, MapId = 213, WorldId = 91,
-            Position = new Vector3(-229.6f, 87.1f, 29f), WorldScope = PinWorldScope.ThisWorld, Owner = PinOwner.Everyone,
-            Colour = new Vector4(1, .8f, 0, 1), Source = "wuklamark" };
-        var pin = PinRules.FromWorldPin(source);
-        Assert.True(PinRecords.Valid(pin));
-        Assert.Equal(source.Id, pin.Id);
-        Assert.Equal(new Vector2(-229.6f, 29f), pin.World); // map uses world X and Z
-        Assert.Equal((PinWorldScope.ThisWorld, 91u, "wuklamark"), (pin.WorldScope, pin.WorldId, pin.Source));
-        var colour = PinRules.Unpack(pin.Tint);
-        Assert.Equal(1f, colour.X, 2);
-        Assert.Equal(.8f, colour.Y, 2);
-    }
-    [Fact] public void TintZeroMeansPalette() => Assert.NotEqual(0u, PinRules.Pack(Vector4.Zero));
-
-    [Fact]
-    public void ImportSkipsLedgerSavedAndRepeats() {
-        var a = Pin() with { Source = "wuklamark" };
-        var b = Pin() with { Source = "wuklamark" };
-        var c = Pin() with { Source = "gratis" };
-        var ledger = new HashSet<string> { PinRules.LedgerKey(a) };
-        var (add, already) = PinRules.NewImports([a, b, c, b], ledger, id => id == c.Id);
-        Assert.Equal([b.Id], add.Select(p => p.Id));
-        Assert.Equal(3, already);
-    }
 }
 
 public sealed class PinFileTests : IDisposable {
@@ -140,57 +114,12 @@ public sealed class PinFileTests : IDisposable {
         var files = new PinFiles(dir);
         var pin = new UserPin { MapId = 213, Title = "Gone" };
         files.Save(pin, out _);
-        Assert.True(files.WriteLedger(new HashSet<string> { "gratis:" + pin.Id.ToString("N") }, out _));
+        var history = Path.Combine(dir, "imported.json");
+        File.WriteAllText(history, "legacy history");
         Assert.True(files.Delete(pin.Id, out _));
         Assert.Empty(files.Load([])); // the ledger file is not read as a pin
-        Assert.True(files.ReadLedger(out var ledger, out _));
-        Assert.Contains("gratis:" + pin.Id.ToString("N"), ledger);
+        Assert.Equal("legacy history", File.ReadAllText(history));
     }
 
     [Fact] public void MissingFolderIsEmpty() => Assert.Empty(new PinFiles(dir).Load([]));
-}
-
-public sealed class PinImportSourceTests : IDisposable {
-    private readonly string configs = Path.Combine(Path.GetTempPath(), "atlas14-configs-" + Guid.NewGuid().ToString("N"));
-    public void Dispose() { if (Directory.Exists(configs)) Directory.Delete(configs, true); }
-
-    [Fact]
-    public void NothingInstalled() {
-        Directory.CreateDirectory(configs);
-        Assert.False(PinImportSources.WukLamark(configs, 1).Present);
-        Assert.False(PinImportSources.Gratis(configs).Present);
-    }
-
-    [Fact]
-    public void GratisPinsBecomeAllWorldsForEveryone() {
-        Directory.CreateDirectory(Path.Combine(configs, "Gratis"));
-        var id = Guid.NewGuid();
-        var text = """
-            {"$type":"Gratis.Data.SystemConfig, Gratis","PinData":{"$type":"x","213":{"$type":"y","$values":[
-              {"Id":"ID1","MapId":213,"X":10.5,"Y":-4,"Title":"Bench","Note":"","Colour":2,"Pointer":true,"Version":1},
-              {"Id":"ID2","MapId":213,"X":"bad","Y":1,"Title":"Broken","Note":"","Colour":0}]}}}
-            """.Replace("ID1", id.ToString()).Replace("ID2", Guid.NewGuid().ToString());
-        File.WriteAllText(Path.Combine(configs, "Gratis", "System.config.json"), text);
-        var found = PinImportSources.Gratis(configs);
-        var pin = Assert.Single(found.Pins);
-        Assert.Single(found.Skipped);
-        Assert.Equal((id, 213u, 10.5f, -4f, 2, true), (pin.Id, pin.MapId, pin.X, pin.Y, pin.Colour, pin.Pointer));
-        Assert.Equal((PinWorldScope.AllWorlds, PinOwner.Everyone, "gratis"), (pin.WorldScope, pin.Owner, pin.Source));
-    }
-
-    [Fact]
-    public void WukLamarkMarkerFilesAreRead() {
-        var markers = Path.Combine(configs, "WukLamark", "markers");
-        Directory.CreateDirectory(markers);
-        File.WriteAllText(Path.Combine(markers, "a.json"), """
-            {"FileVersion":1,"Id":"0c03d112-ee7b-43a5-87b4-e4b7798b953a","Name":"Spot","Position":{"X":-229.6,"Y":87.1,"Z":29.0},
-             "TerritoryId":399,"WardId":-1,"MapId":213,"WorldId":91,"AppliesToAllWorlds":false,"Notes":"",
-             "TemplateId":null,"Icon":{"SourceType":0,"GameIconId":null,"Shape":0,"Color":{"X":1,"Y":0.8,"Z":0,"W":1},"Size":0,
-             "UseShapeColor":true,"VisibilityRadius":0},"Scope":1,"CharacterHash":"0123456789ABCDEF","IsReadOnly":false}
-            """);
-        var found = PinImportSources.WukLamark(configs, 1);
-        var pin = Assert.Single(found.Pins);
-        Assert.Equal((PinWorldScope.ThisWorld, 91u, 213u), (pin.WorldScope, pin.WorldId, pin.MapId));
-        Assert.Equal(new Vector2(-229.6f, 29f), pin.World);
-    }
 }

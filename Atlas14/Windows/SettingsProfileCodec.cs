@@ -43,8 +43,6 @@ public static class ProfileCodec {
         new("Markers", "Marker options", "Markers.MinimumScale", "Minimum marker scale", .3f, 1),
         new("Markers", "Marker options", "Markers.MaximumScale", "Maximum marker scale", 1, 3),
         new("Markers", "Marker options", "Markers.ClusterDistance", "Cluster distance", 8, 64),
-        new("Markers", "Marker options", "Markers.DimIrrelevant", "Dim irrelevant markers"),
-        new("Markers", "Marker options", "Markers.IrrelevantAlpha", "Irrelevant opacity", 0, 1),
     ];
 
     public static Dictionary<string, JsonElement> Capture(SystemConfig config) {
@@ -169,6 +167,9 @@ public static class ProfileCodec {
             values.Remove(nameof(SystemConfig.GhostMode));
         }
         values.Remove("SettingsPalette");
+        values.Remove("Markers.DimIrrelevant");
+        values.Remove("Markers.IrrelevantAlpha");
+        values.Remove("PlayerInnerHighlight");
         values.Remove("SettingsFont");
         values.Remove("MapCircle");
         values.Remove("FramePreset");

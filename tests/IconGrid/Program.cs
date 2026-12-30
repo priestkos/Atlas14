@@ -55,12 +55,12 @@ foreach (var width in new[] { 400, 96 }) {
 }
 Check("action spacing and full narrow confirmation", () => {
     ImGui.Width = 184;
-    SecondaryControls.Button("Cancel##mappy-icons", inline: true);
+    SecondaryControls.Button("Cancel##secondary", inline: true);
     Require(ImGui.Text.Contains("gap:8"), "exact fit did not use gap");
     ImGui.Text.Clear();
     ImGui.Size = new(100, 24);
     ImGui.Width = 183;
-    SecondaryControls.Button("Cancel##mappy-icons", inline: true);
+    SecondaryControls.Button("Cancel##secondary", inline: true);
     Require(ImGui.Text.Count == 0, "narrow row did not break");
     ImGui.Width = 96;
     ImGui.Click = "Confirm import 12 settings";
@@ -78,16 +78,24 @@ Check("partly clipped actions do not dispatch", () => {
 });
 static string PanelPath(string panel, [global::System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
     Path.Combine(Path.GetDirectoryName(source)!, "../../Atlas14/Windows", panel + ".cs");
-foreach (var panel in new[] { "SettingsProfilesDrawing", "SettingsWindowPresets", "SettingsMappyImportPanel",
-    "SettingsPinImport", "ConfigurationWindow.Markers", "FlagHistoryWindow" }) {
+Check("Atlas editors work without third-party readers", () => {
+    var iconPanel = File.ReadAllText(PanelPath("SettingsIconOverrides"));
+    var profiles = File.ReadAllText(PanelPath("SettingsProfilesDrawing"));
+    Require(iconPanel.Contains("IconOverridesPanel") && profiles.Contains("Import from clipboard"), "lost native editors");
+    Require(!iconPanel.Contains("FromMappy") && !profiles.Contains("MappyImportPanel")
+        && !File.Exists(PanelPath("SettingsMappyImport")) && !File.Exists(PanelPath("SettingsMappyImportPanel")), "Mappy reader retained");
+    Require(!File.Exists(PanelPath("../Pins/PinImport")) && !File.Exists(PanelPath("../Pins/PinImportSources"))
+        && !File.ReadAllText(PanelPath("../Classes/ProbeCommand")).Contains("PinImportSources"), "external pin scan retained");
+});
+foreach (var panel in new[] { "SettingsProfilesDrawing", "SettingsWindowPresets",
+    "SettingsPins", "ConfigurationWindow.Markers", "FlagHistoryWindow" }) {
     Check(panel + " family controls", () => {
         var source = File.ReadAllText(PanelPath(panel));
         Require(!source.Contains("ImGui.Checkbox(") && !source.Contains("ImGui.Button(") && !source.Contains("ImGui.SmallButton(")
             && !source.Contains("ChromeControls.TextButton("), "legacy action");
-        Require(source.Contains("SecondaryControls.Button("), "missing family control");
-        if (panel == "SettingsPinImport") Require(source.Contains("&& travel.Click(key)") && source.Contains("ImGui.BeginDisabled(fresh == 0)"), "pin guards");
+        Require(source.Contains(panel == "ConfigurationWindow.Markers" ? "FamilyInput.ResetButton(" : "SecondaryControls.Button("), "missing family control");
+        if (panel == "SettingsPins") Require(source.Contains("&& travel.Click(key)"), "pin travel guard");
         if (panel == "SettingsProfilesDrawing") Require(source.Contains("&& deleteConfirm.Click(deleteKey)"), "delete guard");
-        if (panel == "SettingsMappyImportPanel") Require(source.Contains("import && confirm.Click(ConfirmKey)"), "import guard");
         if (panel == "FlagHistoryWindow") Require(source.Contains("ImRaii.Disabled(flag.IsFlagSet())") && source.Contains("GetFrameHeight()"), "flag guard or sizing");
     });
 }
@@ -108,19 +116,54 @@ Check("family actions and switches keep their targets", () => {
     ImGui.ToggleHide = true;
     Require(IconOverridesPanel.Draw(config) && config.IconOverrides[71103].Hide, "hide not applied");
     Require(ImGui.Switches.SequenceEqual(["Hide this icon", "Show its tooltip", "Allow clicks on it"]), "missing family switches");
-    Require(ImGui.Actions.Contains("Reset this icon") && ImGui.Motion.Contains("Reset this icon"), "missing animated action");
     ImGui.ToggleHide = false;
-    ImGui.Click = "Reset this icon";
-    Require(IconOverridesPanel.Draw(config) && config.IconOverrides.Count == 0, "reset not applied");
-});
-Check("empty import blocks copy but permits cancel", () => {
-    var field = typeof(IconOverridesPanel).GetField("mappyFound", global::System.Reflection.BindingFlags.Static
-        | global::System.Reflection.BindingFlags.NonPublic)!;
-    field.SetValue(null, new Dictionary<uint, IconOverride>());
-    ImGui.Click = "Copy 0 icon settings";
-    Require(!IconOverridesPanel.Draw(config) && field.GetValue(null) != null, "disabled copy ran");
-    ImGui.Click = "Cancel##mappy-icons";
-    Require(!IconOverridesPanel.Draw(config) && field.GetValue(null) == null, "cancel blocked");
+    const string id = "##reset-icon-71103";
+    Require(ImGui.Actions.Contains(id) && ImGui.Motion.Contains(id) && ImGui.Lines >= 4
+        && ImGui.Text.Contains("Ctrl+click: Reset this icon"), "missing bin, motion or gesture help");
+    bool Click(bool down, bool up, Action? interrupt = null) {
+        ImGui.Frame++;
+        ImGui.Press = id;
+        ImGui.Click = "";
+        ImGui.Ctrl = down;
+        ImGui.Released = false;
+        Require(!IconOverridesPanel.Draw(config), "reset before release");
+        ImGui.Press = "";
+        interrupt?.Invoke();
+        ImGui.Frame++;
+        ImGui.Ctrl = up;
+        ImGui.Click = id;
+        ImGui.Released = true;
+        return IconOverridesPanel.Draw(config);
+    }
+    Require(!Click(false, false) && !Click(false, false), "plain or double click reset the icon");
+    Require(!Click(true, false) && !Click(false, true), "late Ctrl or early release");
+    ImGui.Alt = true;
+    Require(!Click(true, true), "Alt+Ctrl reset");
+    ImGui.Alt = false;
+    ImGui.Shift = true;
+    Require(!Click(true, true), "Shift+Ctrl reset");
+    ImGui.Shift = false;
+    ImGui.Super = true;
+    Require(!Click(true, true), "Super+Ctrl reset");
+    ImGui.Super = false;
+    Require(!Click(true, true, () => ImGui.Frame++), "interrupted reset");
+    Require(!Click(true, true, () => {
+        ImGui.Frame++;
+        ImGui.Held = true;
+        ImGui.Ctrl = false;
+        Require(!IconOverridesPanel.Draw(config), "reset while held");
+        ImGui.Held = false;
+    }), "re-pressing Ctrl restored consent");
+    Require(!Click(true, true, () => ImGui.ClipBottom = 23), "clipped reset");
+    ImGui.ClipBottom = 400;
+    ImGui.Click = "";
+    ImGui.Activate = id;
+    ImGui.Released = false;
+    Require(!IconOverridesPanel.Draw(config) && config.IconOverrides[71103].Hide, "keyboard reset");
+    ImGui.Activate = "";
+    Require(Click(true, true) && config.IconOverrides.Count == 0, "Ctrl+click did not reset");
+    ImGui.Frame++;
+    Require(!IconOverridesPanel.Draw(config), "reset repeated");
 });
 Check("same count profile switch", () => {
     config.IconOverrides = new() { [10] = new() };
@@ -149,14 +192,4 @@ Check("clipped cells do not request textures", () => {
     ImGui.Visible = false;
     IconOverridesPanel.Draw(config);
     Require(ImGui.Lookups == 0, $"{ImGui.Lookups} hidden lookups");
-});
-
-Check("import only counts the overrides that fit", () => {
-    typeof(IconOverridesPanel).GetField("mappyFound", global::System.Reflection.BindingFlags.Static
-        | global::System.Reflection.BindingFlags.NonPublic)!.SetValue(null, new Dictionary<uint, IconOverride> {
-            [1] = new() { Scale = 2 }, [5000] = new() { Scale = 3 },
-        });
-    ImGui.Click = "Copy 2 icon settings";
-    Require(IconOverridesPanel.Draw(config) && config.IconOverrides[1].Scale == 2
-        && !config.IconOverrides.ContainsKey(5000) && ImGui.Text.Any(t => t.Contains("Copied 1 of 2")), "wrong import count");
 });

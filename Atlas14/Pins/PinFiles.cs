@@ -16,7 +16,8 @@ public sealed class PinFiles(string directory) {
     /// <summary>Sanity ceiling against a runaway folder, not a pin limit you meet in normal use.</summary>
     public const int MaxPins = 20000;
     public const int MaxFileBytes = 64 * 1024;
-    public const string LedgerName = "imported.json";
+    // Never try to load the old import history as a pin.
+    private const string LedgerName = "imported.json";
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
     public string Directory { get; } = directory;
 
@@ -80,48 +81,6 @@ public sealed class PinFiles(string directory) {
             return false;
         }
     }
-
-    /// <summary>
-    /// Ledger of pins already imported once ("source:id"), so an import never brings back a deleted pin. No file means
-    /// nothing was imported yet. False when the file is there but cannot be read: that is not an empty ledger.
-    /// </summary>
-    public bool ReadLedger(out HashSet<string> ledger, out string? error) {
-        ledger = [];
-        error = null;
-        try {
-            var path = Path.Combine(Directory, LedgerName);
-            if (!File.Exists(path))
-                return true;
-            if (new FileInfo(path).Length > 4 * 1024 * 1024)
-                error = "file too large";
-            else if (JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(path)) is { } read)
-                ledger = read;
-            else
-                error = "no list in the file";
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) {
-            error = e.GetType().Name;
-        }
-        return error == null;
-    }
-
-    /// <summary>Renames the ledger to <c>imported.json.bad-(time)</c>, so the next import starts a new one.</summary>
-    public bool SetLedgerAside(out string? error) {
-        error = null;
-        try {
-            var path = Path.Combine(Directory, LedgerName);
-            if (File.Exists(path))
-                File.Move(path, $"{path}.bad-{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}");
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
-            error = e.GetType().Name;
-            return false;
-        }
-    }
-
-    public bool WriteLedger(ISet<string> ledger, out string? error) =>
-        Write(Path.Combine(Directory, LedgerName), JsonSerializer.Serialize(ledger.OrderBy(k => k, StringComparer.Ordinal), Options), out error);
 
     private bool Write(string path, string text, out string? error, bool flush = false, bool overwrite = true) {
         error = null;

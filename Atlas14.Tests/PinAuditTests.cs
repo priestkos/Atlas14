@@ -22,16 +22,16 @@ public sealed class PinAuditTests : IDisposable {
     }
 
     [Fact]
-    public void ImportNeverReplacesAnUnreadablePin() {
+    public void SaveNeverReplacesAnUnreadablePin() {
         var pin = new UserPin { MapId = 213, Source = "gratis" };
         Directory.CreateDirectory(Files.Directory);
         File.WriteAllText(Files.PathOf(pin.Id), "damaged");
         var store = Open();
         Assert.Single(store.LoadProblems);
-        Assert.Equal(1, store.Import([pin]).Failed);
+        Assert.Equal(PinChange.WriteFailed, store.Put(pin));
         Assert.Equal("damaged", File.ReadAllText(Files.PathOf(pin.Id)));
         File.Delete(Files.PathOf(pin.Id));
-        Assert.Equal(1, Open().Import([pin]).Added);
+        Assert.Equal(PinChange.Saved, Open().Put(pin));
     }
 
     [Fact]
@@ -41,43 +41,6 @@ public sealed class PinAuditTests : IDisposable {
         var store = Open();
         Assert.Empty(store.All);
         Assert.Single(store.LoadProblems);
-    }
-
-    private const string Marker = """
-        {"TerritoryId":399,"MapId":213,"WorldId":91,"Scope":1,"Position":{"X":1,"Z":3},"CreatedAt":42}
-        """;
-
-    [Fact]
-    public void BadOptionalTimestampDoesNotAbortScan() =>
-        Assert.Single(WukLamarkImport.Scan([("a.json", Marker)], [], 1).Pins);
-
-    [Fact]
-    public void NonObjectSettingsDoNotAbortScan() {
-        Directory.CreateDirectory(Path.Combine(root, "WukLamark"));
-        File.WriteAllText(Path.Combine(root, "WukLamark.json"), "[]");
-        Assert.Empty(PinImportSources.WukLamark(root, 1).Pins);
-    }
-
-    [Fact]
-    public void InvalidPositionIsNotInventedAtZero() {
-        var bad = Marker.Replace("\"X\":1", "\"X\":null").Replace("42", "\"unknown\"");
-        var scan = WukLamarkImport.Scan([("bad.json", bad)], [], 1);
-        Assert.Empty(scan.Pins);
-        Assert.Single(scan.Skipped);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ADeletedLegacyPinWithoutAnIdStaysDeleted(bool gratis) {
-        UserPin Read() => gratis
-            ? Assert.Single(GratisPinImport.ReadPins("""{"PinData":{"213":[{"X":1,"Y":3}]}}""", [])!)
-            : PinRules.FromWorldPin(Assert.Single(WukLamarkImport.Scan(
-                [("a.json", Marker.Replace("42", "\"unknown\""))], [], 1).Pins));
-        var store = Open();
-        Assert.Equal(1, store.Import([Read()]).Added);
-        Assert.True(store.Delete(Assert.Single(store.All)));
-        Assert.Equal(0, Open().Import([Read()]).Added);
     }
 
     [Fact]
@@ -93,12 +56,5 @@ public sealed class PinAuditTests : IDisposable {
             (copy.Owner, copy.WorldScope, copy.WorldId, copy.Source));
         Assert.Null(copy.OwnerHash);
         Assert.NotEqual(pin.Id, copy.Id);
-    }
-
-    [Fact]
-    public void ReformattingLegacyConfigDoesNotCreateANewPin() {
-        var a = Assert.Single(GratisPinImport.ReadPins("""{"PinData":{"213":[{"X":1,"Y":3}]}}""", [])!);
-        var b = Assert.Single(GratisPinImport.ReadPins("""{"PinData":{"213":[{ "Y":3, "X":1.0 }]}}""", [])!);
-        Assert.Equal(a.Id, b.Id);
     }
 }

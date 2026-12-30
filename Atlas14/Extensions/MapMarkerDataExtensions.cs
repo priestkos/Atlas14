@@ -40,7 +40,6 @@ public static class MapMarkerDataExtensions {
             Elevation = elevation,
             MarkerType = (MarkerType)marker.MarkerType,
             DataId = marker.DataId,
-            IsRelevant = marker.ObjectiveId == 0 || marker.MarkerType != 0 || questObjective,
         });
     }
 

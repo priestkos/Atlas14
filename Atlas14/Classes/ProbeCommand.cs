@@ -11,8 +11,7 @@ namespace Atlas14.Classes;
 
 /// <summary>
 /// <c>/atlas probe</c>: read-only checks for the features that rest on something outside Atlas14 (plan milestone 1).
-/// It prints what Lifestream answers over IPC and what a WukLamark or Gratis pin import would find. It writes
-/// nothing, calls no Lifestream action, and reads the other plugins' files without changing them.
+/// Reports the current location and Lifestream status without requesting travel.
 /// </summary>
 internal sealed class ProbeCommand : IDisposable {
     // Lifestream registers its IPC with ECommons EzIPC.Init(this), whose prefix is the plugin's internal name: that
@@ -39,18 +38,6 @@ internal sealed class ProbeCommand : IDisposable {
         yield return $"Here: territory {place.TerritoryId}, world {place.WorldId}, ward {place.WardId}, "
             + $"character {(place.CharacterHash == null ? "not logged in" : "known")}.";
         yield return Lifestream();
-        var configs = Service.PluginInterface.ConfigDirectory.Parent;
-        if (configs == null) {
-            yield return "Plugin config folder not found.";
-            yield break;
-        }
-        foreach (var found in new[] { PinImportSources.WukLamark(configs.FullName, PlayerState.ContentId),
-                     PinImportSources.Gratis(configs.FullName) }) {
-            var here = found.Pins.Count(p => PinRules.ShowsHere(p, place));
-            yield return found.Present ? $"{found.Summary} {here} for this world and character." : found.Summary;
-            foreach (var reason in found.Skipped.Take(5))
-                yield return "  skipped " + reason;
-        }
     }
 
     private unsafe PinPlace CurrentPlace() {

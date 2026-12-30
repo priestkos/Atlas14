@@ -24,12 +24,16 @@ public static class MarkerVisual {
         var settings = config.Markers;
         var spotlight = context.Spotlight;
         var lensScale = context.Visibility.Visual(marker).Y;
-        var zoomScale = settings.ScaleWithZoom
-            ? Math.Clamp(marker.Scale, Math.Clamp(settings.MinimumScale, .1f, 3),
-                Math.Clamp(settings.MaximumScale, Math.Clamp(settings.MinimumScale, .1f, 3), 3))
-            : 1;
-        return lensScale * ViewportMath.SymbolScale(zoomScale) * (spotlight?.MarkerBreath(marker) ?? 1)
+        return lensScale * ZoomScale(settings, marker.Scale) * (spotlight?.MarkerBreath(marker) ?? 1)
             * IconOverrides.ScaleOf(marker.Override);
+    }
+
+    internal static float ZoomScale(MarkerSettings settings, float zoom) {
+        if (!settings.ScaleWithZoom || !float.IsFinite(zoom))
+            return 1;
+        var min = float.IsFinite(settings.MinimumScale) ? Math.Clamp(settings.MinimumScale, .3f, 1) : 1;
+        var max = float.IsFinite(settings.MaximumScale) ? Math.Clamp(settings.MaximumScale, 1, 3) : 1;
+        return Math.Clamp(zoom, min, max);
     }
 
     public static float Opacity {
@@ -39,13 +43,7 @@ public static class MarkerVisual {
         }
     }
 
-    public static float Alpha(MarkerInfo marker) {
-        var context = MapDrawContext.Current;
-        var config = context.Config;
-        return context.Visibility.Visual(marker).X
-            * (config.Markers.DimIrrelevant && !marker.IsRelevant && !MarkerRelevance.IsProtected(marker)
-                ? Math.Clamp(config.Markers.IrrelevantAlpha, .1f, 1) : 1);
-    }
+    public static float Alpha(MarkerInfo marker) => MapDrawContext.Current.Visibility.Visual(marker).X;
 
     public static Vector2 HalfSize(MarkerInfo marker) {
         var context = MapDrawContext.Current;

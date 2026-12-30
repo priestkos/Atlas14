@@ -19,7 +19,7 @@ public sealed partial class MapRendererFrame {
         + $"min/max/fit={ZoomLimits.Minimum:0.####}/{ZoomLimits.Maximum:0.####}/{ZoomLimits.Fit:0.####} "
         + $"window={viewportSize} texture={viewportTextureSize} small={ZoomLimits.Small} "
         + $"content={roomBounds} fitContent={host.Config.FitSmallRoomsToContent} "
-        + $"markerScale={ViewportMath.SymbolScale(Scale):0.##} clamp=0.6..1.5 {AutoFit.Diagnostics()}";
+        + $"markerScale={MarkerVisual.ZoomScale(host.Config.Markers, Scale):0.##} {AutoFit.Diagnostics()}";
 
     private void ObserveViewIdentity() {
         var previous = AutoFit.MapKey;

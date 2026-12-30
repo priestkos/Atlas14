@@ -15,6 +15,4 @@ public sealed class MarkerSettings {
     public float MaximumScale = 1;
     public float ClusterDistance = 11;
     public float Opacity = 1;
-    public bool DimIrrelevant = true;
-    public float IrrelevantAlpha = 0;
 }

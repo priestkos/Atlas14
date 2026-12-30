@@ -69,12 +69,13 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public Vector4 ObjectiveMarkerColor = AtlasTheme.Objective;
     public Vector4 LinkMarkerColor = AtlasTheme.Link;
     public Vector4 ServiceMarkerColor = AtlasTheme.Service;
-    public Vector4 PartyMarkerColor = AtlasTheme.Party;
+    public Vector4 PartyMarkerColor = AtlasTheme.Party; // Saved Alliance colour; keep its profile key.
+    public int PartyColourMode = 0;
+    public Vector4 CustomPartyMarkerColor = AtlasTheme.DefaultAccent;
     public Vector4 OtherPlayerMarkerColor = Vector4.One;
     public Vector4 EnemyEngagedMarkerColor = new(1f, .38f, .32f, .9f);
     public Vector4 EnemyIdleMarkerColor = new(1, 1, 1, .4f);
     public bool FlatPlayer = true;
-    public bool PlayerInnerHighlight = true;
     public float SoftConeLength = 160;
     public float SoftConeOpacity = .5f;
     public bool SegmentedToolbar = true;
@@ -96,6 +97,7 @@ public partial class MapDrawingConfig : CharacterConfiguration {
 
     public float FlatCornerRadius = 12;
     [JsonIgnore] public float EffectiveCornerRadius => global::System.Math.Clamp(float.IsFinite(FlatCornerRadius) ? FlatCornerRadius : 12f, 0, 80);
+    public bool InsetGlow = true;
     public bool FeatherEnabled = false;
     public float FeatherWidth = 25;
 

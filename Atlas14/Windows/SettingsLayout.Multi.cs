@@ -12,7 +12,7 @@ public sealed partial class SettingsLayout {
 
     private bool DrawMultiSelectRow(SystemConfig config, SettingsMultiSelect multi, float s, bool essentials) {
         ImGui.PushID(multi.Id);
-        EditorLabel(multi.Label, 180 * s, AtlasTheme.ControlHeight * s);
+        EditorLabel(multi.Label, 180 * s);
         if (!essentials)
             ChromeControls.Tooltip(multi.Tooltip, scale: s);
         ImGui.SetNextItemWidth(MathF.Max(1, MathF.Min(280 * s, ImGui.GetContentRegionAvail().X)));
@@ -28,8 +28,7 @@ public sealed partial class SettingsLayout {
             multiPreviews.Add(multi.Id, preview = new());
         var s = SettingsTheme.Scale;
         var room = ImGui.CalcItemWidth() - 38 * s;
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding,
-            new Vector2(10 * s, MathF.Max(0, (AtlasTheme.ControlHeight * s - ImGui.GetFontSize()) / 2)));
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(10 * s, ImGui.GetStyle().FramePadding.Y));
         var parent = ImGui.GetWindowDrawList();
         var center = ImGui.GetCursorScreenPos() + new Vector2(ImGui.CalcItemWidth() - 15 * s, ImGui.GetFrameHeight() / 2);
         var open = ImGui.BeginCombo("##multi", preview.Fit(multi.Summary(config), MathF.Max(1, room)),

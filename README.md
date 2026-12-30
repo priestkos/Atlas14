@@ -14,7 +14,7 @@ A replacement for the FFXIV main map, with search, filters, travel cards, a Ques
 
 ## What it does
 
-The rectangular map has an inset glow. Accent colour highlights map controls, the player arrow and search selections. Settings uses the K’os Mos theme and Libron typeface.
+The rectangular map has an optional inset glow. Accent colour sets the colour of the player arrow, active controls and search selections. Settings uses the K’os Mos theme and Libron typeface.
 
 When upgrading from Classic or applying a Classic profile, teleport actions, nearest aetheryte buttons, the palette teleport button, aethernet replacement and click-through start off. Re-enable the ones you want in settings.
 
@@ -31,9 +31,9 @@ When upgrading from Classic or applying a Classic profile, teleport actions, nea
   or your own) sets all filters at once.
 - **World pins.** You can add as many pins as you like. Each pin is for all worlds or only the world you made it on,
   and for every character on this PC or only the current one. Pins are kept in their own files, outside the settings
-  profiles. Your WukLamark and Gratis pins can be copied in once.
-- **Icon settings (from Mappy).** Pick one kind of map icon, then hide it, resize it, tint it, or turn off its tooltip or
-  clicks. Mappy's own icon settings can be copied in once.
+  profiles. Existing pins stay available, including pins copied by earlier versions.
+- **Icon settings.** Pick one kind of map icon, then hide it, resize it, tint it, or turn off its tooltip or
+  clicks.
 - **Lifestream buttons.** When Lifestream is loaded: "Let Lifestream take me there" on an aethernet guide, "Go to
   <world>" for a pin on another world, and "Change instance" and "Stop Lifestream" in the right-click menu.
 - **Remembers your view.** Each zone keeps its own pan and zoom. Small areas fit themselves. Turn off Follow player and it stays off when you reopen the map.
@@ -44,8 +44,7 @@ When upgrading from Classic or applying a Classic profile, teleport actions, nea
   guided trips. A click starts the game's own Teleport.
 - **Flags and links.** Flag history, a measuring tool, arrows to targets off the edge of the map, and `<flag>` links
   copied for you to paste.
-- **Settings.** Window presets, independent opacity for Dim and Click-through, settings profiles with undo, and a one-time copy of
-  Mappy's `System.config.json`. Settings profiles copied from Gratis (`GRATIS1:` codes) paste in too.
+- **Settings.** Window presets, independent opacity for Dim and Click-through, and profiles with undo. You can also paste `GRATIS1:` settings profiles.
 - **The family look.** The chrome takes its colours from KosLib's MaterialKos scheme in KosMos colours.
 - **Readable text.** A Text size setting (Normal, Large, Larger) for the map's menus, cards and panels and the settings
   window. Large is the default.
@@ -75,7 +74,7 @@ carried over, apart from the changes listed in this README.
 | Window, command and config helpers (`Compat/`) | KamiLib, as bundled by Mappy and Gratis |
 | Chrome colours (`Rendering/AtlasPalette.cs`) | KosLib MaterialKos, KosMos dark scheme |
 | Filter groups (`Rendering/MarkerGroups.cs`) | Gratis's 12 groups, 8 of them split into finer filters by Atlas14 |
-| Pin files, scope rules, one-time imports (`Pins/`) | Atlas14 |
+| Pin files and scope rules (`Pins/`) | Atlas14 |
 | Icon settings (`Rendering/IconOverrides.cs`) | Mappy's `IconSetting`, rebuilt for Atlas14 |
 | Lifestream calls (`Controllers/LifestreamIpc.cs`) | Lifestream's own IPC (`IPC/IPCProvider.cs`) |
 
@@ -84,10 +83,7 @@ replaces the pin file. A pin file that cannot be read is skipped and named in Se
 a hash of the character's content ID (`SHA-256("Atlas14:" + id)`, first 16 hex digits), never the ID itself. Pins
 that an older build kept in the settings file move to pin files once, as All worlds pins for every character.
 
-**One-time imports.** WukLamark's markers (with their templates resolved) and Gratis's pins are converted to Atlas14
-pins. Atlas14 only reads those files and never writes them. `pins\imported.json` records each imported pin, so a pin you
-delete after an import does not come back. A WukLamark marker that is personal to another character is skipped, because
-Atlas14 cannot tell which of your characters it belongs to.
+**Saved data.** Atlas14 uses its own pins and icon settings. It no longer scans other plugins for pins, icons or settings.
 
 **Lifestream.** The calls are `IsBusy`, `Abort`, `ChangeWorldById`, `AethernetTeleportById`, `CanChangeInstance`,
 `GetNumberOfInstances`, `GetCurrentInstance` and `ChangeInstance`, with the `Lifestream.` prefix. Each call is guarded.
@@ -112,7 +108,7 @@ presets and the small-room scan (`MapRenderer/MapPixelStore.cs`). BC1 maps go th
 | `/atlas link` | Print a clickable map link to the spot under your cursor (or to you) and copy it |
 | `/atlas lens cycle` | Switch to the next preset |
 | `/atlas fatelist`, `/atlas questlist`, `/atlas flaglist` | Open the FATE, quest or flag history list |
-| `/atlas probe` | Read-only checks: Lifestream's answers, and what a WukLamark or Gratis pin import would find |
+| `/atlas probe` | Check current location and Lifestream status without requesting travel |
 | `/atlas perf` | Time Atlas14's own drawing while the map is open |
 | `/atlas report` | Save a diagnostic report file (no character names) |
 
@@ -123,14 +119,14 @@ presets and the small-room scan (`MapRenderer/MapPixelStore.cs`). BC1 maps go th
 The settings window has eight tabs (`Windows/SettingsLayout.Tabs.cs`): **Essentials**, **Appearance**, **Map**,
 **Controls**, **Tweaks**, **Advanced**, **Changelog** and **Profiles**. On **Tweaks**, search filters the tweaks list. On other tabs it searches the settings catalogue, including advanced controls when their prerequisites are met.
 
+- **Reset settings**: hold Ctrl while clicking a bin. A plain click does nothing. A section reset includes settings hidden by the current search. Resets leave disabled travel actions, teleport buttons, aetheryte chips, the Atlas14 aethernet window and Lifestream buttons off. Applying a saved profile can change them.
 - **Essentials → Map fade**: select Dim or Click-through and adjust its opacity. The two values are saved separately.
 - **Appearance → Look → Text size**: Normal (the original 14 px body and 12 px small text), Large (16 and 14,
   default) or Larger (18 and 16).
-- **Map → Filters**: turn on **Show advanced** and expand **Filter buttons** to choose which buttons the filter list shows.
-- **Map → Markers → Your pins**: how many pins you have, your pins on other worlds (with a Lifestream button), and the
-  one-time WukLamark and Gratis copy.
+- **Map → Filters → Filter buttons**: choose which buttons the filter list shows.
+- **Map → Markers → Your pins**: saved pin count, file problems and pins on other worlds (with a Lifestream button).
 - **Map → Markers → Arrow and cone follow**: choose **Character arrow, camera cone** to keep the arrow facing the direction your character faces while you turn the camera. If camera data is unavailable, the cone follows the arrow. **Camera** and **Character** turn both together.
-- **Map → Markers → Icon settings**: one icon at a time, and the one-time copy from Mappy.
+- **Map → Markers → Icon settings**: adjust one icon at a time.
 - **Map → Places → Travel → Lifestream buttons**: on by default. The buttons show only while Lifestream is loaded.
 
 Settings live in `pluginConfigs\Atlas14\`. Gratis's, Mappy's and WukLamark's own files are never written.
@@ -165,11 +161,8 @@ dotnet build Atlas14/Atlas14.csproj -c Release    # zip in Atlas14/bin/Release/A
 - The filter groups: each of the 20 filters has a name, the first 12 keep their saved positions, and every new
   filter is part of exactly one old filter. A copy of the old grouping is in the test and compared against every icon
   family. An old 12-entry preset gives each new filter its parent's state.
-- The pin rules (world, character, ward), the editor's scope choices, the WukLamark and Gratis conversions, the import
-  ledger, and the pin files (round trip, 250 pins on one map, bad files skipped and named, delete).
-- WukLamark's template resolution and import ownership, Gratis pin reading, and both owner-key formulas against
-  values computed outside .NET.
-- Mappy's icon settings (defaults left out, changes copied, unreadable files), the window edge zones, the text sizes,
+- Pin scope, owner keys, file round trips, deletion, unreadable files and preservation of old import history.
+- Icon scale, visibility, tint, window edge zones, text sizes,
   and text contrast of the chrome over a white and a black map, with a control that must fail.
 - Zone clicks on region maps: a hit counts only on a painted pixel of the zone's shape, and the smaller shape wins
   where two overlap. Checked offline against the installed game's maps: 81 zones that link to a map, on 43 maps, can
@@ -181,7 +174,7 @@ dotnet build Atlas14/Atlas14.csproj -c Release    # zip in Atlas14/bin/Release/A
   not prepared), no static constructor runs, methods with no code of their own are skipped, and it stops when cancelled.
 
 ```
-dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release    # 180 tests
+dotnet test Atlas14.Tests/Atlas14.Tests.csproj -c Release
 dotnet run --project tests/IconGrid -c Release
 dotnet run --project tests/MtrPreview -c Release
 ```
@@ -197,8 +190,6 @@ dotnet run --project tests/MtrPreview -c Release
   original sizes.
 - Share codes (`atlas-pin:`) carry the map, position, title, note and colour, not the world or character scope. A
   pin from a share code starts as an All worlds pin for every character.
-- Imported WukLamark shapes, game icons, sizes and visibility radius are not drawn. The pin keeps its name, note,
-  position, colour, world, ward and character scope.
 - The licence notice is at the bottom of Settings → Changelog. Credits are in this README and NOTICE.md only.
 - Gratis's visual tests and preview harness were never part of its repository, so the map drawing itself has no
   off-game test.
@@ -218,7 +209,7 @@ Atlas14/Classes/              commands, diagnostics and marker drawing (ProbeCom
 Atlas14/Compat/               KamiLib helpers (AGPL-3.0, licences kept)
 Atlas14/Controllers/          game-side state: map agent hooks, flags, quests, aethernet, Lifestream IPC
 Atlas14/MapRenderer/          the map renderer: map texture, colour, and per-kind marker layers
-Atlas14/Pins/                 pin files, scope rules, WukLamark and Gratis imports
+Atlas14/Pins/                 pin files and scope rules
 Atlas14/Rendering/            chrome, search, filters, panels, pins on the map, icon settings
 Atlas14/Windows/              map, settings, Aethernet, quest and flag list windows
 KosLib/                       KosLib submodule (source-included)
@@ -231,7 +222,7 @@ images/                       icon.svg (source) and icon.png (512 px)
 - Gratis by t3sco: the map, its chrome, search, filters, Quest Log and travel, which Atlas14 is a remake of.
 - Mappy by MidoriKami (original author) and harbingerftw (maintainer of the 3.2.0.0 fork), and KamiLib/MappyLib by
   MidoriKami and contributors. The icon settings follow Mappy's.
-- WukLamark by Bronya-Rand: Atlas14 reads its marker files for the one-time import.
+- WukLamark by Bronya-Rand: source format for pins copied by earlier versions.
 - Lifestream by NightmareXIV: the travel buttons call its IPC.
 - Geist by Vercel (SIL OFL 1.1), Lucide icons (ISC) and Phosphor icons (MIT), bundled as Gratis bundled them.
 - [NOTICE.md](NOTICE.md) has the full list with licences. FINAL FANTASY XIV is a registered trademark of Square Enix.

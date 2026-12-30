@@ -141,6 +141,29 @@ void CheckProfileFeedback() {
     Check((int)selected.GetValue(null)! == 0 && (string)message.GetValue(null)! == "", "Deleting last profile clears stale selection and feedback");
 }
 CheckProfileFeedback();
+void CheckProfileReset() {
+    var current = new SystemConfig();
+    var defaultsSlot = ProfileManager.Save(current, "Travel enabled");
+    var zoomDefault = current.ZoomLocked;
+    current.ZoomLocked = !zoomDefault;
+    current.TravelActions = current.PaletteTeleportButton = current.AetheryteChips = current.UseAethernetWindow = current.LifestreamButtons = false;
+    bool TravelOff() => !current.TravelActions && !current.PaletteTeleportButton && !current.AetheryteChips
+        && !current.UseAethernetWindow && !current.LifestreamButtons;
+    Check(ProfileManager.RevertToDefaults(current) == 1 && current.ZoomLocked == zoomDefault,
+        "Profile reset counts only the ordinary setting restored");
+    Check(TravelOff(), "Profile reset preserves all five disabled travel choices including Lifestream buttons");
+    var undo = current.ProfileOptions.Undo;
+    Check(ProfileManager.RevertToDefaults(current) == 0 && TravelOff() && undo.Length > 0 && current.ProfileOptions.Undo == undo,
+        "Travel opt-outs alone make profile reset a no-op without replacing Undo");
+    Check(ProfileManager.Undo(current) && current.ZoomLocked != zoomDefault && TravelOff(),
+        "Undo restores the ordinary setting and keeps travel disabled");
+    Check(ProfileManager.Apply(current, defaultsSlot) == 6 && current.ZoomLocked == zoomDefault
+        && current.TravelActions && current.PaletteTeleportButton && current.AetheryteChips && current.UseAethernetWindow && current.LifestreamButtons,
+        "Explicit profile application can restore enabled travel defaults");
+    Check(ProfileManager.Undo(current) && TravelOff() && current.ZoomLocked != zoomDefault,
+        "Undo of explicit profile application restores travel opt-outs");
+}
+CheckProfileReset();
 var oldValues = ProfileCodec.Capture(enabled);
 oldValues["VisualStyle"] = JsonSerializer.SerializeToElement(1);
 oldValues["GlassBlurRadius"] = JsonSerializer.SerializeToElement(33);

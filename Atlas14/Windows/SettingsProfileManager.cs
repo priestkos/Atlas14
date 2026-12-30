@@ -61,7 +61,14 @@ public static class ProfileManager {
 
     public static int RevertToDefaults(SystemConfig config) {
         var before = ProfileCodec.Encode("Before revert", ProfileCodec.Capture(config));
-        var changed = ProfileCodec.Apply(config, new ProfileData("Defaults", []));
+        var defaults = new SystemConfig();
+        var changed = 0;
+        foreach (var entry in ProfileCodec.Portable) {
+            if (!SettingsLayout.MayReset(config, entry.Path) || Equals(entry.Value(config), entry.Value(defaults)))
+                continue;
+            entry.Reset(config, defaults);
+            changed++;
+        }
         if (changed > 0)
             config.ProfileOptions.Undo = before;
         return changed;

@@ -108,7 +108,7 @@ public sealed class SettingsEntry {
         if (Path == "Profiles")
             return SettingsProfilesDrawing.Draw(config);
         if (Path == "PinData")
-            return PinImportPanel.Draw();
+            return PinsPanel.Draw();
         if (Path == "IconOverrides")
             return IconOverridesPanel.Draw(config);
         if (Path == "ActiveLens")

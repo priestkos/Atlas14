@@ -16,7 +16,7 @@ public sealed partial class SettingsLayout {
 
     private static readonly EssentialCard[] EssentialDefinitions = [
         new("look", "Map appearance", AtlasIcons.Eye, ["AccentColor", "FlatCornerRadius"]),
-        new("controls", "Controls and motion", AtlasIcons.Layers, ["FollowPlayer"],
+        new("controls", "Controls and motion", AtlasIcons.Layers, [],
             ["controls-visibility", "map-fade", "motion"], ["hide-map"]),
     ];
     private static (EssentialCard Card, SettingsEntry[] Entries, SettingsPreset[] Presets,

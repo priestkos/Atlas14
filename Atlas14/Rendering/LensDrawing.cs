@@ -118,6 +118,7 @@ public static class LensDrawing {
                     changed = true;
                 }
                 ImGui.SameLine();
+                ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted(MarkerVisibility.Names[i]);
                 ImGui.PopID();
             }

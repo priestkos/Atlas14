@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using System.Numerics;
 using Atlas14.Classes;
@@ -22,35 +21,36 @@ internal static class SecondaryControls {
     }
 
     public static bool Button(string label, bool inline = false, MaterialButton kind = MaterialButton.Outlined,
-        bool requireFullHeight = false) {
+        bool requireFullHeight = false, Vector4? swatch = null) {
         var separator = label.IndexOf("##", StringComparison.Ordinal);
         var caption = separator < 0 ? label : label[..separator];
-        var width = Width(caption);
+        var extra = swatch.HasValue ? 16 * SettingsTheme.Scale : 0;
+        var width = Width(caption) + extra;
         if (inline)
             ContinueRow(width);
         var available = MathF.Max(1, ImGui.GetContentRegionAvail().X);
         var height = ImGui.GetFrameHeight();
         var min = ImGui.GetCursorScreenPos();
         var list = ImGui.GetWindowDrawList();
-        var wrap = width <= available ? 0 : MathF.Max(1, available - 2 * ImGui.GetStyle().FramePadding.X);
+        var wrap = width <= available ? 0 : MathF.Max(1, available - extra - 2 * ImGui.GetStyle().FramePadding.X);
         var text = wrap == 0 ? ImGui.CalcTextSize(caption) : ImGui.CalcTextSize(caption, false, wrap);
         var size = wrap == 0 ? new Vector2(width, height) : new Vector2(available, text.Y + 2 * ImGui.GetStyle().FramePadding.Y);
         var clicked = ChromeControls.Button(label, size);
         if (!ImGui.IsItemVisible())
             return false;
         var max = ImGui.GetItemRectMax();
-        FamilyInput.DrawButton(kind, min, size, caption, text, wrap);
+        FamilyInput.DrawButton(kind, min, size, caption, text + new Vector2(extra, 0), wrap);
+        if (swatch is { } colour)
+            list.AddCircleFilled(min + new Vector2((size.X + text.X) / 2, size.Y / 2), 4 * SettingsTheme.Scale,
+                ImGui.GetColorU32(colour));
         ChromeControls.Feedback(list, min, max, scale: SettingsTheme.Scale, radius: height / 2);
         return clicked && (!requireFullHeight || min.Y >= list.GetClipRectMin().Y && max.Y <= list.GetClipRectMax().Y);
     }
 }
 
-/// <summary>Settings > Markers > Icon settings: one kind of map icon at a time (Mappy's icon settings).</summary>
+/// <summary>Per-icon visibility, scale, tint and interaction.</summary>
 internal static class IconOverridesPanel {
     private static uint selected;
-    private static string mappyStatus = "";
-    private static global::System.Collections.Generic.Dictionary<uint, IconOverride>? mappyFound;
-    private static int mappyEntries;
     private static uint[] icons = [];
     private static int seenRevision = -1;
     private static uint[] overrideIds = [];
@@ -129,7 +129,7 @@ internal static class IconOverridesPanel {
                     changed = true;
                 }
             }
-            if (SecondaryControls.Button("Reset this icon")) {
+            if (FamilyInput.ResetButton($"##reset-icon-{selected}", "Reset this icon", caption: true)) {
                 edit = new IconOverride();
                 changed = true;
             }
@@ -144,49 +144,6 @@ internal static class IconOverridesPanel {
         ImGui.Spacing();
         var changedCount = map.Values.Count(v => v is { IsDefault: false });
         ImGui.TextUnformatted(changedCount == 1 ? "1 icon changed." : $"{changedCount} icons changed.");
-        if (mappyFound == null) {
-            if (SecondaryControls.Button("Look for Mappy icon settings")) {
-                var file = Service.PluginInterface.ConfigDirectory.Parent is { } configs
-                    ? new FileInfo(Path.Combine(configs.FullName, "Mappy", "Icons.config.json")) : null;
-                if (file is not { Exists: true })
-                    mappyStatus = "Mappy has no icon settings file.";
-                else if (file.Length > 8 * 1024 * 1024)
-                    mappyStatus = "Mappy's icon settings file is larger than 8 MB, not read.";
-                else {
-                    try {
-                        mappyFound = IconOverrides.FromMappy(File.ReadAllText(file.FullName), out mappyEntries);
-                        mappyStatus = mappyFound == null ? "Mappy's icon settings file is not readable." : "";
-                    }
-                    catch (Exception error) when (error is IOException or UnauthorizedAccessException) {
-                        mappyStatus = $"Mappy's icon settings could not be read ({error.GetType().Name}).";
-                    }
-                }
-            }
-        }
-        else {
-            ImGui.TextUnformatted($"Mappy lists {mappyEntries} icons; {mappyFound.Count} of them are changed from Mappy's defaults.");
-            ImGui.BeginDisabled(mappyFound.Count == 0);
-            if (SecondaryControls.Button(mappyFound.Count == 1 ? "Copy 1 icon setting" : $"Copy {mappyFound.Count} icon settings",
-                    kind: MaterialButton.Filled)) {
-                var copied = 0;
-                foreach (var (id, value) in mappyFound) {
-                    if (!map.ContainsKey(id) && map.Count >= IconOverrides.MaxEntries)
-                        continue;
-                    map[id] = value;
-                    copied++;
-                }
-                mappyStatus = copied == mappyFound.Count
-                    ? $"Copied {copied} icon settings from Mappy. Mappy is not changed."
-                    : $"Copied {copied} of {mappyFound.Count} icon settings. Icon limit reached.";
-                mappyFound = null;
-                changed |= copied > 0;
-            }
-            ImGui.EndDisabled();
-            if (SecondaryControls.Button("Cancel##mappy-icons", inline: true))
-                mappyFound = null;
-        }
-        if (mappyStatus.Length > 0)
-            ImGui.TextColored(AtlasTheme.Crystal, mappyStatus);
         return changed;
     }
 }

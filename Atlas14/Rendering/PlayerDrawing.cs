@@ -26,63 +26,83 @@ public static class PlayerDrawing {
 
     public static void DrawLookLine(Vector2 position, float scale, float angle) {
         var config = MapDrawContext.Current.Config;
-        scale = ViewportMath.SymbolScale(scale);
-        var extent = config.FlatPlayer
-            ? config.SoftConeLength * (config.ScalePlayerCone ? 1 : scale) * MapDrawContext.Current.GlobalScale
-            : config.ConeSize * (config.ScalePlayerCone ? 1 : scale);
-        if (!MapShape.ContainsSymbol(position, new Vector2(extent)))
+        var (min, max) = MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
+        var radius = MapShape.Rounding(max - min);
+        var feather = MapShape.FeatherWidth;
+        Span<Vector2> rays = stackalloc Vector2[ConeStride];
+        var length = BuildCone(config, position, angle, scale, MapDrawContext.Current.GlobalScale, min, max,
+            radius, feather, rays);
+        if (length <= 0)
             return;
-        if (config.FlatPlayer) {
-            DrawSoftCone(position, config.SoftConeLength * (config.ScalePlayerCone ? 1 : scale)
-                * MapDrawContext.Current.GlobalScale,
-                angle);
+        var list = ImGui.GetWindowDrawList();
+        var fill = config.FlatPlayer ? config.AccentColor with { W = Math.Clamp(config.SoftConeOpacity, 0, 1) }
+            : config.PlayerConeColor;
+        DrawConeFill(list, position, rays, length, ImGui.GetColorU32(fill), config.FlatPlayer);
+        if (config.FlatPlayer)
             return;
+
+        // Stroke only the original sides and arc, never the cut across the map edge.
+        var outline = ImGui.GetColorU32(config.PlayerConeOutlineColor);
+        var inset = feather + 2;
+        if (FeatheredMapDrawing.Depth(position, min, max, radius) < inset)
+            return;
+        for (var side = -1; side <= 1; side += 2) {
+            var offset = ConeRay(position, angle + side * MathF.PI / 4, length, min, max, radius, inset);
+            list.AddLine(position, position + offset, outline, 3);
         }
-        var lineLength = MapDrawContext.Current.Config.ConeSize
-            * (MapDrawContext.Current.Config.ScalePlayerCone ? 1.0f : scale);
-        var halfConeAngle = DegreesToRadians(90.0f) / 2.0f;
-
-        DrawAngledLineFromCenter(position, lineLength, angle - halfConeAngle);
-        DrawAngledLineFromCenter(position, lineLength, angle + halfConeAngle);
-        DrawLineArcFromCenter(position, lineLength, angle);
-
-        DrawFilledSemiCircle(position, lineLength, angle);
+        var count = 0;
+        foreach (var ray in rays) {
+            if (FeatheredMapDrawing.Depth(position + ray, min, max, radius) >= inset) {
+                list.PathLineTo(position + ray);
+                count++;
+            }
+            else if (count > 0) {
+                list.PathStroke(outline, ImDrawFlags.None, 3);
+                count = 0;
+            }
+        }
+        if (count > 0)
+            list.PathStroke(outline, ImDrawFlags.None, 3);
     }
 
-    private static void DrawAngledLineFromCenter(Vector2 center, float lineLength, float angle) {
-        var lineSegment = new Vector2(lineLength * MathF.Cos(angle), lineLength * MathF.Sin(angle));
-        var coneOutlineColor = ImGui.GetColorU32(MapDrawContext.Current.Config.PlayerConeOutlineColor);
-        ImGui.GetWindowDrawList().AddLine(center, center + lineSegment, coneOutlineColor, 3.0f);
+    private static float BuildCone(MapDrawingConfig config, Vector2 position, float angle, float scale,
+        float globalScale, Vector2 min, Vector2 max, float radius, float feather, Span<Vector2> rays) {
+        var length = (config.FlatPlayer ? config.SoftConeLength * globalScale : config.ConeSize)
+            * (config.ScalePlayerCone ? 1 : ViewportMath.SymbolScale(scale));
+        if (!float.IsFinite(length) || length <= 0 || !float.IsFinite(angle)
+            || !float.IsFinite(position.X) || !float.IsFinite(position.Y)
+            || FeatheredMapDrawing.Depth(position, min, max, radius) < feather)
+            return 0;
+        for (var sector = 0; sector <= ConeSectors; sector++) {
+            var theta = angle + (sector / (float)ConeSectors - .5f) * MathF.PI / 2;
+            rays[sector] = ConeRay(position, theta, length, min, max, radius, feather);
+        }
+        return length;
     }
 
-    private static void DrawLineArcFromCenter(Vector2 center, float distance, float rotation) {
-        var halfConeAngle = DegreesToRadians(90.0f) / 2.0f;
-        var coneOutlineColor = ImGui.GetColorU32(MapDrawContext.Current.Config.PlayerConeOutlineColor);
+    private static Vector2 ConeRay(Vector2 center, float angle, float length, Vector2 min, Vector2 max,
+        float radius, float feather) {
+        var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
+        var lo = min + new Vector2(feather) - center;
+        var hi = max - new Vector2(feather) - center;
+        if (direction.X != 0)
+            length = MathF.Min(length, (direction.X > 0 ? hi.X : lo.X) / direction.X);
+        if (direction.Y != 0)
+            length = MathF.Min(length, (direction.Y > 0 ? hi.Y : lo.Y) / direction.Y);
+        if (radius <= feather || FeatheredMapDrawing.Depth(center + direction * length, min, max, radius) >= feather)
+            return direction * length;
 
-        var start = rotation - halfConeAngle;
-        var stop = rotation + halfConeAngle;
-
-        ImGui.GetWindowDrawList().PathArcTo(center, distance, start, stop);
-        ImGui.GetWindowDrawList().PathStroke(coneOutlineColor, ImDrawFlags.None, 3.0f);
+        // The solid rounded rectangle is convex, so each ray exits it only once.
+        var inside = 0f;
+        for (var i = 0; i < 16; i++) {
+            var mid = (inside + length) / 2;
+            if (FeatheredMapDrawing.Depth(center + direction * mid, min, max, radius) >= feather)
+                inside = mid;
+            else
+                length = mid;
+        }
+        return direction * inside;
     }
-
-    private static void DrawFilledSemiCircle(Vector2 center, float distance, float rotation) {
-        var halfConeAngle = DegreesToRadians(90.0f) / 2.0f;
-
-        var coneColor = ImGui.GetColorU32(MapDrawContext.Current.Config.PlayerConeColor);
-        var startAngle = rotation - halfConeAngle;
-        var stopAngle = rotation + halfConeAngle;
-
-        var startPosition = new Vector2(distance * MathF.Cos(rotation - halfConeAngle),
-            distance * MathF.Sin(rotation - halfConeAngle));
-
-        ImGui.GetWindowDrawList().PathArcTo(center, distance, startAngle, stopAngle);
-        ImGui.GetWindowDrawList().PathLineTo(center);
-        ImGui.GetWindowDrawList().PathLineTo(center + startPosition);
-        ImGui.GetWindowDrawList().PathFillConvex(coneColor);
-    }
-
-    private static float DegreesToRadians(float degrees) => MathF.PI / 180.0f * degrees;
 
     public static void DrawPlayerIcon(Vector2 position, DrawTexture texture, float angle, float mapScale) {
         var scale = MapDrawContext.Current.Config.ScaleWithZoom ? mapScale : 1.0f;
@@ -112,9 +132,6 @@ public static class PlayerDrawing {
             list.AddLine(left, notch, outline, stroke);
             list.AddLine(notch, right, outline, stroke);
             list.AddLine(right, tip, outline, stroke);
-            if (config.PlayerInnerHighlight)
-                list.AddLine(tip - forward * 3 * scale, notch + forward * 2 * scale,
-                    ImGui.GetColorU32(new Vector4(1, 1, 1, .7f)), scale);
             return;
         }
 
@@ -149,61 +166,42 @@ public static class PlayerDrawing {
     private static Vector2 ImRotate(Vector2 v, float cosA, float sinA) =>
         new(v.X * cosA - v.Y * sinA, v.X * sinA + v.Y * cosA);
 
-    private const int ConeRings = 32, ConeSectors = 32, ConeStride = ConeSectors + 1;
-    private static readonly float[] ConeFraction = Enumerable.Range(0, ConeStride).Select(k => k / (float)ConeSectors)
-        .ToArray();
-    private static readonly float[] ConeFalloff = ConeFraction.Select(r => 1 - r * r * (3 - 2 * r)).ToArray();
-    private static readonly float[] ConeSine = ConeFraction.Select(a => MathF.Sin(a * MathF.PI)).ToArray();
-    private static readonly uint[] ConeColors = new uint[(ConeRings + 1) * ConeStride];
-    private static Vector4 coneAccent;
-    private static float coneOpacity = float.NaN, coneStyleAlpha;
+    private const int ConeSectors = 32, ConeStride = ConeSectors + 1;
+    private static readonly float[] ConeSine = Enumerable.Range(0, ConeStride)
+        .Select(i => MathF.Max(0, MathF.Sin(i * MathF.PI / ConeSectors))).ToArray();
 
-    private static uint[] SoftConeColors(Vector4 accent, float opacity) {
-        var styleAlpha = ImGui.GetStyle().Alpha;
-        if (accent == coneAccent && opacity == coneOpacity && styleAlpha == coneStyleAlpha)
-            return ConeColors;
-        for (var ring = 0; ring <= ConeRings; ring++)
-            for (var sector = 0; sector < ConeStride; sector++)
-                ConeColors[ring * ConeStride + sector] =
-                    ImGui.GetColorU32(accent with { W = opacity * ConeFalloff[ring] * ConeSine[sector] });
-        (coneAccent, coneOpacity, coneStyleAlpha) = (accent, opacity, styleAlpha);
-        return ConeColors;
+    private static uint ConeColor(uint color, float distance, int sector) {
+        var fade = 1 - distance * distance * (3 - 2 * distance);
+        var alpha = (uint)((color >> 24) * fade * ConeSine[sector] + .5f);
+        return (color & 0xffffff) | (alpha << 24);
     }
 
-    private static void DrawSoftCone(Vector2 center, float length, float angle) {
-        if (length <= 0)
+    private static void DrawConeFill(ImDrawListPtr list, Vector2 center, ReadOnlySpan<Vector2> rays,
+        float length, uint fill, bool soft) {
+        if ((fill >> 24) == 0)
             return;
-        const int rings = ConeRings, sectors = ConeSectors, stride = ConeStride;
-        var config = MapDrawContext.Current.Config;
-        var list = ImGui.GetWindowDrawList();
+        var rings = soft ? 32 : 1;
         var uv = ImGui.GetFontTexUvWhitePixel();
-        var colors = SoftConeColors(config.AccentColor, config.SoftConeOpacity);
-        Span<Vector2> directions = stackalloc Vector2[stride];
-        for (var sector = 0; sector < stride; sector++) {
-            var theta = angle + (ConeFraction[sector] - .5f) * MathF.PI / 2;
-            directions[sector] = new Vector2(MathF.Cos(theta), MathF.Sin(theta));
-        }
-        Span<Vector2> points = stackalloc Vector2[(rings + 1) * stride];
-        for (var ring = 0; ring <= rings; ring++)
-            for (var sector = 0; sector < stride; sector++)
-                points[ring * stride + sector] = center + length * ConeFraction[ring] * directions[sector];
-        list.PrimReserve(rings * sectors * 6, rings * sectors * 4);
+        list.PrimReserve(rings * ConeSectors * 6, ConeStride * (rings + 1));
         var first = (int)DrawBinding.VertexIndex(list);
-        for (var ring = 0; ring < rings; ring++) {
-            for (var sector = 0; sector < sectors; sector++) {
-                var index = (ushort)(first + 4 * (ring * sectors + sector));
-                var c00 = ring * stride + sector;
-                var c10 = c00 + stride;
-                list.PrimWriteVtx(points[c00], uv, colors[c00]);
-                list.PrimWriteVtx(points[c10], uv, colors[c10]);
-                list.PrimWriteVtx(points[c10 + 1], uv, colors[c10 + 1]);
-                list.PrimWriteVtx(points[c00 + 1], uv, colors[c00 + 1]);
-                list.PrimWriteIdx(index);
-                list.PrimWriteIdx((ushort)(index + 1));
-                list.PrimWriteIdx((ushort)(index + 2));
-                list.PrimWriteIdx(index);
-                list.PrimWriteIdx((ushort)(index + 2));
-                list.PrimWriteIdx((ushort)(index + 3));
+        for (var sector = 0; sector < ConeStride; sector++) {
+            var reach = MathF.Min(1, rays[sector].Length() / length);
+            for (var ring = 0; ring <= rings; ring++) {
+                var t = ring / (float)rings;
+                var color = soft ? ConeColor(fill, t * reach, sector) : fill;
+                list.PrimWriteVtx(center + t * rays[sector], uv, color);
+            }
+        }
+        for (var sector = 0; sector < ConeSectors; sector++) {
+            for (var ring = 0; ring < rings; ring++) {
+                var a = first + sector * (rings + 1) + ring;
+                var b = a + rings + 1;
+                list.PrimWriteIdx((ushort)a);
+                list.PrimWriteIdx((ushort)(a + 1));
+                list.PrimWriteIdx((ushort)(b + 1));
+                list.PrimWriteIdx((ushort)a);
+                list.PrimWriteIdx((ushort)(b + 1));
+                list.PrimWriteIdx((ushort)b);
             }
         }
     }

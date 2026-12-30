@@ -1,4 +1,3 @@
-using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
 using Dalamud.Bindings.ImGui;
@@ -17,14 +16,13 @@ public sealed partial class SettingsLayout {
         var open = SectionHeader.Settings("##group-Window geometry", GeometryLabel, AtlasIcons.LayoutGrid, true, scale);
         if (!open)
             return false;
-        var changed = ResetWindowButton(config, scale);
+        var changed = ResetWindowButton(config);
         ImGui.Spacing();
         return changed;
     }
 
-    private bool ResetWindowButton(SystemConfig config, float scale) {
-        var clicked = ChromeControls.TextButton(ResetGeometryLabel, new Vector2(ImGui.GetContentRegionAvail().X, 0),
-            scale: scale);
+    private static bool ResetWindowButton(SystemConfig config) {
+        var clicked = FamilyInput.ResetButton("##reset-geometry", ResetGeometryLabel, caption: true);
         if (clicked)
             MapDrawContext.Current.WindowPresets.ResetCurrent(config);
         return clicked;

@@ -76,8 +76,8 @@ public sealed partial class SettingsLayout {
             ImGui.PushID(section);
             var reset = false;
             if (section != "Profiles")
-                changed |= DrawPageHeader(config, SectionLabel(section), scale, false, SectionResetKey(section),
-                    $"Reset all of {SectionLabel(section)} to defaults", out reset);
+                DrawPageHeader(SectionLabel(section), scale, SectionResetKey(section),
+                    $"Reset {SectionLabel(section)} settings to defaults, including settings outside this search", out reset);
             if (reset) {
                 Reset(config, section);
                 resetExtension?.Invoke(section);
@@ -115,8 +115,8 @@ public sealed partial class SettingsLayout {
         }
         var reset = false;
         if (tab != ProfilesTab)
-            changed |= DrawPageHeader(config, Tabs[tab], scale, tab != AppearanceTab, resetKey,
-                hasSubTabs ? $"Reset {SubTabs[tab][sub]} to defaults" : "Reset section to defaults", out reset);
+            DrawPageHeader(Tabs[tab], scale, resetKey,
+                hasSubTabs ? $"Reset {SubTabs[tab][sub]} to defaults" : $"Reset {Tabs[tab]} to defaults", out reset);
         if (hasSubTabs) {
             ImGui.Dummy(new Vector2(0, AtlasTheme.Grid * scale));
             if (shownSubTabCount > 1) {
@@ -147,8 +147,6 @@ public sealed partial class SettingsLayout {
             if (tab == AdvancedTab && section == "Advanced")
                 changed |= DrawWindowGeometry(config, false, scale);
         }
-        if (tab == MapTab && sub == Sub.View && ChromeControls.TextButton("Marker declutter settings", scale: scale))
-            SelectTab(MapTab, Sub.Markers);
         if (tab == MapTab && sub == Sub.QuestTools && ExtensionMatches(config, "Modules / tools", "")
             && drawExtension is not null)
             changed |= drawExtension("Modules / tools", "");
@@ -157,15 +155,12 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    private readonly ArmedConfirm resetConfirm = new();
     private string? lastResetPage;
     private static string PageResetKey(int tab, int sub) => $"page:{tab}:{sub}";
     private static string SectionResetKey(string section) => "section:" + section;
-    internal void DisarmReset() => resetConfirm.Clear();
+    internal void DisarmReset() => FamilyInput.CancelReset();
 
-    private bool DrawPageHeader(SystemConfig config, string title, float scale, bool advancedToggle,
-        string resetKey, string resetTip, out bool reset) {
-        var changed = false;
+    private void DrawPageHeader(string title, float scale, string resetKey, string resetTip, out bool reset) {
         using (SettingsTheme.Font(14, ChromeFontRole.Title)) {
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(title);
@@ -173,27 +168,9 @@ public sealed partial class SettingsLayout {
         var size = ImGui.GetFrameHeight();
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
-        if (advancedToggle) {
-            var required = SwitchWidth + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(AdvancedLabel).X;
-            if (ImGui.GetItemRectMax().X + gap + required + gap + size <= right)
-                ImGui.SameLine();
-            var shown = config.ShowAdvancedSettings;
-            ImGui.BeginGroup();
-            if (DrawSwitch("##show-advanced", AdvancedLabel, ref shown)) {
-                DisarmReset();
-                config.ShowAdvancedSettings = shown;
-                changed = true;
-            }
-            ImGui.EndGroup();
-            ChromeControls.Tooltip(AdvancedTip, scale: scale);
-        }
         if (ImGui.GetItemRectMax().X + gap + size <= right)
             ImGui.SameLine();
-        var armed = resetConfirm.IsArmed(resetKey);
-        var resetClicked = ChromeControls.IconButton("##reset-" + resetKey, armed ? AtlasIcons.Check : AtlasIcons.Repeat,
-            armed ? "Click again to confirm: " + resetTip : resetTip, new Vector2(size), scale);
-        reset = resetClicked && resetConfirm.Click(resetKey);
-        return changed;
+        reset = FamilyInput.ResetButton("##reset-" + resetKey, resetTip);
     }
 
 
@@ -209,7 +186,7 @@ public sealed partial class SettingsLayout {
             SettingsTheme.Helper("Filter changes last until you pick another preset.");
             ImGui.TreePop();
         }
-        if (ChromeControls.TextButton("Reset filters to the preset", new Vector2(0, 36 * scale), scale: scale))
+        if (FamilyInput.ResetButton("##reset-filters", "Reset filters to the preset", caption: true))
             MapDrawContext.Current.Visibility.ResetFilters();
     }
 
@@ -267,7 +244,4 @@ public sealed partial class SettingsLayout {
         return next;
     }
 
-    private const string AdvancedLabel = "Show advanced";
-    private const string AdvancedTip = "Show fine-tuning settings. Search includes them even when this is off. "
-        + "Some settings depend on other options being enabled.";
 }

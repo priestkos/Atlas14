@@ -58,7 +58,8 @@ public static class MapWindowDrawing {
             return;
         var drawList = ImGui.GetWindowDrawList();
         var unit = MathF.Min(scale, shortSide / 64);
-        DrawGradientRing(drawList, min, max, rounding, 10 * unit, config.AccentColor with { W = .65f }, 2);
+        if (config.InsetGlow)
+            DrawGradientRing(drawList, min, max, rounding, 10 * unit, config.AccentColor with { W = .65f }, 2);
         FrameMaterialDrawing.DrawStroke(drawList, min, max, rounding, unit, new Vector4(1, 1, 1, .14f));
     }
 

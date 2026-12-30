@@ -15,7 +15,7 @@ public sealed partial class SettingsLayout {
     };
     internal static string GroupLabel(string group) => group switch {
         "Chrome visibility" => "Auto-hide controls",
-        "Viewport" => "View",
+        "Viewport" => "View options",
         "Style" => "Look",
         "Map recolour" => "Map colour",
         "Legacy zoom scale" => "Icon zoom",
@@ -32,7 +32,7 @@ public sealed partial class SettingsLayout {
         "Chrome visibility" or "Visibility and interaction" or "Filter buttons" => AtlasIcons.Eye,
         "Arrival notices" => AtlasIcons.Flag,
         "Presets" or "Atlas14 toolbar" => AtlasIcons.Layers,
-        "Coordinates" or "Atlas14 coordinates" or "Viewport" or "Zoom" => AtlasIcons.LocateFixed,
+        "Coordinates" or "Atlas14 coordinates" or "Viewport" => AtlasIcons.LocateFixed,
         "Motion" or "Player" or "Atlas14 player" => AtlasIcons.Footprints,
         "Pins and notes" or "Marker colours and size" => AtlasIcons.MapPin,
         "Map recolour" or "Frame" => AtlasIcons.Sparkles,
@@ -73,9 +73,8 @@ public sealed partial class SettingsLayout {
             }
             if (value is not bool) {
                 var panel = entry.Path is "Profiles" or "WindowPresets" or "PinData" or "IconOverrides"
-                    or "CustomLenses" or "ActiveLens" or "LensCycleKey";
-                var combo = value is int && entry.ChoiceCount > 0 || value is Enum and not FadeMode;
-                EditorLabel(label, panel ? float.PositiveInfinity : 180 * s, combo ? AtlasTheme.ControlHeight * s : 0);
+                    or "CustomLenses" or "LensCycleKey";
+                EditorLabel(label, panel ? float.PositiveInfinity : 180 * s);
                 if (!essentials && entry.Tooltip is { } tip)
                     ChromeControls.Tooltip(tip, scale: s);
             }
@@ -108,17 +107,11 @@ public sealed partial class SettingsLayout {
     private static bool FitsInline(float available, float label, float control, float gap) =>
         label + gap + control <= available;
 
-    private static void EditorLabel(string label, float minWidth, float height = 0) {
+    internal static void EditorLabel(string label, float minWidth) {
         var inline = FitsInline(ImGui.GetContentRegionAvail().X, ImGui.CalcTextSize(label).X, minWidth,
             ImGui.GetStyle().ItemSpacing.X);
-        if (inline) {
-            if (height > 0)
-                ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new Vector2(ImGui.GetStyle().FramePadding.X,
-                    MathF.Max(0, (height - ImGui.GetFontSize()) / 2)));
+        if (inline)
             ImGui.AlignTextToFramePadding();
-            if (height > 0)
-                ImGui.PopStyleVar();
-        }
         ImGui.PushTextWrapPos();
         ImGui.TextUnformatted(label);
         ImGui.PopTextWrapPos();

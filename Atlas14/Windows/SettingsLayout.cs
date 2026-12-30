@@ -30,21 +30,19 @@ public sealed partial class SettingsLayout {
     public int SelectedSection;
     public static SettingsEntry[] Entries { get; } = CreateEntries();
 
-    public static bool HidesAdvanced(SystemConfig config, string search) =>
-        !config.ShowAdvancedSettings && string.IsNullOrWhiteSpace(search);
-
     public static SettingsEntry[] Find(SystemConfig config, string section, string search) {
         _ = config.FilterOptions;
         return Entries.Where(entry => entry.Section == section && entry.Visible(config)
             && entry.Matches(search)).ToArray();
     }
 
-    // A page reset is not consent to restore an opt-in that defaults to on.
-    private static bool MayReset(SystemConfig config, string path) => path switch {
+    // Resetting defaults is not consent to restore an opt-in that defaults to on.
+    internal static bool MayReset(SystemConfig config, string path) => path switch {
         nameof(SystemConfig.TravelActions) => config.TravelActions,
         nameof(SystemConfig.PaletteTeleportButton) => config.PaletteTeleportButton,
         nameof(SystemConfig.AetheryteChips) => config.AetheryteChips,
         nameof(SystemConfig.UseAethernetWindow) => config.UseAethernetWindow,
+        nameof(SystemConfig.LifestreamButtons) => config.LifestreamButtons,
         _ => true,
     };
 
@@ -97,7 +95,7 @@ public sealed partial class SettingsLayout {
 
     public static bool MarkerOptionsMatch(string search) =>
         NamesMatch(search, "markers icons shapes game declutter zoom minimum maximum scale hide low "
-            + "priority cluster distance dim irrelevant opacity priority");
+            + "priority cluster distance");
     private readonly record struct ToolControl(string Alias, string Label, char Glyph = default) {
         public bool Matches(string search) => NamesMatch(search, Label + " " + Alias);
     }

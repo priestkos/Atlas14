@@ -9,10 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Atlas14\Pins\WorldPin.cs" Link="Pins\WorldPin.cs" />
-    <Compile Include="..\Atlas14\Pins\PinImport.cs" Link="Pins\PinImport.cs" />
     <Compile Include="..\Atlas14\Pins\PinRules.cs" Link="Pins\PinRules.cs" />
     <Compile Include="..\Atlas14\Pins\PinFiles.cs" Link="Pins\PinFiles.cs" />
-    <Compile Include="..\Atlas14\Pins\PinImportSources.cs" Link="Pins\PinImportSources.cs" />
     <Compile Include="..\Atlas14\Rendering\UserPin.cs" Link="Rendering\UserPin.cs" />
     <Compile Include="..\Atlas14\Rendering\IconOverrides.cs" Link="Rendering\IconOverrides.cs" />
     <Compile Include="..\Atlas14\Rendering\PinShareCode.cs" Link="Rendering\PinShareCode.cs" />

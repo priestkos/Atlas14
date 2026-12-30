@@ -67,7 +67,6 @@ public sealed partial class SettingsLayout {
                 for (var i = 0; i < multiSelects.Length; i++)
                     multiMatches[i] = multiSelects[i].Matches(query);
             }
-            var hideAdvanced = HidesAdvanced(config, query);
             Count = 0;
             Visible.Clear();
             foreach (var group in groups) {
@@ -76,7 +75,7 @@ public sealed partial class SettingsLayout {
                 group.VisibleMultis.Clear();
             }
             for (var i = 0; i < entries.Length; i++) {
-                if (!entries[i].Visible(config) || !matches[i] || hideAdvanced && entries[i].Advanced)
+                if (!entries[i].Visible(config) || !matches[i])
                     continue;
                 entryGroups[i].Visible.Add(entries[i]);
                 Count++;

@@ -52,7 +52,6 @@ public static class Changelog {
             new(ChangeKind.New, [
                 "A flat map in place of the game's: search, filters, travel cards, the Quest Log and FATEs.",
                 "World pins: as many as you like, each for all worlds or one world, and for every character or one.",
-                "Copy your WukLamark and Gratis pins in once (Markers > Your pins).",
                 "Icon settings: hide, resize or tint one kind of map icon (Markers > Icon settings).",
                 "Lifestream buttons for aethernet trips, pins on other worlds and instances. Nothing happens until you press one.",
                 "Eight more filters: hunts, fishing, duty entrances, aether currents, landmarks, bells and market, Gold Saucer, leves.",

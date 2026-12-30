@@ -8,6 +8,57 @@ namespace Atlas14.Windows;
 
 // MaterialKosWidgets geometry and colour roles, with native ImGui.Button input via ChromeControls.
 internal static class FamilyInput {
+    private static uint resetTarget;
+    private static int resetFrame;
+
+    internal static void CancelReset() => resetTarget = 0;
+
+    public static bool ResetButton(string id, string action, bool caption = false) {
+        var size = ImGui.GetFrameHeight();
+        var min = ImGui.GetCursorScreenPos();
+        var clicked = ChromeControls.Button(id, new Vector2(size));
+        var list = ImGui.GetWindowDrawList();
+        var max = ImGui.GetItemRectMax();
+        var io = ImGui.GetIO();
+        var ctrlOnly = io.KeyCtrl && !io.KeyShift && !io.KeyAlt && !io.KeySuper;
+        var valid = ctrlOnly && ImGui.IsItemVisible() && ImGui.IsWindowFocused()
+            && min.X >= list.GetClipRectMin().X && min.Y >= list.GetClipRectMin().Y
+            && max.X <= list.GetClipRectMax().X && max.Y <= list.GetClipRectMax().Y;
+        var target = ImGui.GetID(id);
+        var frame = ImGui.GetFrameCount();
+        var reset = false;
+        // A late Ctrl press or keyboard activation cannot complete a mouse gesture.
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Left)) {
+            resetTarget = valid && ImGui.IsItemActive() ? target : 0;
+            resetFrame = frame;
+        }
+        else if (target != 0 && resetTarget == target) {
+            valid &= resetFrame == frame - 1;
+            reset = valid && clicked && ImGui.IsMouseReleased(ImGuiMouseButton.Left);
+            if (!valid || !ImGui.IsItemActive() || reset)
+                CancelReset();
+            resetFrame = frame;
+        }
+        var scale = SettingsTheme.Scale;
+        ChromeControls.Feedback(list, min, max, scale: scale, radius: size / 2);
+        var ink = ImGui.GetColorU32(ctrlOnly ? ImGuiCol.CheckMark : ImGuiCol.Text);
+        var unit = size / 24;
+        Vector2 Point(float x, float y) => min + new Vector2(x, y) * unit;
+        var stroke = MathF.Max(1, 1.5f * unit);
+        list.AddRect(Point(7, 8), Point(17, 20), ink, unit, ImDrawFlags.None, stroke);
+        list.AddLine(Point(5, 6), Point(19, 6), ink, stroke);
+        list.AddLine(Point(10, 4), Point(14, 4), ink, stroke);
+        list.AddLine(Point(10, 10), Point(10, 17), ink, stroke);
+        list.AddLine(Point(14, 10), Point(14, 17), ink, stroke);
+        ChromeControls.Tooltip("Ctrl+click: " + action, scale: scale);
+        if (caption) {
+            SecondaryControls.ContinueRow(ImGui.CalcTextSize(action).X);
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextWrapped(action);
+        }
+        return reset;
+    }
+
     private static Vector4 Colour(ImGuiCol slot) => ImGui.GetStyle().Colors[(int)slot];
     private static float Layer => ImGui.IsItemActive() ? MaterialKos.Press : ImGui.IsItemHovered() ? MaterialKos.Hover : 0;
 

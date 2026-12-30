@@ -15,6 +15,7 @@ namespace Atlas14.Rendering {
         public static void ItemId(string label) => Item = label;
     }
     static class ChromeControls {
+        public static void Tooltip(string text, float scale) => ImGui.Text.Add(text);
         public static bool Button(string label, Vector2 size) {
             UiMotion.ItemId(label);
             ImGui.Native.Add(label);
@@ -57,10 +58,16 @@ namespace KosLib {
 namespace Dalamud.Bindings.ImGui {
     enum ImGuiCol { Border, Text, NavHighlight, Button, CheckMark, TextDisabled, FrameBg }
     enum ImDrawFlags { None }
+    enum ImGuiMouseButton { Left }
     enum ImGuiSliderFlags { Logarithmic }
     enum ImGuiColorEditFlags { NoInputs }
     enum ImGuiSelectableFlags { None }
     class DrawList {
+        public bool KeyCtrl => ImGui.Ctrl;
+        public bool KeyAlt => ImGui.Alt;
+        public bool KeyShift => ImGui.Shift;
+        public bool KeySuper => ImGui.Super;
+        public void AddLine(Vector2 a, Vector2 b, uint colour, float stroke) => ImGui.Lines++;
         public void AddImage(int h, Vector2 a, Vector2 b) => ImGui.Images++;
         public void AddText(Vector2 p, uint c, string s) {
             if (ImGui.Switches.Contains(s)) ImGui.Text.Add(s);
@@ -99,7 +106,17 @@ namespace Dalamud.Bindings.ImGui {
         public static DrawList GetIO() => new();
         public static string Focus = "";
         public static bool IsItemFocused() => Native.Last() == Focus;
-        public static bool IsItemActive() => false;
+        public static bool Ctrl, Alt, Shift, Super, Released, Held;
+        public static int Frame, Lines;
+        public static string Press = "";
+        public static bool IsItemActive() => Held || IsItemClicked(ImGuiMouseButton.Left);
+        public static bool IsItemClicked(ImGuiMouseButton button) => Native.Last() == Press && !Disabled;
+        public static bool IsMouseReleased(ImGuiMouseButton button) => Released;
+        public static uint GetID(string id) => unchecked((uint)id.GetHashCode());
+        public static int GetFrameCount() => Frame;
+        public static bool IsWindowFocused() => true;
+        public static void AlignTextToFramePadding() { }
+        public static void TextWrapped(string text) => Text.Add(text);
         public static void PushStyleColor(ImGuiCol slot, Vector4 colour) {
             if (slot != ImGuiCol.NavHighlight || colour != Vector4.Zero) throw new InvalidOperationException();
             NavSuppressed++;
@@ -107,6 +124,10 @@ namespace Dalamud.Bindings.ImGui {
         public static void PopStyleColor() => NavSuppressed--;
         public static readonly List<string> Cells = [], Text = [];
         public static void Reset() {
+            Ctrl = Alt = Shift = Super = Held = Released = false;
+            Press = "";
+            Lines = 0;
+            Frame += 2;
             Children = Wraps = Images = Placeholders = Lookups = 0;
             Throw = ToggleHide = false;
             Visible = true;

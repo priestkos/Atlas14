@@ -22,8 +22,6 @@ public sealed partial class SettingsLayout {
         var home = Home(entry.Section, entry.Group);
         SelectTab(home.Tab, home.Sub);
         Search = "";
-        if (entry.Advanced)
-            config.ShowAdvancedSettings = true;
         return true;
     }
 }

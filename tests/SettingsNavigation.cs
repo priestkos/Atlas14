@@ -20,13 +20,12 @@ void Check(bool ok, string name) {
 var layout = new SettingsLayout { Search = "zoom" };
 var config = new SystemConfig { TravelActions = false };
 Check(layout.OpenSetting("FeatherWidth", config) && layout.SelectedTab == SettingsLayout.AppearanceTab
-    && !config.ShowAdvancedSettings && layout.Search == "", "Appearance links leave advanced mode alone");
-Check(SettingsLayout.SubTabs[SettingsLayout.AppearanceTab].Length == 0
-    && SettingsLayout.Entries.Where(e => e.Section == "Appearance").All(e => !e.Advanced),
+    && layout.Search == "", "Appearance links clear search");
+Check(SettingsLayout.SubTabs[SettingsLayout.AppearanceTab].Length == 0,
     "One Appearance page exposes all applicable controls");
 Check(new[] { "AccentColor", "FlatCornerRadius", "FeatherWidth", "MapColour.HueShift", "MapColour.Highlight" }
-    .All(path => layout.OpenSetting(path, config) && layout.SelectedTab == SettingsLayout.AppearanceTab
-        && !config.ShowAdvancedSettings), "Look, frame and colour share one page");
+    .All(path => layout.OpenSetting(path, config) && layout.SelectedTab == SettingsLayout.AppearanceTab),
+    "Look, frame and colour share one page");
 Check(SettingsLayout.Entries.Where(e => e.Section == "Appearance").Select(e => e.Group).Distinct()
     .SequenceEqual(new[] { "Style", "Frame", "Map recolour" })
     && SettingsLayout.Entries.Single(e => e.Path == "FeatherWidth").Group == "Frame",
@@ -42,11 +41,12 @@ Check(!new[] { "Features", "Manage profiles", "TravelActions", "QuestLog", "ques
     .Any(essentials.Contains), "Essentials omits feature shortcuts and retired settings");
 Check(layout.OpenSetting("FeatherWidth", config), "Return to Appearance");
 var refused = new SystemConfig { TravelActions = false, PaletteTeleportButton = false, AetheryteChips = false,
-    UseAethernetWindow = false };
+    UseAethernetWindow = false, LifestreamButtons = false };
 SettingsLayout.ResetPage(refused, SettingsLayout.MapTab, Array.IndexOf(SettingsLayout.SubTabs[SettingsLayout.MapTab], "Places"));
 SettingsLayout.Reset(refused, "Map");
 Check(!refused.TravelActions && !refused.PaletteTeleportButton && !refused.AetheryteChips && !refused.UseAethernetWindow,
     "Neither Places nor Map reset grants refused travel permissions");
+Check(!refused.LifestreamButtons, "Map reset keeps Lifestream buttons disabled");
 SettingsLayout.Reset(refused, "Tweaks");
 Check(!refused.TravelActions && !refused.AetheryteChips, "Tweak reset respects refused permissions");
 var method = typeof(SettingsLayout).GetMethod("ResolveTab", BindingFlags.Static | BindingFlags.NonPublic);
@@ -131,9 +131,9 @@ Check(!chrome.Contains("BeginTable(") && !tweaks.Contains("BeginTable(") && twea
     && !tweaks.Contains("TweakEllipsis"), "Flat settings and tweak switches with unabridged help");
 Check(Source("SettingsLayout.cs").Contains("ActionButton.Draw("), "Tool actions use family controls");
 var choices = Source("SettingsLayout.Presets.cs");
-Check(choices.Contains("ImRaii.TabBar(") && choices.Contains("ImGui.BeginTabItem(")
-    && choices.Contains("ImGui.CalcTextSize(") && !choices.Contains("AddRectFilled("),
-    "Preset tabs measure for narrow windows without a selection underline");
+Check(choices.Contains("SecondaryControls.Width(") && choices.Contains("inline: i > 0")
+    && choices.Contains("current == i ? MaterialButton.Filled : MaterialButton.Outlined") && !choices.Contains("TabPressed("),
+    "Preset buttons wrap by measured width and indicate the current choice without tab activation");
 layout.Search = "markers";
 Check(!layout.OpenSetting("not-a-setting", config) && layout.Search == "markers"
     && layout.SelectedTab == SettingsLayout.AppearanceTab, "Invalid deep link leaves search and page alone");
@@ -149,28 +149,65 @@ foreach (var query in new[] { "FATEs", "Quests", "Recent flags to keep", "FATE l
     Check(SettingsLayout.ExtensionMatches(config, "Modules / tools", query), $"Find tool: {query}");
 foreach (var query in new[] { "FATE history", "quest limit", "FATE flags" })
     Check(!SettingsLayout.ExtensionMatches(config, "Modules / tools", query), $"No mixed tool match: {query}");
-var tip = (string)typeof(SettingsLayout).GetField("AdvancedTip", BindingFlags.Static | BindingFlags.NonPublic)!.GetRawConstantValue()!;
-Check(!tip.Contains("always finds") && tip.Contains("depend"), "Search help explains dependencies");
+Check(!atlas.Contains("Show advanced") && !atlas.Contains("Marker declutter settings")
+    && typeof(SystemConfig).GetField("ShowAdvancedSettings") == null, "No advanced switch or View shortcut");
+Check(!essentials.Contains("FollowPlayer") && new[] { "FollowPlayer", "FollowOnOpen", "CenterOnOpen",
+    "ZoomLocked", "ZoomSpeed", "UseLinearZoom" }.All(path => SettingsLayout.Entries.Single(e => e.Path == path).Group == "Viewport"
+        && SettingsLayout.Breadcrumb(path)!.StartsWith("Map > View > ")), "View groups follow, opening and zoom outside Essentials");
+Check(!SettingsLayout.Presets.Any(p => p.Id is "map-open" or "follow-return" or "spotlight")
+    && SettingsLayout.Entries.Single(e => e.Path == "FollowReturnTrigger").Label == "Go back to you",
+    "Individual controls replace open, return and spotlight presets");
+string Help(string path) => SettingsLayout.Entries.Single(e => e.Path == path).Tooltip ?? "";
+Check(Help("ClampToMap").Contains("zoom") && Help("ClampToMap").Contains("pan")
+    && Help("UseAethernetWindow").Contains("game") && Help("UseAethernetWindow").Contains("destination"),
+    "View limits and the alternative destination window are explained");
+var page = new SettingsLayout();
+var state = new SystemConfig { FollowReturnToPlayer = true, FollowReturnTrigger = Atlas14.Rendering.FollowReturnTrigger.AfterIdle };
+string[] Rows(string section) {
+    var catalogue = typeof(SettingsLayout).GetMethod("VisibleCatalogue", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .Invoke(page, [state, section])!;
+    var groups = (System.Collections.IEnumerable)catalogue.GetType().GetField("Visible")!.GetValue(catalogue)!;
+    var result = new List<string>();
+    foreach (object group in groups) {
+        group.GetType().GetMethod("PrepareRows")!.Invoke(group, [state, false]);
+        result.AddRange(((List<SettingsEntry>)group.GetType().GetField("Rows")!.GetValue(group)!).Select(e => e.Path));
+    }
+    return result.ToArray();
+}
+var rows = Rows("Map");
+Check(new[] { "ZoomSpeed", "FollowReturnIdleSeconds", "QuestSpotlight", "SpotlightDim", "SpotlightPulse",
+    "SpotlightSeconds", "SpotlightGuideLine", "SpotlightHideOthers" }.All(rows.Contains)
+    && Rows("Advanced").Contains("DebugMode"), "Fine controls appear without search");
+state.FollowReturnToPlayer = false;
+state.PinChrome = true;
+Check(!Rows("Map").Contains("FollowReturnIdleSeconds") && !Rows("Chrome & motion").Contains("AlwaysShowToolbar"),
+    "Row and group dependencies still apply");
+var labels = SettingsLayout.Presets.Single(p => p.Id == "map-labels");
+var saved = new SystemConfig { ShowTextLabels = true, LargeAreaTextOpacity = .15f, SmallAreaTextOpacity = .7f,
+    HideOverlappingLabels = true };
+Check(labels.ChoiceLabels.SequenceEqual(new[] { "Off", "Normal", "Large" }) && labels.Current(saved) == SettingsPreset.Custom
+    && saved.LargeAreaTextOpacity == .15f && saved.SmallAreaTextOpacity == .7f && saved.HideOverlappingLabels,
+    "Former Quiet settings remain custom without rewriting opacity or overlap");
+foreach (var (name, size) in new[] { ("Normal", 1f), ("Large", 1.5f) }) {
+    saved.LargeAreaTextScale = size;
+    saved.SmallAreaTextScale = size / 2;
+    saved.LargeAreaTextOpacity = .3f;
+    saved.SmallAreaTextOpacity = 1;
+    Check(labels.Current(saved) == Array.IndexOf(labels.ChoiceLabels, name), $"Saved labels still match {name}");
+}
 const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
-var guardField = typeof(SettingsLayout).GetField("resetConfirm", hidden)!;
-var guard = (Atlas14.Rendering.ArmedConfirm)guardField.GetValue(layout)!;
-Check(!ReferenceEquals(guard, guardField.GetValue(new SettingsLayout())), "Reset consent belongs to one window");
 const BindingFlags helper = BindingFlags.NonPublic | BindingFlags.Static;
+var target = typeof(SettingsLayout).Assembly.GetType("Atlas14.Windows.FamilyInput", true)!.GetField("resetTarget", helper)!;
 var pageKey = typeof(SettingsLayout).GetMethod("PageResetKey", helper)!.CreateDelegate<Func<int, int, string>>();
 var sectionKey = typeof(SettingsLayout).GetMethod("SectionResetKey", helper)!.CreateDelegate<Func<string, string>>();
-var click = guard.GetType().GetMethod("ClickAt", hidden)!.CreateDelegate<Func<string, double, bool>>(guard);
 var map = pageKey(SettingsLayout.MapTab, 0);
 var markers = pageKey(SettingsLayout.MapTab, Array.IndexOf(SettingsLayout.SubTabs[SettingsLayout.MapTab], "Markers"));
-Check(!click(map, 0) && !click(markers, 1) && click(markers, 2) && !click(markers, 3),
-    "Different subpage needs two clicks; confirmation is consumed");
-Check(!click(map, 4) && !click(sectionKey("Map"), 5) && !click(sectionKey("Markers"), 6)
-    && click(sectionKey("Markers"), 7), "Search resets cannot borrow a page or another section's click");
-Check(!click(map, 8) && !click(map, 12) && click(map, 13), "Expired reset requires fresh consent");
+Check(new[] { map, markers, sectionKey("Map"), sectionKey("Markers") }.Distinct().Count() == 4,
+    "Page and search reset targets are distinct");
 void Interrupted(string name, Action change) {
-    guard.Clear();
-    var armed = !click(map, 1);
+    target.SetValue(null, 42u);
     change();
-    Check(armed && !click(map, 2) && click(map, 3), name);
+    Check((uint)target.GetValue(null)! == 0, name);
 }
 var original = subs[SettingsLayout.MapTab];
 Interrupted("Subpage A-B-A", () => { layout.SelectTab(SettingsLayout.MapTab, 0); layout.SelectTab(SettingsLayout.MapTab, original); });
@@ -183,9 +220,8 @@ var windowType = typeof(SettingsLayout).Assembly.GetType("Atlas14.Windows.Config
 var window = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(windowType);
 windowType.GetField("layout", hidden)!.SetValue(window, layout);
 Interrupted("Window close", () => windowType.GetMethod("OnClose")!.Invoke(window, null));
-guard.Clear();
 layout.Search = "zoom";
-var first = click(sectionKey("Map"), 1);
+target.SetValue(null, 42u);
 layout.Search = "zoom";
-Check(!first && click(sectionKey("Map"), 2), "Unchanged search frame preserves confirmation");
+Check((uint)target.GetValue(null)! == 42, "Unchanged search frame preserves the held gesture");
 return failures;

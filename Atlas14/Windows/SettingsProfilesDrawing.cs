@@ -14,7 +14,6 @@ public static class SettingsProfilesDrawing {
     private static string name = "";
     private static string message = "";
     private static double messageUntil;
-    private static bool revertArmed;
     private static readonly ArmedConfirm deleteConfirm = new();
     private static ProfileData? incoming;
     private static int incomingKnown;
@@ -48,8 +47,6 @@ public static class SettingsProfilesDrawing {
             selected = 0;
             message = "";
             incoming = null;
-            MappyImportPanel.Reset();
-            revertArmed = false;
             deleteConfirm.Clear();
             name = "";
         }
@@ -112,8 +109,6 @@ public static class SettingsProfilesDrawing {
         ImGui.EndDisabled();
         if (set.Undo.Length == 0)
             UnavailableDrawing.Control(UnavailableReason.Action(UnavailableAction.NoUndo), scale);
-        if (revertArmed && !ProfileManager.HasUnsavedChanges(config))
-            revertArmed = false;
         var inline = false;
         bool Quiet(string label) {
             var clicked = SecondaryControls.Button(label, inline);
@@ -124,8 +119,7 @@ public static class SettingsProfilesDrawing {
             ImGui.SetClipboardText(ProfileManager.Export(config, selected));
             Say("Copied. Paste it anywhere to share this profile.");
         }
-        if (incoming == null && !MappyImportPanel.Open
-            && Quiet("Import from clipboard")) {
+        if (incoming == null && Quiet("Import from clipboard")) {
             if (ProfileCodec.TryDecode(ImGui.GetClipboardText(), out var data, out var error)) {
                 incoming = data;
                 incomingName = data!.Name;
@@ -135,26 +129,16 @@ public static class SettingsProfilesDrawing {
             else
                 Say(error);
         }
-        if (incoming == null && !MappyImportPanel.Open) {
-            var clicked = Quiet("Import from Mappy");
-            MappyImportPanel.ButtonBounds = MappyImportPanel.ItemBounds();
-            if (clicked) {
-                message = "";
-                MappyImportPanel.Scan(config);
-            }
+        if (FamilyInput.ResetButton("##reset-profile-settings", "Revert current settings to defaults", caption: true)) {
+            var count = ProfileManager.RevertToDefaults(config);
+            Say(count switch {
+                0 => "No settings needed resetting.",
+                1 => "Reset one setting to its default.",
+                _ => $"Reset {count} settings to their defaults.",
+            });
+            changed |= count > 0;
         }
-        if (!revertArmed && Quiet("Revert to defaults")) {
-            if (ProfileManager.HasUnsavedChanges(config)) {
-                revertArmed = true;
-                message = "";
-            }
-            else {
-                var count = ProfileManager.RevertToDefaults(config);
-                Say(count == 0 ? "Already on the defaults." : $"Reverted {count} settings to the defaults.");
-                changed |= count > 0;
-            }
-        }
-        var importVisible = incoming != null || MappyImportPanel.Open;
+        ImGui.TextWrapped("Disabled travel options stay off during reset. Save a profile first to keep your current settings. You can undo a reset once.");
         if (incoming != null) {
             ImGui.TextWrapped($"Import {incomingKnown} settings from this profile? It is saved to a slot; nothing "
                 + "changes until you apply it.");
@@ -177,35 +161,6 @@ public static class SettingsProfilesDrawing {
                 incoming = null;
             if (set.FreeSlot() == 0)
                 ImGui.TextDisabled("Delete a profile first to make room.");
-        }
-        changed |= MappyImportPanel.Draw(config, Say);
-        if (revertArmed) {
-            ImGui.PushStyleColor(ImGuiCol.Text, AtlasTheme.WarmAccent);
-            ImGui.TextWrapped("Your current settings are not saved as a profile. Reverting replaces them. You can "
-                + "undo once afterwards.");
-            ImGui.PopStyleColor();
-            ImGui.BeginDisabled(set.FreeSlot() == 0);
-            if (SecondaryControls.Button("Save, then revert", kind: MaterialButton.Filled)) {
-                Select(set, ProfileManager.Save(config, ""));
-                var count = ProfileManager.RevertToDefaults(config);
-                Say($"Saved {name}, then reverted {count} settings to the defaults.");
-                revertArmed = false;
-                changed = true;
-            }
-            ImGui.EndDisabled();
-            if (set.FreeSlot() == 0)
-                UnavailableDrawing.Control(UnavailableReason.Action(UnavailableAction.ProfilesFull), scale);
-            if (SecondaryControls.Button("Revert anyway")) {
-                var count = ProfileManager.RevertToDefaults(config);
-                Say($"Reverted {count} settings to the defaults.");
-                revertArmed = false;
-                changed |= count > 0;
-            }
-            var cancel = importVisible ? "Cancel##profile-revert" : "Cancel";
-            if (SecondaryControls.Button(cancel, inline: true))
-                revertArmed = false;
-            if (set.FreeSlot() == 0)
-                ImGui.TextWrapped("All profile slots are used, so it cannot be saved first.");
         }
         if (message.Length > 0) {
             ImGui.PushStyleColor(ImGuiCol.Text, AtlasTheme.Secondary);

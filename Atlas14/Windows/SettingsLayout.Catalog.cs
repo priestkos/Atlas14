@@ -11,10 +11,6 @@ public sealed partial class SettingsLayout {
         var entries = new List<SettingsEntry>();
         var section = "";
         var group = "";
-        var advanced = AdvancedPaths();
-        advanced.UnionWith(SettingsPresets.CoveredPaths());
-        advanced.UnionWith(SettingsMultiSelects.CoveredPaths());
-        var advancedSeen = 0;
         Func<SystemConfig, bool> visible = _ => true;
         void Group(string area, string name, Func<SystemConfig, bool>? show = null) {
             section = area;
@@ -23,12 +19,9 @@ public sealed partial class SettingsLayout {
         }
         void Add(string path, string label, float min = 0, float max = 1, string format = "%.2f",
             string? choices = null, Func<SystemConfig, bool>? when = null, string? tip = null) {
-            var isAdvanced = advanced.Contains(path);
-            advancedSeen += isAdvanced ? 1 : 0;
             var rowVisible = path is "CenterOnFlag" or "CenterOnGathering" or "CenterOnQuest"
                 ? (Func<SystemConfig, bool>)(_ => false) : visible;
-            entries.Add(new SettingsEntry(section, group, path, label, min, max, format, choices, rowVisible, when, tip,
-                isAdvanced));
+            entries.Add(new SettingsEntry(section, group, path, label, min, max, format, choices, rowVisible, when, tip));
         }
         bool FlatMarkers(SystemConfig c) => c.MarkerStyle == 1
             && c.Markers.IconStyle != MarkerIconStyle.Game;
@@ -44,6 +37,7 @@ public sealed partial class SettingsLayout {
         Add("AccentColor", "Accent colour", tip: "Highlights map controls and markers, not the Settings theme.");
         Group("Appearance", "Frame");
         Add("FlatCornerRadius", "Corner radius", 0, 80, "%.0f px");
+        Add("InsetGlow", "Inset glow", tip: "Use the map accent colour just inside the frame.");
         Add("FeatherEnabled", "Soften map edge");
         Add("FeatherWidth", "Feather width", 0, 48, "%.0f px", when: c => c.FeatherEnabled,
             tip: "Fades the map edge. Markers stay inside the solid area.");
@@ -80,17 +74,20 @@ public sealed partial class SettingsLayout {
             tip: "Dim aetherytes you have not attuned to and show their status on hover.");
         Group("Map", "Viewport");
         Add("FollowPlayer", "Follow player");
+        Add("FollowOnOpen", "Follow player on open");
+        Add("CenterOnOpen", "Centre on open", choices: "Disabled|Player|Map");
         Add("RememberMapView", "Remember map views",
             tip: "Remembers up to 100 maps.");
         Add("RememberMapLens", "Remember map filters");
         Add("ScaleWithFrame", "Zoom with the window size");
-        Add("ClampToMap", "Keep the view inside the map");
+        Add("ClampToMap", "Keep the view inside the map",
+            tip: "Limits how far you can pan and zoom out. Small maps can still have margins. Turn this off to pan past the edges.");
         Add("FitSmallRoomsToContent", "Zoom small areas to fit",
             tip: "The first time you visit a small room, the map zooms in on it. You can still zoom out to "
                     + "see the whole map.");
         Add("FollowReturnToPlayer", "Return to player after dragging",
             tip: "Keeps Follow player on while you look around the map.");
-        Add("FollowReturnTrigger", "Go back to you when", choices: "When player moves|When unfocused|After idle",
+        Add("FollowReturnTrigger", "Go back to you", choices: "When player moves|When unfocused|After idle",
             when: c => c.FollowReturnToPlayer);
         Add("FollowReturnIdleSeconds", "Go back after this long", .5f, 20, "%.1f s",
             when: c => c.FollowReturnToPlayer && c.FollowReturnTrigger == FollowReturnTrigger.AfterIdle);
@@ -98,7 +95,6 @@ public sealed partial class SettingsLayout {
             when: c => c.FollowReturnToPlayer && c.InterfaceAnimations != InterfaceAnimationMode.Off);
         Add("LockCenterOnMap", "Lock map centre");
         Add("ZoomLocked", "Lock zoom");
-        Group("Map", "Zoom");
         Add("UseLinearZoom", "Linear zoom");
         Add("ZoomSpeed", "Wheel zoom step", .001f, .5f, "%.3f / tick");
         Group("Map", "Place search");
@@ -118,14 +114,12 @@ public sealed partial class SettingsLayout {
         Add("QuestLogRememberSearch", "Remember my search text");
         Add("QuestLogWidth", "Quest log panel width", 240, 440, "%.0f px");
         Group("Map", "Aethernet");
-        Add("UseAethernetWindow", "Use Atlas14 aethernet window");
+        Add("UseAethernetWindow", "Use Atlas14 aethernet window",
+            tip: "Choose an aethernet destination in Atlas14. The game's list stays available instead if you turn this off, use gamepad mode or enter PvP.");
         Group("Map", "Window");
         Add("WindowPresets", "Window presets",
             tip: "Save up to five window sizes and positions by name. Pick one to use it, rename it or "
                     + "delete it. With Open at, the map uses the chosen one each time it opens.");
-        Group("Map", "On open");
-        Add("FollowOnOpen", "Follow player on open");
-        Add("CenterOnOpen", "Centre on open", choices: "Disabled|Player|Map");
         Group("Map", "Zone changes");
         Add("AutoSwitchOnZoneChange", "Switch map when changing zone");
         Add("OnlyIfViewingCurrentZone", "Stay on a map I opened myself", when: c => c.AutoSwitchOnZoneChange,
@@ -186,8 +180,7 @@ public sealed partial class SettingsLayout {
         Add("Pins", "User pins");
         Add("PinLabels", "Pin labels", choices: "On hover|Always|Never");
         Add("PinData", "Your pins",
-            tip: "How many pins you have, your pins on other worlds, and a one-time copy of your WukLamark and "
-                + "Gratis pins. Those plugins are not changed.");
+            tip: "Saved pin count, file problems and pins on other worlds.");
         Group("Markers", "Icon settings");
         Add("IconOverrides", "One icon at a time",
             tip: "Hide, resize or tint one kind of map icon, or turn off its tooltip or clicks.");
@@ -202,19 +195,25 @@ public sealed partial class SettingsLayout {
         Add("Markers.Opacity", "Marker opacity", .2f, 1, "%.2f",
             tip: "How see-through map markers are. A marker under the pointer is always fully solid.");
         Group("Markers", "Game icon scale", c => !FlatMarkers(c));
-        Add("IconScale", "Icon scale", .1f, 3, "%.2fx");
-        Group("Markers", "Legacy zoom scale", c => !c.Markers.ScaleWithZoom);
-        Add("ScaleWithZoom", "Resize icons when zooming");
+        Add("IconScale", "Base icon scale", .1f, 3, "%.2fx",
+            tip: "Multiplies game texture size before zoom. Also scales player dots and carries over to Icons and Shapes, where 0.50x is the baseline.");
+        Group("Markers", "Legacy zoom scale");
+        Add("ScaleWithZoom", "Resize your player icon when zooming",
+            tip: "Only your own arrow or icon changes with zoom, between 0.60x and 1.50x. Other markers have separate limits.");
         Group("Markers", "Marker colours and size", FlatMarkers);
         Add("FlatMarkerSize", "Marker size", 6, 24, "%.0f px",
-            tip: "The size before you zoom.");
+            tip: "Base size in pixels for Icons and Shapes, including the saved game icon scale. Zoom and per-icon adjustments apply afterwards.");
         Add("PoiMarkerColor", "Points of interest");
         Add("TransportMarkerColor", "Transport");
         Add("ObjectiveMarkerColor", "Objectives");
         Add("LinkMarkerColor", "Map links and exits");
         Add("ServiceMarkerColor", "Shops and services");
-        Add("PartyMarkerColor", "Alliance colour");
         Group("Markers", "Marker colours and size");
+        Add("PartyColourMode", "Party colour", choices: "Map accent|Sky|Lilac|Mint|Custom",
+            tip: "Party dots follow the map accent by default. Choose Custom to use the colour below in any marker style.");
+        Add("CustomPartyMarkerColor", "Party custom colour", when: c => c.PartyColourMode == 4,
+            tip: "Choose Custom under Party colour. Switching colours keeps your custom shade.");
+        Add("PartyMarkerColor", "Alliance colour", tip: "Alliance members outside your party, in every marker style.");
         Add("OtherPlayerMarkerColor", "Other players custom colour", tip: MarkerColors.PriorityTip);
         Add("EnemyEngagedMarkerColor", "Engaged enemies custom colour", tip: MarkerColors.PriorityTip);
         Add("EnemyIdleMarkerColor", "Idle enemies custom colour", tip: MarkerColors.PriorityTip);
@@ -230,22 +229,26 @@ public sealed partial class SettingsLayout {
             tip: "Camera or Character turns both together. Choose Character arrow, camera cone to keep the arrow "
                 + "pointing where you face while the view cone turns with the camera. If the camera is unavailable, "
                 + "both follow your character.");
-        Add("PlayerInnerHighlight", "Arrow highlight", when: c => c.FlatPlayer && c.ShowPlayerIcon);
         Add("SoftConeLength", "Cone length", 0, 200, "%.0f px", when: c => c.FlatPlayer);
-        Add("SoftConeOpacity", "Cone opacity", 0, .5f, when: c => c.FlatPlayer);
+        Add("SoftConeOpacity", "Cone opacity", 0, 1, when: c => c.FlatPlayer);
         Add("ConeSize", "Outlined cone length", 0, 300, "%.0f px", when: c => !c.FlatPlayer);
         Add("PlayerConeColor", "Cone fill", when: c => !c.FlatPlayer);
         Add("PlayerConeOutlineColor", "Cone outline", when: c => !c.FlatPlayer);
         Group("Markers", "Radar and areas");
-        Add("ShowRadar", "Radar radius");
-        Add("ShowRadarInDuties", "Radar in duties", when: c => c.ShowRadar);
+        Add("ShowRadar", "Radar radius",
+            tip: "Draws a circle around you on your current map, not a scan for enemies. Hidden in PvP.");
+        Add("ShowRadarInDuties", "Radar in duties", when: c => c.ShowRadar,
+            tip: "Also draw your radar circle inside non-PvP duties.");
         Add("RadarColor", "Radar fill", when: c => c.ShowRadar);
         Add("RadarOutlineColor", "Radar outline", when: c => c.ShowRadar);
-        Add("AreaColor", "Area fill");
-        Add("AreaOutlineColor", "Area outline");
+        Add("AreaColor", "Area fill",
+            tip: "Circles around markers with a radius use their category colour. Fill opacity is capped at 10%. Zero also hides quest fills.");
+        Add("AreaOutlineColor", "Area outline",
+            tip: "Area outlines use the marker category colour. Outline opacity is capped at 28%. Zero also hides quest outlines.");
         Add("QuestAreaColor", "Quest area fill",
-            tip: "The circle around a quest objective on the map. Opacity sets how strong its fill is.");
-        Add("QuestAreaOutlineColor", "Quest area outline");
+            tip: "Colour inside quest objective circles. Set Area fill opacity above zero to show it.");
+        Add("QuestAreaOutlineColor", "Quest area outline",
+            tip: "Border around quest objective circles. Set Area outline opacity above zero to show it.");
 
         Group("Chrome & motion", "Chrome visibility");
         Add("AutoHideChrome", "Auto-hide controls",
@@ -277,7 +280,7 @@ public sealed partial class SettingsLayout {
         Add("CoordinateAnchor", "Coordinates position", choices: anchors);
         Add("TravelCardAnchor", "Travel status position", choices: anchors,
             tip: "Items in the same corner stack toward the middle. Location and coordinates share a row "
-                    + "when there is room. Reset section puts back the default layout.");
+                    + "when there is room. Ctrl+click the section bin to reset this section, including the layout.");
         Group("Chrome & motion", "Toolbar visibility", c => !c.AutoHideChrome && !c.PinChrome);
         Add("AlwaysShowToolbar", "Always show toolbar");
         Add("ShowToolbarOnHover", "Show toolbar on hover", when: c => !c.AlwaysShowToolbar);
@@ -355,9 +358,6 @@ public sealed partial class SettingsLayout {
         Add("DebugMode", "Debug marker details", tip: "Shows a marker's ID when you point at it. This setting is not saved.");
         presetCache = SettingsPreset.CreateAll(SettingsPresets.Definitions, entries);
         multiSelectCache = SettingsMultiSelect.CreateAll(SettingsMultiSelects.Definitions, entries);
-        if (advancedSeen != advanced.Count)
-            throw new InvalidOperationException("Advanced settings not in the catalog: "
-                + string.Join(", ", advanced.Except(entries.Select(e => e.Path))));
         return entries.OrderBy(GroupRank).ToArray();
     }
 
@@ -376,7 +376,7 @@ public sealed partial class SettingsLayout {
 
     private static readonly string[] GroupPriority = [
         "Appearance/Style", "Appearance/Frame", "Appearance/Map recolour",
-        "Map/Viewport", "Map/Zoom", "Map/Map labels", "Map/Zone changes", "Map/On open", "Map/Place search",
+        "Map/Viewport", "Map/Map labels", "Map/Zone changes", "Map/Place search",
         "Map/Travel", "Map/Map links", "Map/Window", "Map/Spotlight", "Map/Edge pointers", "Map/Measure",
         "Markers/Visibility and interaction", "Markers/Game icon scale", "Markers/Marker colours and size",
         "Markers/Legacy zoom scale", "Markers/Player", "Markers/Atlas14 player", "Markers/Pins and notes",

@@ -25,8 +25,8 @@ public static partial class UnavailableReason {
         or "SmallAreaTextOpacity"
         or "MapLabelColor"
         or "HideOverlappingLabels" => "Enable text labels first.",
+        "CustomPartyMarkerColor" => "Choose Custom under Party colour first.",
         "PlayerIconScale" => "Enable the player icon first.",
-        "PlayerInnerHighlight" => "Enable the player icon and flat player arrow first.",
         "SoftConeLength"
         or "SoftConeOpacity" => "Enable the flat player arrow first.",
         "ShowRadarInDuties"

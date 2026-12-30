@@ -43,6 +43,9 @@ foreach (var (id, label, expected) in new[] {
     }
     var ratio = new[] { "Surface", "SurfaceContainerHighest", "SecondaryContainer" }.Min(bg => L("OnSurface") / L(bg));
     Check(ratio >= 4.5, $"K’os Mos body, input and selected text minimum: {ratio:F2}:1");
+    var primary = L("Primary");
+    var pillRatio = Math.Min(primary / L("Surface"), Math.Max(primary / .05, 1.05 / primary));
+    Check(pillRatio >= 4.5, $"Outlined and selected preset text at rest: {pillRatio:F2}:1 minimum");
 }
 var combo = theme.Assembly.GetType("Atlas14.Rendering.ChromeControls", true)!
     .GetMethod("ComboPreview", BindingFlags.Static | BindingFlags.NonPublic);
@@ -50,4 +53,23 @@ string[] names = ["Normal", "Large", "Larger"];
 foreach (var (items, selected, expected) in new[] {
     (Array.Empty<string>(), 0, ""), (names, -1, "Normal"), (names, 1, "Large"), (names, 10, "Larger") })
     Check((string?)combo?.Invoke(null, [items, selected]) == expected, $"Combo preview: {items.Length} choices, index {selected}");
+var rows = File.ReadAllText("Atlas14/Windows/SettingsLayout.Chrome.cs");
+Check(!rows.Contains("AtlasTheme.ControlHeight") && rows.Contains("ImGui.AlignTextToFramePadding()"),
+    "Native Text size combo and slider labels use the current frame padding, not map chrome height");
+var presets = File.ReadAllText("Atlas14/Windows/SettingsLayout.Presets.cs");
+var multi = File.ReadAllText("Atlas14/Windows/SettingsLayout.Multi.cs");
+Check(!multi.Contains("AtlasTheme.ControlHeight") && multi.Contains("ImGui.GetStyle().FramePadding.Y")
+    && !presets.Contains("AtlasTheme.ControlHeight"), "Multi-selects and preset labels use native frame height");
+foreach (var editor in new[] { "ConfigurationWindow.Markers", "SettingsWindowPresets" })
+    Check(File.ReadAllText($"Atlas14/Windows/{editor}.cs").Contains("SettingsLayout.EditorLabel("),
+        $"{editor} aligns custom fields and reflows on narrow windows");
+Check(!presets.Contains("TabItem") && !presets.Contains("TabBar") && !presets.Contains("ChromeControls.Combo")
+    && presets.Contains("SecondaryControls.Button(") && presets.Contains("MaterialButton.Filled")
+    && presets.Contains("MaterialButton.Outlined"), "Preset choices stay selected family buttons at narrow widths");
+foreach (var file in new[] { "SettingsLayout.Atlas", "SettingsLayout.WindowGeometry", "SettingsLayout.Tweaks",
+    "ConfigurationWindow.Markers", "SettingsWindowPresets", "SettingsIconOverrides", "SettingsProfilesDrawing" }) {
+    var source = File.ReadAllText($"Atlas14/Windows/{file}.cs");
+    Check(source.Contains("FamilyInput.ResetButton(") && !source.Contains("AtlasIcons.Repeat") && !source.Contains("revertArmed"),
+        $"{file} uses guarded bin resets");
+}
 return failures;

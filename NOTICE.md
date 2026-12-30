@@ -6,8 +6,7 @@ Atlas14 is a remake of Gratis 0.1.4.0 by t3sco (https://github.com/t3sco/Gratis,
 forked with its full git history. Atlas14 renamed the plugin, removed the feedback sender and the update poller,
 took its chrome colours from KosLib (https://github.com/priestkos/KosLib, AGPL-3.0, source-included as a git
 submodule at KosLib/) and added the files under Atlas14/Pins and Atlas14/Classes/ProbeCommand.cs. The
-WukLamark import reads files written by WukLamark (https://github.com/Bronya-Rand/WukLamark, AGPL-3.0); no WukLamark
-code is copied, and its character-hash formula is reproduced so imported markers keep their owner.
+Earlier Atlas14 versions supported files from WukLamark (https://github.com/Bronya-Rand/WukLamark, AGPL-3.0). No WukLamark code was copied.
 
 Everything below is Gratis's own notice, kept as it was apart from file paths, which moved from Gratis/ to Atlas14/.
 
