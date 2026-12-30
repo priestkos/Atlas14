@@ -8,10 +8,10 @@ using Atlas14.Rendering;
 
 namespace Atlas14.Windows;
 
-public sealed record SettingsPresetChoice(string Label, Dictionary<string, object> Values, string? Tip = null);
+public sealed record SettingsPresetChoice(string Label, Dictionary<string, object> Values);
 
 public sealed record SettingsPresetDefinition(string Id, string Section, string Group, string Label, string Tip,
-    SettingsPresetChoice[] Choices, string[]? Keep = null);
+    SettingsPresetChoice[] Choices);
 
 public sealed class SettingsPreset {
     public const float Tolerance = .0005f;
@@ -26,7 +26,6 @@ public sealed class SettingsPreset {
     public string Label { get; }
     public string Tooltip { get; }
     public string[] ChoiceLabels { get; }
-    public string?[] ChoiceTips { get; }
     public SettingsEntry[] Covered { get; }
     public SettingsEntry? Picker { get; private init; }
     private Vector4 normal;
@@ -39,11 +38,10 @@ public sealed class SettingsPreset {
         Label = definition.Label;
         Tooltip = definition.Tip;
         ChoiceLabels = definition.Choices.Select(c => c.Label).ToArray();
-        ChoiceTips = definition.Choices.Select(c => c.Tip).ToArray();
         Covered = covered;
         this.writes = writes;
         this.matchers = matchers;
-        searchable = [Label, .. ChoiceLabels, .. ChoiceTips.OfType<string>(), .. covered.Select(SettingsLayout.RowLabel)];
+        searchable = [Label, .. ChoiceLabels, .. covered.Select(SettingsLayout.RowLabel)];
     }
 
     public int ChoiceCount => matchers.Length;
@@ -113,9 +111,6 @@ public sealed class SettingsPreset {
             writes[i] = choiceWrites.ToArray();
             matchers[i] = Expression.Lambda<Func<SystemConfig, bool>>(all!, parameter).Compile();
         }
-        foreach (var path in definition.Keep ?? [])
-            if (!covered.Any(e => e.Path == path))
-                throw new InvalidOperationException($"Preset {definition.Id} keeps a setting it never sets: {path}");
         var picker = entries.SingleOrDefault(e => MarkerColors.ModePath(e.Path) == definition.Id);
         return new(definition, covered.ToArray(), writes, matchers) {
             Picker = picker,

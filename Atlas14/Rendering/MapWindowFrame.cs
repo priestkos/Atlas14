@@ -40,6 +40,7 @@ public sealed partial class MapWindowFrame {
     public MoveHandleInput MoveHandle { get; } = new();
     public void ResetWindowInput() {
         isDragStarted = false;
+        MapDrawContext.Current.Assistance?.PinLayer?.SuspendInput();
         MoveHandle.Cancel();
     }
 
@@ -54,9 +55,11 @@ public sealed partial class MapWindowFrame {
     }
 
     private static void PrepareCorner(IMapWindowHost host, Vector2 position, Vector2 size) {
-        MapDrawContext.Current.QuestLog.Prepare(host, position, size);
-        MapDrawContext.Current.Fates.Prepare(host, position, size);
-        MapDrawContext.Current.SharedFates.Prepare(host, position, size);
+        var pins = MapDrawContext.Current.Assistance?.PinLayer;
+        var pinInput = pins?.OwnsPointer == true || pins?.OwnsEscape == true;
+        MapDrawContext.Current.QuestLog.Prepare(host, position, size, pinInput);
+        MapDrawContext.Current.Fates.Prepare(host, position, size, pinInput);
+        MapDrawContext.Current.SharedFates.Prepare(host, position, size, pinInput);
     }
 
     private static bool IsBoundedBy(Vector2 cursor, Vector2 min, Vector2 max) => cursor.X >= min.X && cursor.Y >= min.Y
@@ -78,7 +81,9 @@ public sealed partial class MapWindowFrame {
         var questInput = MapDrawContext.Current.QuestLog.InputActive
             || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive;
         MapDrawContext.Current.ContextMenu.Prepare(host.Config);
-        var assistanceInput = MapDrawContext.Current.Assistance?.BlocksMapInput(isDragStarted) == true
+        var pins = MapDrawContext.Current.Assistance?.PinLayer;
+        var assistanceInput = pins?.OwnsPointer == true
+            || MapDrawContext.Current.Assistance?.BlocksMapInput(isDragStarted) == true
             || MapDrawContext.Current.ContextMenu.CapturesInput;
         var filterInput = !MoveHandle.Dragging && FilterBarDrawing.PointerOver;
         var measureGesture = MapDrawContext.Current.Measure.WantsGesture(host.Config);
@@ -135,7 +140,7 @@ public sealed partial class MapWindowFrame {
                 activity |= ChromeActivity.FocusedActiveItem;
             MapDrawContext.Current.Chrome.Update(host.Config, host.Now, activity, parentAlpha: ImGui.GetStyle().Alpha);
             var mapFocused = ImGui.IsWindowFocused(ImGuiFocusedFlags.ChildWindows);
-            var mapInteracting = !paletteInput && !questInput
+            var mapInteracting = pins?.OwnsPointer != true && !paletteInput && !questInput
                 && (isDragStarted || !MapDrawContext.Current.EdgePointers.PointerOver
                     && MapDrawContext.Current.Assistance?.InputActive != true && mouseOverFrame
                     && (ImGui.IsAnyMouseDown() || ImGui.IsAnyItemActive() || ImGui.GetIO().MouseWheel != 0));
@@ -144,17 +149,19 @@ public sealed partial class MapWindowFrame {
             MapDrawContext.Current.Visibility.BeginFrame(MapDrawContext.Current);
             using (var moveInput = new MoveHandleInput.InputScope(moveBlocked)) {
                 using (var measureInput = new MoveHandleInput.InputScope(measureGesture || paletteInput || questInput))
-                    DrawMapElements(host);
+                    DrawMapElements(host, measureGesture);
 
                 ImGui.SetCursorPos(Vector2.Zero);
                 ImGui.Dummy(Vector2.Zero);
                 DrawFrameEffects();
                 MapDrawContext.Current.Trace?.Chrome("toolbar-call");
                 BottomCardsDrawing.Prepare(host.Title, host.SubZone, host.Location);
-                DrawToolbar(host);
-                using (var paletteBlock = new MoveHandleInput.InputScope(paletteInput)) {
-                    MapDrawContext.Current.Assistance?.PinLayer?.ReserveCompactRoom(host);
-                    var earlyTravel = MapDrawContext.Current.Assistance?.DrawCompactTravel(host) == true;
+                bool earlyTravel;
+                using (var chromeInput = new MoveHandleInput.InputScope(pins?.BlockMap == true)) {
+                    DrawToolbar(host);
+                    using var paletteInputScope = new MoveHandleInput.InputScope(paletteInput);
+                    pins?.ReserveCompactRoom(host);
+                    earlyTravel = MapDrawContext.Current.Assistance?.DrawCompactTravel(host) == true;
                     MapDrawContext.Current.Measure.ReserveDistance(host);
                     MapDrawContext.Current.Trace?.Chrome("coordinates-call");
                     DrawCoordinateBar(host);
@@ -163,6 +170,8 @@ public sealed partial class MapWindowFrame {
                     LocationMenuDrawing.FinishLayout();
                     SubZoneBannerDrawing.Draw(ZoneBanner);
                     FilterBarDrawing.Draw();
+                }
+                using (var paletteBlock = new MoveHandleInput.InputScope(paletteInput)) {
                     MapDrawContext.Current.Assistance?.Draw(host, earlyTravel);
                     MoveHandle.Draw(host.Config);
                     MapDrawContext.Current.Measure.Draw(host, MoveHandle.Geometry);
@@ -187,7 +196,7 @@ public sealed partial class MapWindowFrame {
         ProcessInputs(host, questInput, mouseOverFrame);
     }
 
-    private void DrawMapElements(IMapWindowHost host) {
+    private void DrawMapElements(IMapWindowHost host, bool measureGesture) {
         host.Renderer.DrawBaseTexture();
         MapDrawContext.Current.FlagArrival.Update(host);
         if (ImGui.IsItemHovered()) {
@@ -195,8 +204,13 @@ public sealed partial class MapWindowFrame {
         }
 
         LensDrawing.DrawMapHint();
-        host.Renderer.DrawDynamicElements();
-        MapDrawContext.Current.Assistance?.PinLayer?.DrawMarkers(host);
+        var context = MapDrawContext.Current;
+        var pins = context.Assistance?.PinLayer;
+        pins?.PrepareMarkers(host, measureGesture);
+        context.WindowMoveInputBlocked |= pins?.BlockMap == true;
+        using (var pinInput = new MoveHandleInput.InputScope(pins?.BlockMap == true || pins?.MarkerHovered == true))
+            host.Renderer.DrawDynamicElements();
+        pins?.DrawMarkers(host);
     }
 
     private void DrawToolbar(IMapWindowHost host) {
@@ -241,7 +255,8 @@ public sealed partial class MapWindowFrame {
         || MapDrawContext.Current.Chrome.ControlsAlpha(host.Config) * ImGui.GetStyle().Alpha >= .05f;
 
     private void ProcessInputs(IMapWindowHost host, bool panelInput, bool mouseOverFrame) {
-        if (panelInput || !host.Renderer.ViewportReady || MapDrawContext.Current.QuestLog.InputActive
+        if (MapDrawContext.Current.Assistance?.PinLayer?.BlockMap == true || panelInput
+            || !host.Renderer.ViewportReady || MapDrawContext.Current.QuestLog.InputActive
             || MapDrawContext.Current.Fates.InputActive || MapDrawContext.Current.SharedFates.InputActive
             || MapDrawContext.Current.Measure.InputActive) {
             isDragStarted = false;

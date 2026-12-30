@@ -87,7 +87,7 @@ public sealed class FatePanel {
     private static bool Over(Vector4 b) => b.Z > b.X && b.W > b.Y
         && ImGui.IsMouseHoveringRect(new(b.X, b.Y), new(b.Z, b.W), false);
 
-    public void Prepare(IMapWindowHost host, Vector2 position, Vector2 size) {
+    public void Prepare(IMapWindowHost host, Vector2 position, Vector2 size, bool pinInput = false) {
         var context = MapDrawContext.Current;
         if (!initialized)
             OnOpen();
@@ -99,7 +99,7 @@ public sealed class FatePanel {
         }
         source = context.FateSource;
         var pvp = context.IsPvP;
-        suspended = host.Palette?.IsOpen == true || context.Assistance?.PinLayer?.CapturesInput == true;
+        suspended = host.Palette?.IsOpen == true || pinInput || context.Assistance?.PinLayer?.CapturesInput == true;
         var s = AtlasTheme.ChromeScale;
         corner = QuestLogLayout.ForHost(host, position, size, PanelWidth, out minimumX, out _);
         cornerValid = true;

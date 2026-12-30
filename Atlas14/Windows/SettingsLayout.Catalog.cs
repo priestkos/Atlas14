@@ -254,7 +254,7 @@ public sealed partial class SettingsLayout {
         Group("Chrome & motion", "Map opacity");
         Add("GhostMode", "Click-through while moving",
             tip: "While you move, the map fades and your clicks go through it to the game. Point at the "
-                    + "map to bring it back. This replaces the older map fade.");
+                + "map to bring it back. Turning this on clears the Fade map triggers.");
         Add("GhostOpacity", "Opacity while moving", .05f, 1, "%.2f", when: c => c.GhostMode);
         Add("GhostRestoreDelay", "Click-through delay after stopping", 0, 5, "%.1f s", when: c => c.GhostMode,
             tip: "How long clicks keep going through after you stop moving. Point at the map to stop it at "
@@ -271,9 +271,6 @@ public sealed partial class SettingsLayout {
             tip: "Items in the same corner stack toward the middle. Location and coordinates share a row "
                     + "when there is room. To restore the layout, use Advanced > Resets > Layout & visibility.");
         Group("Chrome & motion", "Atlas14 toolbar");
-        Add("SegmentedToolbar", "Split toolbar into groups",
-            tip: "Keep the button groups together in a compact bar. Turn this off to use the full width "
-                + "and move Settings and Close to the right edge.");
         Add("IconSize", "Toolbar icon size", 12, 24, "%.0f px");
         Group("Chrome & motion", "Title");
         Add("ShowTitleOnMap", "Title on map");

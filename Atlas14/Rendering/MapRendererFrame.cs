@@ -185,6 +185,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
             followTargetOffset = host.CoordinateOffset(position);
         }
         if (Spotlight.Active && !MapDrawContext.Current.QuestLog.CapturesKeyboard
+            && MapDrawContext.Current.Assistance?.PinLayer?.OwnsEscape != true
             && ImGui.IsKeyPressed(ImGuiKey.Escape))
             Spotlight.End(host.Now, "escape: restoring viewport");
         followInteracting = interacting;

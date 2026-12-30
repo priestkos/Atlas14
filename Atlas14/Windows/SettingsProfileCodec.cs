@@ -173,6 +173,7 @@ public static class ProfileCodec {
         values.Remove("ShowToolbarOnHover");
         values.Remove("ShowWeather");
         values.Remove("LocationPlacement");
+        values.Remove("SegmentedToolbar");
         values.Remove("SettingsPalette");
         values.Remove("Markers.DimIrrelevant");
         values.Remove("Markers.IrrelevantAlpha");

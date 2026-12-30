@@ -198,10 +198,10 @@ importedConfig.TravelActions = false;
 importedConfig.ZoomLocked = true;
 Check(ProfileManager.HasUnsavedChanges(importedConfig), "Changing a saved default is dirty");
 var removed = new[] { "SettingsPalette", "SettingsFont", "MapCircle", "FramePreset", "QuestLogOpenWithMap", "QuestLogReplaceJournal",
-    "NeutralFrame", "HideWindowFrame", "HideWindowBackground", "FrameFont" };
+    "SegmentedToolbar", "NeutralFrame", "HideWindowFrame", "HideWindowBackground", "FrameFont" };
 var oldChoices = removed.ToDictionary(x => x, x => x is "MapCircle" or "QuestLogOpenWithMap" or "QuestLogReplaceJournal"
     ? JsonSerializer.SerializeToElement(true) : JsonSerializer.SerializeToElement(1));
-foreach (var flag in new[] { "NeutralFrame", "HideWindowFrame", "HideWindowBackground" })
+foreach (var flag in new[] { "SegmentedToolbar", "NeutralFrame", "HideWindowFrame", "HideWindowBackground" })
     oldChoices[flag] = JsonSerializer.SerializeToElement(false);
 oldChoices["FlatCornerRadius"] = JsonSerializer.SerializeToElement(37f);
 oldChoices["ZoomLocked"] = JsonSerializer.SerializeToElement(true);
@@ -218,13 +218,22 @@ foreach (var (input, expected) in new[] { (-1f, 0f), (81f, 80f), (float.NaN, 12f
     prior.FlatCornerRadius = input;
     Check(prior.EffectiveCornerRadius == expected, $"Bounded corner radius: {input}");
 }
-var fade = SettingsLayout.Presets.Single(p => p.Id == "map-fade");
-var opacity = new SystemConfig { FadePercent = .42f, GhostOpacity = .28f };
-foreach (var i in new[] { 1, 2, 0, 2, 1 }) {
-    fade.Apply(opacity, i);
+var opacity = new SystemConfig { FadePercent = .42f, GhostOpacity = .28f, GhostRestoreDelay = .9f, AnimationSpeed = .77f };
+opacity.Motion.TrailOpacity = .21f;
+foreach (var ghost in new[] { false, true }) {
+    opacity.GhostMode = ghost;
+    opacity.FadeMode = ghost ? 0 : FadeMode.WhenUnFocused;
     opacity = Reload(opacity);
-    Check(fade.Current(opacity) == i && opacity.FadePercent == .42f && opacity.GhostOpacity == .28f
-        && opacity.GhostMode == (i == 2), $"Independent fade amounts survive switching and reload: {i}");
+    var slot = ProfileManager.Save(opacity, "Controls");
+    SettingsLayout.Reset(opacity, "Chrome & motion");
+    var defaults = new SystemConfig();
+    Check(opacity.FadePercent == defaults.FadePercent && opacity.GhostOpacity == defaults.GhostOpacity
+        && opacity.Motion.TrailOpacity == defaults.Motion.TrailOpacity && opacity.AnimationSpeed == defaults.AnimationSpeed,
+        "Controls reset restores both opacity and motion defaults");
+    Check(ProfileManager.Apply(opacity, slot) > 0 && opacity.GhostMode == ghost
+        && opacity.FadeMode == (ghost ? 0 : FadeMode.WhenUnFocused) && opacity.GhostRestoreDelay == .9f
+        && opacity.FadePercent == .42f && opacity.GhostOpacity == .28f && opacity.AnimationSpeed == .77f
+        && opacity.Motion.TrailOpacity == .21f, $"Independent controls survive reload and profile apply: ghost={ghost}");
 }
 var cone = new SystemConfig { FlatPlayer = false, ShowPlayerIcon = false, ConeSize = 239,
     PlayerConeColor = new(.1f, .2f, .3f, .4f), PlayerConeOutlineColor = new(.8f, .7f, .6f, .5f) };

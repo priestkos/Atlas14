@@ -27,8 +27,6 @@ public sealed partial class SettingsLayout {
             if (SecondaryControls.Button(preset.ChoiceLabels[i], inline: i > 0, kind: kind,
                 swatch: swatches ? preset.ChoiceColor(config, i) : null))
                 pressed = i;
-            if (preset.ChoiceTips[i] is { } tip)
-                ChromeControls.Tooltip(tip, scale: s);
         }
         if (current == SettingsPreset.Custom) {
             SecondaryControls.ContinueRow(ImGui.CalcTextSize("Custom").X);

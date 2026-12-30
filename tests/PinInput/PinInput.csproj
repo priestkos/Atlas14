@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Atlas14/Rendering/PinInput*.cs" />
+    <Compile Include="../../Atlas14/Rendering/UserPin.cs" />
+    <Compile Include="../../Atlas14/Pins/WorldPin.cs" />
+    <Compile Include="../../Atlas14/Rendering/MapDrawingConfig.Pins.cs" />
+  </ItemGroup>
+  <UsingTask TaskName="ExtractPinHost" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Root Required="true" />
+      <OutputFile Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        string Read(string file) => File.ReadAllText(Path.Combine(Root, file + ".cs"));
+        string Slice(string src, string start, string end) {
+            int a = src.IndexOf(start, StringComparison.Ordinal);
+            int b = src.IndexOf(end, a, StringComparison.Ordinal);
+            return src.Substring(a, b - a);
+        }
+        var overlay = Read("PinOverlay");
+        var frame = Read("MapWindowFrame");
+        var code = "#nullable enable\nusing System.Numerics; namespace Atlas14.Rendering;\n"
+            + "partial class PinOverlay {"
+            + Slice(overlay, "private bool swallowingEscape", "private bool focusTitle")
+            + Slice(overlay, "internal void PrepareMarkers", "public void DrawMarkers") + "}"
+            + "partial class HostReplay {"
+            + Slice(frame, "private static void PrepareCorner", "private static bool IsBoundedBy")
+            + "void Draw(IMapWindowHost host, PinOverlay pins, bool moveBlocked, bool measureGesture, bool paletteInput, bool questInput) {"
+            + Slice(frame, "using (var moveInput", "DrawGhostHint(host);") + "}}"
+            + "partial class MapDrawContext {"
+            + Slice(Read("MapAssistance"), "public void Draw(IMapWindowHost host, bool earlyTravel", "InputActive = panelBounds.Exists") + "}"
+            + Slice(Read("MapAssistance.TravelDrawing"), "bool DismissPopover", "private static void DrawPointer") + "}"
+            + "class MoveHandleInput {" + Slice(Read("MoveHandleInput"), "public readonly struct InputScope", "internal static class DiagonalCursor");
+        foreach (var name in new[] { "QuestLogPanel", "FatePanel", "SharedFatePanel" }) {
+            var panel = Read(name);
+            code += "class " + name + " : Panel {"
+                + Slice(panel, "public void Prepare(", "{") + "{ var context = MapDrawContext.Current;"
+                + Slice(panel, "suspended = host.Palette", ";") + ";"
+                + Slice(panel, "swallowEscape &=", "PointerOver = !suspended") + "}}";
+        }
+        File.WriteAllText(OutputFile, code);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="CompilePinHost" BeforeTargets="CoreCompile">
+    <ExtractPinHost Root="$(MSBuildProjectDirectory)/../../Atlas14/Rendering" OutputFile="$(IntermediateOutputPath)Host.g.cs" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)Host.g.cs" /></ItemGroup>
+  </Target>
+</Project>

@@ -107,7 +107,7 @@ public sealed partial class QuestLogPanel {
     private static bool Over(Vector4 b) => b.Z > b.X && b.W > b.Y
         && ImGui.IsMouseHoveringRect(new(b.X, b.Y), new(b.Z, b.W), false);
 
-    public void Prepare(IMapWindowHost host, Vector2 position, Vector2 size) {
+    public void Prepare(IMapWindowHost host, Vector2 position, Vector2 size, bool pinInput = false) {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.QuestPrepare);
         var context = MapDrawContext.Current;
         if (!initialized)
@@ -141,7 +141,7 @@ public sealed partial class QuestLogPanel {
                 if (detailQuest == null) CloseDetail();
             }
         }
-        suspended = host.Palette?.IsOpen == true || context.Assistance?.PinLayer?.CapturesInput == true;
+        suspended = host.Palette?.IsOpen == true || pinInput || context.Assistance?.PinLayer?.CapturesInput == true;
         Layout = QuestLogLayout.ForHost(host, position, size, host.Config.EffectiveQuestLogWidth, out _, out _);
         swallowEscape &= ImGui.IsKeyDown(ImGuiKey.Escape);
         var popup = ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);

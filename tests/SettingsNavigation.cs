@@ -39,8 +39,8 @@ Check(new[] { "MapCircle", "SettingsPalette", "SettingsFont", "FramePreset", "Ne
 Check(SettingsLayout.Tabs.SequenceEqual(new[] { "Appearance", "Map", "Controls", "Advanced", "Changelog", "Profiles" })
     && new SettingsLayout().SelectedTab == SettingsLayout.AppearanceTab && !SettingsLayout.Sections.Contains("Tweaks"),
     "Start on Appearance without duplicate pages");
-Check(new[] { "map-fade", "motion" }.All(id => SettingsLayout.Presets.Any(p => p.Id == id && p.Section == "Chrome & motion")),
-    "Opacity and motion presets remain on Controls");
+Check(!SettingsLayout.Presets.Any(p => p.Id is "map-fade" or "motion"),
+    "No bundled fade or motion choices");
 foreach (var tweak in Atlas14.Rendering.TweakCatalog.All.Where(t => !t.Locked))
     Check(layout.OpenSetting(tweak.ConfigPath, config) && SettingsLayout.Breadcrumb(tweak.ConfigPath) != null,
         $"Editable tweak has a home: {tweak.ConfigPath}");
@@ -69,47 +69,34 @@ var apply = typeof(SettingsLayout).GetMethod("ApplyPresetChoice", BindingFlags.S
 Check(apply != null, "Preset writes require explicit activation");
 if (apply != null) {
     var commit = apply.CreateDelegate<Func<SystemConfig, SettingsPreset, int, bool>>();
-    var fade = SettingsLayout.Presets.Single(p => p.Id == "map-fade");
-    var c = new SystemConfig { FadeMode = FadeMode.WhenMoving, FadePercent = .42f, GhostOpacity = .64f,
+    var c = new SystemConfig { FadeMode = 0, GhostMode = false, FadePercent = .42f, GhostOpacity = .64f,
         GhostRestoreDelay = .9f };
-    Check(fade.Current(c) == SettingsPreset.Custom && commit(c, fade, 1) && c.FadePercent == .42f
-        && c.FadeMode == FadeMode.WhenUnFocused && !c.GhostMode, "Dim preserves custom opacity");
-    c.FadePercent = .53f;
-    Check(fade.Current(c) == 1 && !commit(c, fade, 1) && c.FadePercent == .53f, "Adjusting dim keeps Dim selected");
-    Check(commit(c, fade, 2) && c.GhostMode && c.FadeMode == 0 && c.GhostOpacity == .64f
-        && c.GhostRestoreDelay == .9f, "Click-through clears dim and preserves opacity and delay");
-    c.GhostOpacity = .28f;
-    Check(fade.Current(c) == 2 && !commit(c, fade, 2), "Adjusting moving opacity keeps Click-through selected");
-    c.FadeMode = FadeMode.WhenFocused;
-    Check(fade.Current(c) == SettingsPreset.Custom && commit(c, fade, 2) && c.FadeMode == 0,
-        "Reapplying Click-through repairs mixed saved modes");
-    Check(commit(c, fade, 0) && !c.GhostMode && c.FadeMode == 0 && c.GhostOpacity == .28f && c.FadePercent == .53f,
-        "Solid clears both modes without resetting intensity");
     SettingsEntry? editor(SystemConfig current) => SettingsLayout.Entries.SingleOrDefault(e =>
         (e.Path is "FadePercent" or "GhostOpacity") && e.Visible(current) && e.Enabled(current));
     var set = typeof(SettingsEntry).GetMethod("SetFromEditor", BindingFlags.Instance | BindingFlags.NonPublic)!
         .CreateDelegate<Action<SettingsEntry, SystemConfig, object>>();
-    Check(editor(c) is null, "No opacity editor for Solid");
-    set(SettingsLayout.Entries.Single(e => e.Path == "FadeMode"), c, FadeMode.WhenMoving);
-    Check(editor(c)?.Path == "FadePercent" && fade.Current(c) == SettingsPreset.Custom, "Custom triggers use Dim opacity");
-    set(SettingsLayout.Entries.Single(e => e.Path == "GhostMode"), c, true);
-    Check(editor(c)?.Path == "GhostOpacity" && c.FadeMode == 0 && fade.Current(c) == 2,
-        "Manual click-through switches the active editor and clears old fade triggers");
-    set(SettingsLayout.Entries.Single(e => e.Path == "FadeMode"), c, FadeMode.WhenUnFocused);
-    Check(!c.GhostMode && fade.Current(c) == 1 && editor(c)?.Path == "FadePercent",
-        "Choosing fade triggers manually leaves click-through");
+    void Edit(string path, object value) => set(SettingsLayout.Entries.Single(e => e.Path == path), c, value);
+    Check(editor(c) is null, "No active opacity editor with both modes off");
+    Edit("FadeMode", FadeMode.WhenMoving);
+    Check(editor(c)?.Path == "FadePercent", "Fade triggers use the fade opacity");
+    Edit("FadePercent", .53f);
+    Edit("GhostMode", true);
+    Check(editor(c)?.Path == "GhostOpacity" && c.FadeMode == 0 && c.GhostOpacity == .64f && c.GhostRestoreDelay == .9f,
+        "Click-through clears fade triggers and retains moving opacity and delay");
+    Edit("GhostOpacity", .28f);
+    Edit("FadeMode", FadeMode.WhenUnFocused);
+    Check(!c.GhostMode && editor(c)?.Path == "FadePercent" && c.FadePercent == .53f && c.GhostOpacity == .28f,
+        "Choosing a fade trigger clears click-through without losing either opacity");
     Check(!SettingsLayout.Presets.Any(p => p.Id == "controls-visibility") && new SettingsLayout().OpenSetting("AutoHideChrome", c), "Auto-hide switch replaces toolbar modes");
-    var preset = SettingsLayout.Presets.Single(p => p.Id == "motion");
-    preset.Apply(c, 1);
-    Check(!c.Motion.PlayerTrail && !c.Motion.PanInertia && c.Motion.ZoneSlidePixels == 0 && c.AnimationSpeed == .75f
-        && preset.Tooltip.Contains("trail"), "Calm keeps animations but removes trail, glide and slide");
-    preset.Apply(c, 2);
-    Check(c.Motion.PlayerTrail && c.Motion.PanInertia && c.Motion.ZoneSlidePixels == 8 && c.AnimationSpeed == 1,
-        "Full restores trail, glide, zone slide and normal speed");
-    config.AnimationSpeed = .77f;
+    Edit("AnimationSpeed", .77f);
+    Edit("Motion.PlayerTrail", true);
+    Edit("InterfaceAnimations", Atlas14.Rendering.InterfaceAnimationMode.Off);
+    Check(c.AnimationSpeed == .77f && c.Motion.PlayerTrail, "Disabling animations preserves motion preferences");
+    var preset = SettingsLayout.Presets.Single(p => p.Id == "map-labels");
+    config.LargeAreaTextOpacity = .77f;
     Check(preset.Current(config) == SettingsPreset.Custom && !commit(config, preset, -1)
-        && !commit(config, preset, preset.ChoiceCount) && config.AnimationSpeed == .77f,
-        "Passive or invalid selection leaves custom motion unchanged");
+        && !commit(config, preset, preset.ChoiceCount) && config.LargeAreaTextOpacity == .77f,
+        "Passive or invalid selection leaves custom labels unchanged");
     Check(commit(config, preset, 0) && preset.Current(config) == 0 && !commit(config, preset, 0),
         "Apply exactly once on a changed choice");
 }
@@ -151,6 +138,7 @@ foreach (var query in new[] { "FATEs", "Quests", "FATE list", "Quest list" })
 var mapMenu = File.ReadAllText("Atlas14/Rendering/MapToolbarDrawing.Menu.cs");
 var toolbar = File.ReadAllText("Atlas14/Classes/MapWindowComponents/MapToolbar.cs");
 var segmented = File.ReadAllText("Atlas14/Rendering/MapToolbarDrawing.Segmented.cs");
+Check(!segmented.Contains("fullBand", StringComparison.OrdinalIgnoreCase), "Toolbar has no full-width layout branch");
 var barType = typeof(Atlas14.Rendering.MapToolbarDrawing);
 var slot = barType.GetMethod("ButtonIndex", BindingFlags.NonPublic | BindingFlags.Static);
 var ids = (string[])barType.GetField("ButtonIds", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
@@ -211,6 +199,10 @@ string[] Rows(string section) {
     return result.ToArray();
 }
 var rows = Rows("Map");
+var controls = Rows("Chrome & motion");
+Check(new[] { "GhostMode", "FadeMode", "InterfaceAnimations", "AnimationSpeed", "Motion.PlayerTrail", "Motion.PanInertia",
+    "Motion.ZoneTransition", "IconSize" }.All(path => controls.Count(row => row == path) == 1),
+    "Direct controls appear once without search");
 var windowRows = Rows("Advanced");
 Check(new[] { "Move window with", "Hide the map when" }.All(q => SettingsLayout.Find(state, "Advanced", q).Length == 3)
     && SettingsLayout.Find(state, "Advanced", "game UI hidden").SingleOrDefault()?.Path == "HideWithGameGui",
@@ -279,10 +271,9 @@ if (diff != null && grouped != null) {
     Check(any(fresh, centre.Covered) && Marked("CenterOnQuest") && !Marked("CenterOnFlag"),
         "Changed centre option marks its group and only that item");
     fresh.CenterOnQuest = true;
-    var motion = SettingsLayout.Presets.Single(p => p.Id == "motion");
     fresh.Motion.TrailOpacity += .01f;
-    Check(any(fresh, motion.Covered) && Marked("Motion.TrailOpacity") && !any(fresh, centre.Covered),
-        "Nested settings mark their own preset, restoring clears the group");
+    Check(Marked("Motion.TrailOpacity") && !Marked("Motion.PlayerTrail") && !any(fresh, centre.Covered),
+        "Trail opacity marks only its own row");
     fresh.Motion = new();
     fresh.WindowPresets.Presets.Add(new() { Slot = 1 });
     fresh.Profiles.Profiles.Add(new() { Slot = 1 });

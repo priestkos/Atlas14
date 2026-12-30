@@ -82,7 +82,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public bool FlatPlayer = true;
     public float SoftConeLength = 160;
     public float SoftConeOpacity = .5f;
-    public bool SegmentedToolbar = true;
     public float IconSize = 16;
     public bool AutoHideChrome = true;
     public float ChromeIdleDelay = 0;

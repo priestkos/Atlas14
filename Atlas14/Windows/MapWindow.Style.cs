@@ -64,6 +64,7 @@ public partial class MapWindow {
             && !Rendering.MapDrawContext.Current.Fates.CapturesKeyboard
             && !Rendering.MapDrawContext.Current.SharedFates.CapturesKeyboard
             && Rendering.MapDrawContext.Current.Assistance?.PinLayer?.CapturesInput != true
+            && Rendering.MapDrawContext.Current.Assistance?.PinLayer?.OwnsEscape != true
             && !Rendering.MapDrawContext.Current.ContextMenu.CapturesInput && Service.KeyState[VirtualKey.ESCAPE]
             && IsFocused && !IsMapLocked()) {
             AgentMap.Instance()->Hide();

@@ -217,6 +217,16 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
     public void Draw(IMapWindowHost host, bool earlyTravel = false) {
         if (MapDrawContext.Current.IsPvP)
             return;
+        using (var pinInput = new MoveHandleInput.InputScope(PinLayer?.BlockMap == true))
+            DrawTravel(host, earlyTravel);
+        PinLayer?.Draw(host, this);
+        InputActive = panelBounds.Exists(p => ImGui.IsMouseHoveringRect(p.Min, p.Max, false))
+            || PinLayer?.InputActive == true || PinLayer?.CapturesInput == true;
+        if (PinLayer?.CapturesInput == true)
+            CapturePinKeys?.Invoke();
+    }
+
+    private void DrawTravel(IMapWindowHost host, bool earlyTravel) {
         var ready = host.Renderer.ViewportReady;
         if (ready && !earlyTravel) {
             OfferClickedObjective(host);
@@ -231,11 +241,6 @@ public sealed partial class MapAssistance(ITravelProvider provider, ITravelPlace
             if (ready && !earlyTravel)
                 DrawTravelCard(host);
         }
-        PinLayer?.Draw(host, this);
-        InputActive = panelBounds.Exists(p => ImGui.IsMouseHoveringRect(p.Min, p.Max, false))
-            || PinLayer?.InputActive == true || PinLayer?.CapturesInput == true;
-        if (PinLayer?.CapturesInput == true)
-            CapturePinKeys?.Invoke();
     }
 
 }

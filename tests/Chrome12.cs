@@ -43,18 +43,18 @@ var rows = SettingsLayout.Entries;
 Check(rows.Count(e => e.Path == "AutoHideChrome") == 1 && !rows.Any(e => e.Path is "PinChrome" or "AlwaysShowToolbar" or "ShowToolbarOnHover")
     && !SettingsLayout.Presets.Any(p => p.Id == "controls-visibility"), "One switch without competing toolbar rules");
 var oldTitle = Load("""{"LocationPlacement":1,"ShowTitleOnMap":true,"SegmentedToolbar":false}""");
-Check(oldTitle.ShowTitleOnMap && !oldTitle.SegmentedToolbar && typeof(SystemConfig).GetField("LocationPlacement") == null
+Check(oldTitle.ShowTitleOnMap && typeof(SystemConfig).GetField("LocationPlacement") == null
     && typeof(MapToolbarDrawing).GetMethod("LocationInToolbar") == null && !rows.Any(e => e.Path == "LocationPlacement"),
-    "Old inline location becomes floating without changing the toolbar layout");
-Check(rows.Single(e => e.Path == "SegmentedToolbar").Tooltip?.Contains("width") == true
-    && rows.Single(e => e.Path == "IconSize").Visible(oldTitle), "Split explains width and icon size works for both layouts");
+    "Old inline location becomes floating");
+Check(typeof(SystemConfig).GetField("SegmentedToolbar") == null && !rows.Any(e => e.Path == "SegmentedToolbar")
+    && rows.Single(e => e.Path == "IconSize").Visible(oldTitle), "Legacy toolbar flag is ignored; icon size remains editable");
 Check(!rows.Any(e => e.Path == "ShowWeather") && typeof(SystemConfig).GetField("ShowWeather") == null
     && typeof(ILocationMenuSource).GetProperty("WeatherHint") == null
     && typeof(ILocationMenuSource).GetProperty("AetherHint") != null,
     "Zone hover retains aether hints without weather");
-var retired = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>("""{"ShowWeather":true,"LocationPlacement":1,"SegmentedToolbar":false}""")!;
+var retired = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>("""{"IconSize":19,"ShowWeather":true,"LocationPlacement":1,"SegmentedToolbar":false}""")!;
 Check(ProfileCodec.TryDecode(ProfileCodec.Encode("Old", retired), out var migrated, out _)
-    && migrated!.Values.Keys.SequenceEqual(new[] { "SegmentedToolbar" }), "Profiles discard weather and inline location only");
+    && migrated!.Values.Keys.SequenceEqual(new[] { "IconSize" }), "Profiles discard obsolete layout flags but keep icon size");
 var idle = rows.Single(e => e.Path == "ChromeControlsMinAlpha");
 var toggle = rows.Single(e => e.Path == "AutoHideChrome");
 var oldRules = Load("""{"AutoHideChrome":false,"AlwaysShowToolbar":false,"ShowToolbarOnHover":true}""");

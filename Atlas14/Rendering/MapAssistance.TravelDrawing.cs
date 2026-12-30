@@ -62,10 +62,11 @@ public sealed partial class MapAssistance {
         }, interactive: open, pivot: anchor);
     }
 
-    private static bool DismissPopover(Vector4 bounds, double created) => ImGui.IsKeyPressed(ImGuiKey.Escape)
+    private bool DismissPopover(Vector4 bounds, double created) => PinLayer?.BlockMap != true
+        && (PinLayer?.OwnsEscape != true && ImGui.IsKeyPressed(ImGuiKey.Escape)
         || ImGui.GetTime() > created
             && (ImGui.IsMouseClicked(ImGuiMouseButton.Left) || ImGui.IsMouseClicked(ImGuiMouseButton.Right))
-            && !ImGui.IsMouseHoveringRect(new(bounds.X, bounds.Y), new(bounds.Z, bounds.W), false);
+            && !ImGui.IsMouseHoveringRect(new(bounds.X, bounds.Y), new(bounds.Z, bounds.W), false));
 
     private static void DrawPointer(Vector4 bounds, Vector2 target) {
         var s = AtlasTheme.ChromeScale;

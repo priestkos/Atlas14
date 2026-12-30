@@ -32,6 +32,7 @@ When upgrading from Classic or applying a Classic profile, teleport actions, nea
 - **World pins.** You can add as many pins as you like. Each pin is for all worlds or only the world you made it on,
   and for every character on this PC or only the current one. Pins are kept in their own files, outside the settings
   profiles. Existing pins stay available, including pins copied by earlier versions.
+  Left-click a pin to spotlight it. Right-click to open its actions. Hovering alone does not open the actions.
 - **Icon settings.** Pick one kind of map icon, then hide it, resize it, tint it, or turn off its tooltip or
   clicks.
 - **Lifestream buttons.** When Lifestream is loaded: "Let Lifestream take me there" on an aethernet guide, "Go to
@@ -124,7 +125,9 @@ A small blue **!** marks a setting that differs from its default.
 - **Advanced → Resets**: hold Ctrl while clicking the reset button for the scope you want. A plain click does nothing. Resets leave disabled travel actions, teleport buttons, aetheryte chips, the Atlas14 aethernet window and Lifestream buttons off. Applying a saved profile can change them.
 - **Controls → Window**: save the map's size and position as a window preset. Once you save one, choose where the map opens normally and whether duties use a different preset. Without a preset, the map uses its last position.
 - **Profiles** save portable settings such as colours and controls. They don't move the map window or replace your saved window presets.
-- **Controls → Layout & visibility → Map fade**: select Dim or Click-through and adjust its opacity. The two values are saved separately.
+- **Controls → Layout & visibility → Map opacity**: choose when to **Fade map** or enable **Click-through while moving**. Choosing one turns off the other. Each keeps its own opacity setting.
+- **Controls → Cards & motion → Motion**: adjust animations and speed separately.
+- **Map → Places → Spotlight**: right-click a marker and choose **Spotlight** to bring it into view. The dotted line shows direction, not a walking route. Pan or zoom to keep your view, or let the highlight expire to return to the previous view when available.
 - **Appearance → Look → Text size**: Normal (the original 14 px body and 12 px small text), Large (16 and 14,
   default) or Larger (18 and 16).
 - **Map → Filters → Filter buttons**: choose which buttons the filter list shows.

@@ -23,13 +23,21 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
     public Dictionary<string, Vector2> Buttons { get; } = [];
     private readonly Dictionary<Guid, string> buttonIds = [];
     private int buttonRevision;
-    private (ulong Key, long Session) markerView;
-    private UserPin? pressedPin;
-    private Vector2 pressStart, actionPress;
-    private int pressFrame;
-    private UserPin? hover, retainedHover, retainedDraft, editedFrom;
-    private Vector2 anchor;
-    private double lastHover = double.NegativeInfinity, toastUntil;
+    private readonly PinInput input = new();
+    private IReadOnlyList<UserPin> markers = [];
+    private UserPin? markerHit, retainedDraft, editedFrom;
+    private Vector2 anchor, actionPress, cardMin, cardMax;
+    private double toastUntil;
+    private bool swallowingEscape;
+    private int leftFrame = -1, rightFrame = -1;
+    private static bool Continuing(int frame, ImGuiMouseButton button) => frame == ImGui.GetFrameCount() - 1
+        && !ImGui.IsMouseClicked(button) && (ImGui.IsMouseDown(button) || ImGui.IsMouseReleased(button));
+    internal bool OwnsPointer => CardOpen || Continuing(leftFrame, ImGuiMouseButton.Left)
+        || Continuing(rightFrame, ImGuiMouseButton.Right);
+    internal bool MarkerHovered => markerHit != null;
+    internal bool BlockMap { get; private set; }
+    internal bool CardOpen => input.Card != null && cardFrame == ImGui.GetFrameCount() - 1;
+    internal bool OwnsEscape => CardOpen || swallowingEscape && ImGui.IsKeyDown(ImGuiKey.Escape);
     private bool focusTitle, importing, actionDragged, thisWorld, mine;
     private string title = "", note = "", editorMessage = "";
     private int colour;
@@ -51,6 +59,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         "Green"];
 
     public void Edit(uint mapId, Vector2 world, UserPin? existing = null) {
+        input.Clear();
         deleteConfirm.Clear();
         editedFrom = existing is null ? null : existing with { };
         Draft = existing is null ? new() { MapId = mapId, X = world.X, Y = world.Y, WorldId = store.Place.WorldId }
@@ -80,7 +89,9 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
     internal void SuspendInput() {
         InputActive = CapturesInput = CardVisible = TitleFocused = false;
         EditorBounds = default;
-        hover = pressedPin = null;
+        input.Clear();
+        BlockMap = swallowingEscape = false;
+        leftFrame = rightFrame = -1;
         Buttons.Clear();
         deleteConfirm.Clear();
     }
@@ -99,7 +110,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         if (result == PinChange.Saved) {
             Notify(importing ? "Pin imported" : "Pin saved");
             CancelEditor();
-            hover = null;
+            input.Clear();
         }
         else
             editorMessage = result switch {
@@ -138,85 +149,111 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
     }
 
     public void Spotlight(UserPin pin) {
-        hover = null;
+        input.Clear();
         show(PinStore.Entry(pin));
     }
 
-    public void DrawMarkers(IMapWindowHost host) {
+    private PinScope CurrentScope(IMapWindowHost host) => new(host.Renderer.ViewIdentity, store.Revision, store.Place);
+
+    // Hit-test before dynamic markers can dispatch clicks. Paint after them so pins stay on top.
+    internal void PrepareMarkers(IMapWindowHost host, bool measureGesture) {
         Positions.Clear();
         Drawn = 0;
-        var frame = ImGui.GetFrameCount();
-        var press = pressFrame == frame - 1 ? pressedPin : null;
-        pressedPin = null;
-        if (!host.Config.Pins)
-            return;
-        if (!host.Renderer.ViewportReady) {
-            hover = null;
-            deleteConfirm.Clear();
+        markers = [];
+        markerHit = null;
+        var context = MapDrawContext.Current;
+        var escape = ImGui.IsKeyDown(ImGuiKey.Escape);
+        swallowingEscape = escape && (swallowingEscape || CardOpen);
+        BlockMap = OwnsPointer;
+        if (BlockMap) {
+            if (ImGui.IsMouseDown(ImGuiMouseButton.Left)) leftFrame = ImGui.GetFrameCount();
+            if (ImGui.IsMouseDown(ImGuiMouseButton.Right)) rightFrame = ImGui.GetFrameCount();
+        }
+        if (!host.Config.Pins || !host.Renderer.ViewportReady) {
+            input.Clear();
             return;
         }
-        var context = MapDrawContext.Current;
-        var s = context.GlobalScale;
-        var mapId = host.Renderer.ViewedMapId;
-        var pins = store.ForMap(mapId);
-        if (markerView != host.Renderer.ViewIdentity || buttonRevision != store.Revision) {
-            hover = null;
-            press = null;
-            deleteConfirm.Clear();
-            markerView = host.Renderer.ViewIdentity;
-            viewedMap = mapId;
+        viewedMap = host.Renderer.ViewedMapId;
+        var pins = store.ForMap(viewedMap);
+        context.Visibility.Counts[(int)MarkerGroup.Pins] += pins.Count;
+        if (context.Visibility.State(MarkerGroup.Pins, true) == MarkerVisibilityState.Hidden) {
+            input.Clear();
+            return;
+        }
+        if (buttonRevision != store.Revision) {
             buttonRevision = store.Revision;
             buttonIds.Clear();
         }
-        context.Visibility.Counts[(int)MarkerGroup.Pins] += pins.Count;
-        if (context.Visibility.State(MarkerGroup.Pins, true) == MarkerVisibilityState.Hidden) {
-            hover = null;
-            return;
-        }
-        var presentation = MarkerVisibility.Presentation(context.Visibility.State(MarkerGroup.Pins, true));
-        var dragging = ImGui.IsMouseDragging(ImGuiMouseButton.Left);
-        var canClick = host.MapFocused && !dragging && !ImGui.IsKeyDown(ImGuiKey.Escape);
-        if (press != null && !canClick)
-            hover = null;
+        markers = pins;
+        var s = context.GlobalScale;
         var cursor = ImGui.GetCursorPos();
-        var list = ImGui.GetWindowDrawList();
-        for (var i = 0; i < pins.Count; i++) {
+        var dragging = ImGui.IsMouseDragging(ImGuiMouseButton.Left);
+        var leftDown = ImGui.IsMouseDown(ImGuiMouseButton.Left);
+        var leftReleased = ImGui.IsMouseReleased(ImGuiMouseButton.Left);
+        var pinActive = false;
+        var pinClicked = false;
+        var enabled = !context.IsPvP && !context.ReportCapture && !measureGesture && Draft == null
+            && host.Palette?.IsOpen != true && !context.ContextMenu.CapturesInput
+            && !ImGui.IsPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
+        for (var i = pins.Count - 1; i >= 0; i--) {
             var pin = pins[i];
-            var point = host.Renderer.WorldToScreen(pin.World, ImGui.GetWindowPos());
-            var center = point - new Vector2(0, 10 * s);
+            var center = host.Renderer.WorldToScreen(pin.World, ImGui.GetWindowPos()) - new Vector2(0, 10 * s);
             if (!Classes.MapShape.ContainsSymbol(center, new Vector2(17 * s, 22 * s)))
                 continue;
             Positions[pin.Id] = center;
             Drawn++;
-            var isHovered = false;
-            if (!context.WindowMoveInputBlocked) {
-                ImGui.SetCursorScreenPos(center - new Vector2(PinHitRadius * s));
-                if (!buttonIds.TryGetValue(pin.Id, out var buttonId))
-                    buttonIds[pin.Id] = buttonId = $"##pin-{pin.Id:N}";
-                var clicked = ImGui.InvisibleButton(buttonId, new Vector2(2 * PinHitRadius * s));
-                if (canClick && ImGui.IsItemActive() && ImGui.IsMouseClicked(ImGuiMouseButton.Left)) {
-                    pressStart = ImGui.GetMousePos();
-                    press = pin;
-                }
-                if (canClick && press == pin) {
-                    if (clicked && Stationary(pressStart))
-                        Spotlight(pin);
-                    if (ImGui.IsItemActive()) {
-                        pressedPin = pin;
-                        pressFrame = frame;
-                    }
-                }
-                isHovered = !dragging && ImGui.IsItemHovered();
-                if (isHovered) {
-                    hover = pin;
-                    anchor = center;
-                    lastHover = ImGui.GetTime();
-                }
+            if (!enabled || context.WindowMoveInputBlocked || BlockMap)
+                continue;
+            ImGui.SetCursorScreenPos(center - new Vector2(PinHitRadius * s));
+            if (!buttonIds.TryGetValue(pin.Id, out var buttonId))
+                buttonIds[pin.Id] = buttonId = $"##pin-{pin.Id:N}";
+            var clicked = ImGui.InvisibleButton(buttonId, new Vector2(2 * PinHitRadius * s));
+            pinActive |= ImGui.IsItemActive();
+            if (!dragging && markerHit == null && ImGui.IsItemHovered()) {
+                markerHit = pin;
+                pinClicked = clicked;
             }
+        }
+        ImGui.SetCursorPos(cursor);
+        ImGui.Dummy(Vector2.Zero);
+        var right = ImGui.IsMouseClicked(ImGuiMouseButton.Right);
+        var left = ImGui.IsMouseClicked(ImGuiMouseButton.Left);
+        // Reading the player's place is only necessary for an actual gesture.
+        var scope = input.Pending || markerHit != null && (left || right) ? CurrentScope(host) : default;
+        var frame = ImGui.GetFrameCount();
+        var visible = input.Card == null || CardOpen && Positions.ContainsKey(input.Card.Id);
+        // The pin button can acquire focus after the host sampled it for this frame.
+        var leftActivation = left && pinActive && markerHit != null;
+        var focused = (host.MapFocused || leftActivation) && ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+        if (!focused && right && markerHit != null && !escape && !leftDown && !leftReleased) {
+            ImGui.SetWindowFocus();
+            focused = ImGui.IsWindowFocused(ImGuiFocusedFlags.RootAndChildWindows);
+        }
+        var selected = input.Step(frame, scope,
+            enabled && !escape && focused
+                && (CardOpen || !context.WindowMoveInputBlocked && (!leftDown || pinActive)
+                    && (!leftReleased || pinClicked)), visible, markerHit,
+            ImGui.IsMouseHoveringRect(cardMin, cardMax, false), right, left, leftDown, leftReleased, dragging,
+            ImGui.GetMousePos(), ImGui.GetIO().MouseDragThreshold);
+        BlockMap |= input.BlockMap;
+        if (input.Card is { } card && markerHit == card)
+            anchor = Positions[card.Id];
+        if (selected != null)
+            Spotlight(selected);
+    }
+
+    public void DrawMarkers(IMapWindowHost host) {
+        var context = MapDrawContext.Current;
+        var s = context.GlobalScale;
+        var list = ImGui.GetWindowDrawList();
+        var presentation = MarkerVisibility.Presentation(context.Visibility.State(MarkerGroup.Pins, true));
+        for (var i = 0; i < markers.Count; i++) {
+            var pin = markers[i];
+            if (!Positions.TryGetValue(pin.Id, out var center))
+                continue;
+            var isHovered = markerHit == pin;
             Symbol(list, center, 13 * s * presentation.Y, ColourOf(pin), isHovered, presentation.X);
-            if (!context.ReportCapture
-                && (host.Config.PinLabels == PinLabelMode.Always
-                    || host.Config.PinLabels == PinLabelMode.OnHover && isHovered)) {
+            if (!context.ReportCapture && PinInput.Label(host.Config.PinLabels, isHovered)) {
                 using var font = context.GetChromeFont(11 * s, ChromeFontRole.Chip)?.Push();
                 var size = Pill.Measure(pin.Title, PillFaces.PinLabel, s);
                 var position = center + new Vector2(19 * s, -size.Y / 2);
@@ -226,8 +263,6 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
                 }
             }
         }
-        ImGui.SetCursorPos(cursor);
-        ImGui.Dummy(Vector2.Zero);
     }
 
     public static Vector4 ColourOf(UserPin pin) => pin.Tint != 0 ? Pins.PinRules.Unpack(pin.Tint) with { W = 1 }
@@ -266,7 +301,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             return;
         if (!host.Config.Pins) {
             CancelEditor();
-            hover = null;
+            input.Clear();
             return;
         }
         var editorWasOpen = Draft != null;
@@ -341,8 +376,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
 
     internal void ReserveCompactRoom(IMapWindowHost host) {
         if (!host.Config.Pins || MapDrawContext.Current.IsPvP
-            || MapDrawContext.Current.ReportCapture || Draft == null && (hover == null || host.Palette?.IsOpen == true
-                || ImGui.GetTime() - lastHover > .6 || ImGui.IsKeyDown(ImGuiKey.Escape)))
+            || MapDrawContext.Current.ReportCapture || Draft == null && input.Card == null)
             return;
         var (min, max, gap) = PinRoom(out var tight);
         if (!tight)
@@ -352,21 +386,16 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
     }
 
     private void DrawCard(IMapWindowHost host, MapAssistance assistance) {
-        var open = hover != null && ImGui.GetTime() - lastHover <= .6 && !ImGui.IsKeyDown(ImGuiKey.Escape)
-            && host.Palette?.IsOpen != true;
-        var reset = !ReferenceEquals(hover, retainedHover) || cardFrame != ImGui.GetFrameCount() - 1;
-        if (!open || reset || !host.MapFocused)
+        var pin = input.Pending
+            ? input.CardForDraw(CurrentScope(host), host.Palette?.IsOpen != true && host.Renderer.ViewportReady)
+            : null;
+        if (pin == null) {
             deleteConfirm.Clear();
-        if (!open)
-            hover = null;
-        var pin = open ? hover : retainedHover;
-        var alpha = UiMotion.Visibility(ImGui.GetID("##pin-card"), open);
-        if (pin == null || !open && alpha <= .001f) {
-            retainedHover = null;
             return;
         }
-        if (open)
-            retainedHover = pin;
+        var reset = cardFrame != ImGui.GetFrameCount() - 1;
+        if (reset)
+            deleteConfirm.Clear();
         var s = AtlasTheme.ChromeScale;
         var (min, max, gap) = PinRoom(out _);
         var available = max - min;
@@ -374,8 +403,10 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         var width = MathF.Min(available.X, Math.Clamp(preferred, 210 * s, 348 * s));
         var x = Math.Clamp(anchor.X + 24 * s, min.X, MathF.Max(min.X, max.X - width));
         var (top, bottom) = VerticalRoom(x, width, min.Y, max.Y, gap);
-        if (bottom - top < 32 * s || width < 48 * s)
+        if (bottom - top < 32 * s || width < 48 * s) {
+            input.Clear();
             return;
+        }
         var context = MapDrawContext.Current;
         var fontSize = AtlasTheme.TextSize * s;
         var bodyFont = context.GetChromeFont(fontSize, ChromeFontRole.Body);
@@ -414,7 +445,6 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         var hitHalf = new Vector2(PinHitRadius * MapDrawContext.Current.GlobalScale);
         var pinMin = anchor - hitHalf;
         var pinMax = anchor + hitHalf;
-        var mousePassthrough = false;
         if (ChromeLayout.Overlap(new(pos.X, pos.Y, pos.X + width, pos.Y + size.Y),
                 new(pinMin.X, pinMin.Y, pinMax.X, pinMax.Y))) {
             var above = MathF.Min(bottom, MathF.Floor(pinMin.Y));
@@ -426,18 +456,15 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
                 size.Y = MathF.Min(size.Y, room);
                 pos.Y = belowRoom >= aboveRoom ? below : above - size.Y;
             }
-            else
-                mousePassthrough = pressedPin == pin;
         }
         if (layout.Height > MathF.Floor(size.Y))
             layout = Measure(ImGui.GetStyle().ScrollbarSize);
-        if (ImGui.IsMouseHoveringRect(pos - new Vector2(12 * s), pos + size + new Vector2(12 * s), false))
-            lastHover = ImGui.GetTime();
-        CardVisible = open;
+        cardMin = pos;
+        cardMax = pos + size;
+        CardVisible = true;
         ChromeLayout.ReserveOverlay("pin-card", pos, pos + size);
         assistance.Panel("##pin-card", pos, size, () => {
-            if (open)
-                cardFrame = ImGui.GetFrameCount();
+            cardFrame = ImGui.GetFrameCount();
             ImGui.PushID(HashCode.Combine(pin.Id, store.Revision));
             void DrawText(string text, float height, uint ink) {
                 TextDrawing.Draw(ImGui.GetWindowDrawList(), ImGui.GetCursorScreenPos(), ink, text, layout.TextWidth);
@@ -464,11 +491,11 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             if (Button(deleteConfirm.IsArmed(deleteKey) ? "Confirm delete" : "Delete", compact)
                 && deleteConfirm.Click(deleteKey)) {
                 Notify(store.Delete(pin) ? "Pin deleted" : "Pin changed. Try again.");
-                hover = null;
+                input.Clear();
             }
             if (Button("Copy share code", compact)) {
                 Copy(pin);
-                hover = null;
+                input.Clear();
             }
             var block = PinFlag.Shared.Check(pin);
             if (layout.InlineFlag)
@@ -476,16 +503,15 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
             ImGui.PushID(HashCode.Combine(PinFlag.Shared, block, MapDrawContext.Current.ContextMenu.Actions?.CurrentFlag));
             if (Button(PinFlag.Label, compact, block == PinFlagBlock.None)) {
                 Notify(PinFlag.Shared.Place(pin) ? PinFlag.Done : "Flag not placed");
-                hover = null;
+                input.Clear();
             }
             if (block != PinFlagBlock.None)
                 UnavailableDrawing.Control(PinFlag.Reason(block), s);
             ImGui.PopID();
             ImGui.PopID();
-            InputActive = open && !mousePassthrough
-                && (ImGui.IsWindowHovered() || ImGui.IsWindowFocused() && ImGui.IsAnyItemActive());
-        }, scroll: true, interactive: open, mousePassthrough: mousePassthrough,
-            padding: layout.Compact ? AtlasTheme.Grid : padding, resetScroll: open && reset);
+            InputActive = true;
+        }, scroll: true,
+            padding: layout.Compact ? AtlasTheme.Grid : padding, resetScroll: reset);
     }
 
     private void DrawEditor(MapAssistance assistance, bool interactive, bool keyboard) {

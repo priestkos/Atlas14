@@ -6,7 +6,7 @@ namespace Atlas14.Rendering;
 
 public static partial class MapToolbarDrawing {
     private readonly record struct ToolbarSize(string Surface, ChromeAnchor Anchor, float Width, float Height,
-        int Count, bool Compact, bool SmallSearch, bool FullBand, float SearchWidth);
+        int Count, bool Compact, bool SmallSearch, float SearchWidth);
 
     private static int ButtonCount(float available, float scale, bool compact, float searchWidth) {
         if (available < CollapsedWidth(2) * scale)
@@ -58,17 +58,12 @@ public static partial class MapToolbarDrawing {
         var effectiveAnchor = anchor == ChromeAnchor.TopCenter
             && available < MathF.Max(fullWidth, contentWidth) + centerAllowance
             ? ChromeAnchor.TopLeft : anchor;
-        var fullBand = !singleButton && !context.Config.SegmentedToolbar;
-        var width = fullBand ? available : contentWidth;
-        if (fullBand && effectiveAnchor == ChromeAnchor.TopCenter)
-            width -= centerAllowance;
         var smallSearch = singleButton && (available < AtlasTheme.ToolbarHeight * scale
             || safeMax.Y - safeMin.Y < (AtlasTheme.ToolbarHeight + AtlasTheme.Gap + BottomCardsDrawing.Height) * scale);
         var height = (smallSearch ? 24 : AtlasTheme.ToolbarHeight) * scale;
-        if (smallSearch)
-            width = height;
+        var width = smallSearch ? height : contentWidth;
         var surface = smallSearch ? "compact-search" : singleButton ? "search" : "toolbar";
-        return new(surface, effectiveAnchor, width, height, count, compact, smallSearch, fullBand, searchWidth);
+        return new(surface, effectiveAnchor, width, height, count, compact, smallSearch, searchWidth);
     }
 
     internal static Vector4 ReturningToolbarBounds() {
@@ -83,7 +78,7 @@ public static partial class MapToolbarDrawing {
         PaletteOverlay? palette) {
         if (MeasureSegmented(palette) is not { } bar)
             return;
-        var (surface, anchor, width, height, count, compact, smallSearch, fullBand, searchWidth) = bar;
+        var (surface, anchor, width, height, count, compact, smallSearch, searchWidth) = bar;
         var context = MapDrawContext.Current;
         var scale = AtlasTheme.ChromeScale;
         var searching = palette?.IsOpen == true;
@@ -116,9 +111,6 @@ public static partial class MapToolbarDrawing {
                 var buttonIndex = ButtonIndex(count, index);
                 var (id, action, tooltip) = Buttons[buttonIndex];
                 var separated = index > 0 && !(buttonIndex == 2 && !compact);
-                if (fullBand && (count == FullButtonCount ? buttonIndex == 5 : index == 1))
-                    x = MathF.Max(x, width - 4 * scale - (count - index) * AtlasTheme.ControlHeight * scale
-                        - (count - index - 1) * DividerSpace * scale - (separated ? DividerSpace * scale : 0));
                 if (separated) {
                     var spacing = DividerSpace * scale;
                     var dx = origin.X + x + spacing / 2;
