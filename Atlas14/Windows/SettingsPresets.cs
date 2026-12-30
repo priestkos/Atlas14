@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Numerics;
 using Atlas14.Data;
 using Atlas14.Rendering;
 
@@ -27,18 +26,25 @@ public static class SettingsPresets {
         ["LargeAreaTextOpacity"] = .3f, ["SmallAreaTextOpacity"] = 1f,
     };
 
-    private static SettingsPresetDefinition MarkerColour(string path, string label, Vector4 normal) =>
-        new(path, "Markers", "Marker colours and size", label, "Special colours win. Use the colour picker below for a custom shade.", [
-            new("Default", new() { [path] = normal }),
-            new("Sky", new() { [path] = new Vector4(.35f, .75f, 1, .9f) }),
-            new("Lilac", new() { [path] = new Vector4(.8f, .55f, 1, .9f) }),
-            new("Mint", new() { [path] = new Vector4(.4f, 1, .7f, .9f) }),
-        ]);
+    private static SettingsPresetDefinition MarkerColour(string picker, string label) {
+        var mode = MarkerColors.ModePath(picker)!;
+        return new(mode, "Markers", "Marker colours and size", label,
+            (mode == nameof(SystemConfig.PartyColourMode) ? "Default follows the map accent. " : "Special colours win. ")
+            + "Custom uses the shade saved in the colour picker.", [
+                new("Default", new() { [mode] = 0 }),
+                new("Sky", new() { [mode] = 1 }),
+                new("Lilac", new() { [mode] = 2 }),
+                new("Mint", new() { [mode] = 3 }),
+                new("Custom", new() { [mode] = MarkerColors.Custom }),
+            ]);
+    }
 
     public static readonly SettingsPresetDefinition[] Definitions = [
-        MarkerColour("OtherPlayerMarkerColor", "Other players", new MapDrawingConfig().OtherPlayerMarkerColor),
-        MarkerColour("EnemyEngagedMarkerColor", "Engaged enemies", new MapDrawingConfig().EnemyEngagedMarkerColor),
-        MarkerColour("EnemyIdleMarkerColor", "Idle enemies", new MapDrawingConfig().EnemyIdleMarkerColor),
+        MarkerColour("CustomPartyMarkerColor", "Party"),
+        MarkerColour("PartyMarkerColor", "Alliance"),
+        MarkerColour("OtherPlayerMarkerColor", "Other players"),
+        MarkerColour("EnemyEngagedMarkerColor", "Engaged enemies"),
+        MarkerColour("EnemyIdleMarkerColor", "Idle enemies"),
         new("motion", "Chrome & motion", "Motion", "Motion",
             "Calm slows controls and shortens pings. Full adds a player trail, glide after dragging and a slide on zone changes.", [
             new("Off", new() {
@@ -48,14 +54,6 @@ public static class SettingsPresets {
                 ("Motion.PanInertia", false), ("Motion.ZoneSlidePixels", 0f), ("Motion.PingSeconds", .6f))),
             new("Full", MotionFull),
         ], Keep: ["PlayerArrowSmoothing"]),
-
-        new("controls-visibility", "Chrome & motion", "Chrome visibility", "Controls visibility",
-            "Toolbar rules use your hover settings and hide the toolbar while dragging. Auto-hide fades idle controls. "
-                + "Pinned keeps them visible even during a drag.", [
-            new("Toolbar rules", new() { ["AutoHideChrome"] = false, ["PinChrome"] = false }),
-            new("Auto-hide", new() { ["AutoHideChrome"] = true, ["PinChrome"] = false }),
-            new("Pinned", new() { ["AutoHideChrome"] = false, ["PinChrome"] = true }),
-        ]),
 
         new("map-fade", "Chrome & motion", "Map opacity", "Map fade",
             "Dim fades the unfocused map. Click-through passes clicks to the game while you move. Point at the map to interact.", [

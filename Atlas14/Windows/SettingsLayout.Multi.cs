@@ -10,15 +10,13 @@ namespace Atlas14.Windows;
 public sealed partial class SettingsLayout {
     private readonly Dictionary<string, ActionLabelCache> multiPreviews = [];
 
-    private bool DrawMultiSelectRow(SystemConfig config, SettingsMultiSelect multi, float s, bool essentials) {
+    private bool DrawMultiSelectRow(SystemConfig config, SettingsMultiSelect multi, float s) {
         ImGui.PushID(multi.Id);
+        ChangedMark(AnyChanged(config, multi.Covered));
         EditorLabel(multi.Label, 180 * s);
-        if (!essentials)
-            ChromeControls.Tooltip(multi.Tooltip, scale: s);
+        ChromeControls.Tooltip(multi.Tooltip, scale: s);
         ImGui.SetNextItemWidth(MathF.Max(1, MathF.Min(280 * s, ImGui.GetContentRegionAvail().X)));
         var changed = DrawMultiSelectCombo(config, multi);
-        if (essentials)
-            DrawHelperLine(multi.Tooltip);
         ImGui.PopID();
         return changed;
     }
@@ -40,6 +38,7 @@ public sealed partial class SettingsLayout {
         if (open) {
             for (var i = 0; i < multi.ItemCount; i++) {
                 var on = multi.IsOn(config, i);
+                ChangedMark(on != multi.IsOn(IndicatorDefaults, i));
                 ImGui.PushID(i);
                 if (DrawSwitch("##item", multi.ItemLabels[i], ref on)) {
                     multi.Set(config, i, on);

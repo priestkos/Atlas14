@@ -18,9 +18,6 @@ public class MarkerInfo {
     public uint IconId { get; set; }
     public Func<string?>? PrimaryText { get; set; }
     public Func<string?>? SecondaryText { get; set; }
-    public float? Radius { get; set; }
-    public Vector4 RadiusColor { get; set; } = new Vector4(100 / 255.0f, 149 / 255.0f, 237 / 255.0f, 1.0f);
-    public Vector4 RadiusOutlineColor { get; set; } = new Vector4(100 / 255.0f, 149 / 255.0f, 237 / 255.0f, 1.0f);
     public Action? OnRightClicked { get; set; }
     public Action? OnLeftClicked { get; set; }
     public bool IsDynamicMarker { get; init; }

@@ -11,20 +11,6 @@ public static class SettingsMultiSelects {
             new("CenterOnGathering", "Gathering areas"),
             new("CenterOnQuest", "Quests"),
         ], NoneLabel: "Nothing"),
-
-        new("hide-map", "Advanced", "Window behaviour", "Hide the map when",
-            "Hide the map while any ticked situation applies.", [
-            new("HideWithGameGui", "Game UI is hidden", "Game UI hidden"),
-            new("HideBetweenAreas", "Between areas"),
-            new("HideInCombat", "In combat"),
-        ], NoneLabel: "Never"),
-
-        new("move-window", "Advanced", "Window behaviour", "Move window with",
-            "Ways to drag the map window around.", [
-            new("MoveHandle", "Top-edge handle"),
-            new("AltDragMovesWindow", "Alt-drag"),
-            new("EnableShiftDragMove", "Shift-drag"),
-        ], NoneLabel: "Nothing"),
     ];
 
     internal static HashSet<string> CoveredPaths() => [.. Definitions.SelectMany(d => d.Items.Select(i => i.Path))];

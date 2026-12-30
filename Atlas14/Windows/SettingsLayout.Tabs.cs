@@ -6,16 +6,13 @@ using Atlas14.Rendering;
 namespace Atlas14.Windows;
 
 public sealed partial class SettingsLayout {
-    public const int EssentialsTab = 0, AppearanceTab = 1, MapTab = 2, ControlsTab = 3, TweaksTab = 4,
-        AdvancedTab = 5, ChangelogTab = 6, ProfilesTab = 7;
-    public static readonly string[] Tabs = ["Essentials", "Appearance", "Map", "Controls", "Tweaks", "Advanced",
-        "Changelog", "Profiles"];
+    public const int AppearanceTab = 0, MapTab = 1, ControlsTab = 2, AdvancedTab = 3, ChangelogTab = 4, ProfilesTab = 5;
+    public static readonly string[] Tabs = ["Appearance", "Map", "Controls", "Advanced", "Changelog", "Profiles"];
     public static readonly string[][] SubTabs = [
-        [],
         [],
         ["View", "Places", "Markers", "Filters", "Quest log & tools"],
         ["Layout & visibility", "Cards & motion", "Window"],
-        [], [], [], []];
+        [], [], []];
     internal const int MaxSubTabs = 5;
 
     internal static class Sub {
@@ -24,11 +21,9 @@ public sealed partial class SettingsLayout {
     }
 
     internal static readonly string[][] TabSections = [
-        [],
         ["Appearance"],
         ["Map", "Markers", "Filters", "Modules / tools"],
         ["Chrome & motion", "Map", "Advanced"],
-        [],
         ["Advanced", "Chrome & motion"],
         [],
         ["Profiles"]];
@@ -57,14 +52,12 @@ public sealed partial class SettingsLayout {
         ["Markers/Marker colours and size"] = (MapTab, Sub.Markers),
         ["Markers/Player"] = (MapTab, Sub.Markers),
         ["Markers/Atlas14 player"] = (MapTab, Sub.Markers),
-        ["Markers/Radar and areas"] = (MapTab, Sub.Markers),
 
         ["Filters/Filter buttons"] = (MapTab, Sub.Filters),
         ["Filters/Presets"] = (MapTab, Sub.Filters),
 
         ["Chrome & motion/Map opacity"] = (ControlsTab, Sub.Visibility),
         ["Chrome & motion/Chrome visibility"] = (ControlsTab, Sub.Visibility),
-        ["Chrome & motion/Toolbar visibility"] = (ControlsTab, Sub.Visibility),
         ["Chrome & motion/Chrome layout"] = (ControlsTab, Sub.Layout),
         ["Chrome & motion/Atlas14 toolbar"] = (ControlsTab, Sub.Layout),
         ["Chrome & motion/Hover cards"] = (ControlsTab, Sub.Layout),
@@ -77,6 +70,7 @@ public sealed partial class SettingsLayout {
         ["Chrome & motion/Extras"] = (AdvancedTab, 0),
 
         ["Advanced/Window behaviour"] = (ControlsTab, Sub.Window),
+        ["Advanced/Map Window behaviour"] = (ControlsTab, Sub.Window),
         ["Advanced/Diagnostics"] = (AdvancedTab, 0),
     };
 
@@ -88,7 +82,6 @@ public sealed partial class SettingsLayout {
         "Filters" => (MapTab, Sub.Filters),
         "Modules / tools" => (MapTab, Sub.QuestTools),
         "Chrome & motion" => (ControlsTab, Sub.Visibility),
-        "Tweaks" => (TweaksTab, 0),
         "Changelog" => (ChangelogTab, 0),
         _ => (AdvancedTab, 0),
     };
@@ -154,6 +147,8 @@ public sealed partial class SettingsLayout {
     }
 
     public static void ResetPage(SystemConfig config, int tab, int sub, Action<string>? resetExtension = null) {
+        if (tab == AdvancedTab || (sub < 0 && tab != AppearanceTab))
+            return;
         _ = config.FilterOptions;
         var defaults = new SystemConfig();
         foreach (var entry in ResetCandidates(config)) {

@@ -1,14 +1,12 @@
-using System;
 using System.Collections.Generic;
 using System.Numerics;
 
 namespace Atlas14.Rendering;
 
-public readonly record struct QuestRecord(uint DataId, Vector2 World, uint Icon, float Radius, bool Objective, int Key);
+public readonly record struct QuestRecord(uint DataId, Vector2 World, uint Icon, bool Objective, int Key);
 
 public static class AethernetQuestMarkers {
     public const uint AreaOnlyIcon = 60493;
-    public const float MinRadius = 1;
 
     public static void Group(List<QuestRecord> records) {
         var kept = 0;
@@ -27,7 +25,6 @@ public static class AethernetQuestMarkers {
             var group = records[found];
             records[found] = group with {
                 Icon = HasIcon(group.Icon) || !HasIcon(record.Icon) ? group.Icon : record.Icon,
-                Radius = MathF.Max(group.Radius, record.Radius),
                 Objective = group.Objective || record.Objective,
             };
         }
@@ -39,15 +36,12 @@ public static class AethernetQuestMarkers {
     public static void Append(List<QuestRecord> records, AethernetMapInfo info, List<UsualMarker> into) {
         for (var i = 0; i < records.Count; i++) {
             var record = records[i];
-            var radius = record.Radius > MinRadius && float.IsFinite(record.Radius) ? RadiusShare(record.Radius, info) : 0;
-            if (!HasIcon(record.Icon) && radius <= 0)
+            if (!HasIcon(record.Icon))
                 continue;
             if (AethernetMapLayout.Uv(record.World, info) is not { } uv)
                 continue;
-            into.Add(new(uv, HasIcon(record.Icon) ? record.Icon : AreaOnlyIcon, UsualKind.Quest, Key: record.Key,
-                Objective: record.Objective, Radius: radius));
+            into.Add(new(uv, record.Icon, UsualKind.Quest, Key: record.Key, Objective: record.Objective));
         }
     }
 
-    public static float RadiusShare(float world, AethernetMapInfo info) => world * info.SizeFactor / 2048f;
 }

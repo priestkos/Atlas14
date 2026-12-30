@@ -50,6 +50,22 @@ public sealed class SettingsEntry {
     public float Maximum => maximum;
     public int ChoiceCount => choices?.Length ?? 0;
 
+    // Resolve after catalog construction: tweak metadata itself looks up the owning settings.
+    private string SearchAliases => field ??= BuildAliases();
+
+    private string BuildAliases() {
+        var aliases = Path switch {
+            "MoveHandle" or "AltDragMovesWindow" or "EnableShiftDragMove" => "Move window with",
+            "HideWithGameGui" => "Hide the map when game UI is hidden",
+            "HideBetweenAreas" or "HideInCombat" => "Hide the map when",
+            _ => "",
+        };
+        foreach (var tweak in TweakCatalog.All)
+            if (tweak.ConfigPath == Path)
+                return $"{aliases} {tweak.Id} {tweak.Group} {tweak.Description} {tweak.IntegrationNote}";
+        return aliases;
+    }
+
     public bool Matches(string search) => string.IsNullOrWhiteSpace(search)
         || search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
             SettingsLayout.RowLabel(this).Contains(word, StringComparison.OrdinalIgnoreCase)
@@ -57,7 +73,8 @@ public sealed class SettingsEntry {
             || Group.Contains(word, StringComparison.OrdinalIgnoreCase)
             || Section.Contains(word, StringComparison.OrdinalIgnoreCase)
             || SettingsLayout.GroupLabel(Group).Contains(word, StringComparison.OrdinalIgnoreCase)
-            || SettingsLayout.SectionLabel(Section).Contains(word, StringComparison.OrdinalIgnoreCase));
+            || SettingsLayout.SectionLabel(Section).Contains(word, StringComparison.OrdinalIgnoreCase)
+            || SearchAliases.Contains(word, StringComparison.OrdinalIgnoreCase));
 
     private object Owner(SystemConfig config) {
         object owner = config;
@@ -67,6 +84,14 @@ public sealed class SettingsEntry {
     }
 
     public object Value(SystemConfig config) => fields[^1].GetValue(Owner(config))!;
+    internal SettingsPreset? Palette { get; set; }
+
+    // Legacy reads the vector directly. Default ignores it but keeps it for Custom.
+    internal bool Equivalent(SystemConfig config, object value, object target) => Equals(value, target)
+        || value is 0 or MarkerColors.Legacy && target is 0 or MarkerColors.Legacy
+        && Palette is { Picker: not null } palette && Path != nameof(SystemConfig.PartyColourMode)
+        && palette.ChoiceColor(config, MarkerColors.Custom) == palette.ChoiceColor(config, 0);
+
     public void Set(SystemConfig config, object value) {
         if (Path == nameof(SystemConfig.FollowPlayer)) {
             config.SetFollowPlayer((bool)value);
@@ -84,6 +109,8 @@ public sealed class SettingsEntry {
     // Only an explicit editor change replaces the other mode. Profile restore and reset use Set directly.
     internal void SetFromEditor(SystemConfig config, object value) {
         Set(config, value);
+        if (MarkerColors.ModePath(Path) is { } mode)
+            SettingsLayout.Entries.Single(e => e.Path == mode).Set(config, MarkerColors.Custom);
         if (Path == nameof(SystemConfig.GhostMode) && config.GhostMode)
             config.FadeMode = 0;
         if (Path == nameof(SystemConfig.FadeMode) && config.FadeMode != 0)
@@ -143,6 +170,7 @@ public sealed class SettingsEntry {
                 value = number;
                 break;
             case FadeMode mode:
+                var defaultFlags = (int)SettingsLayout.DefaultFadeMode;
                 var selected = (int)mode;
                 var summary = selected == 0 ? "Never" : (selected & 1) != 0 ? "Always" : string.Join(", ", new[] {
                         (4, "Moving"),
@@ -152,6 +180,7 @@ public sealed class SettingsEntry {
                     foreach (var (bit, name) in new[] { (1, "Always"), (4, "When moving"), (8, "When focused"),
                         (16, "When unfocused") }) {
                         var on = (selected & bit) != 0;
+                        SettingsLayout.ChangedMark(on != ((defaultFlags & bit) != 0));
                         var toggled = SettingsTheme.Toggle("##" + name, ref on, name);
                         if (toggled) {
                             selected = on ? selected | bit : selected & ~bit;

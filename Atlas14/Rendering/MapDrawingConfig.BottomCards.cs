@@ -3,9 +3,6 @@ namespace Atlas14.Rendering;
 public enum LocationCardContent {
     AreaOnly, Zone, ZoneAndArea, RegionZoneArea
 }
-public enum LocationPlacement {
-    Floating, InToolbar
-}
 public enum CoordinateContent {
     Player, Cursor, Both
 }
@@ -13,7 +10,6 @@ public enum CoordinateContent {
 public partial class MapDrawingConfig {
     public LocationCardContent LocationCardShows = LocationCardContent.ZoneAndArea;
     public CoordinateContent CoordinatesShow = CoordinateContent.Both;
-    public LocationPlacement LocationPlacement = LocationPlacement.Floating;
     public bool LocationAnchorExplicit;
     public bool CoordinateAnchorExplicit;
 }

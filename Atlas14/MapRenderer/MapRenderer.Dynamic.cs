@@ -1,7 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.InteropServices;
-using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Atlas14.Extensions;
@@ -16,7 +15,6 @@ public partial class MapRenderer {
         public MapMarkerData First;
         public bool HasForegroundIcon;
         public uint ForegroundIconId;
-        public float MaxRadius;
     }
 
     public unsafe string EventDiagnostics() {
@@ -38,16 +36,14 @@ public partial class MapRenderer {
             if (!dynamicGroupLookup.TryGetValue(key, out var index)) {
                 index = dynamicGroups.Count;
                 dynamicGroupLookup[key] = index;
-                dynamicGroups.Add(new DynamicMarkerGroup { First = marker, MaxRadius = marker.Radius });
+                dynamicGroups.Add(new DynamicMarkerGroup { First = marker });
             }
 
             ref var group = ref CollectionsMarshal.AsSpan(dynamicGroups)[index];
-            if (!group.HasForegroundIcon && marker.IconId is not 60493) {
+            if (!group.HasForegroundIcon && marker.IconId is not (0 or 60493)) {
                 group.HasForegroundIcon = true;
                 group.ForegroundIconId = marker.IconId;
             }
-            if (marker.Radius > group.MaxRadius)
-                group.MaxRadius = marker.Radius;
         }
 
         for (var i = 0; i < dynamicGroups.Count; i++) {
@@ -56,12 +52,6 @@ public partial class MapRenderer {
 
             if (group.HasForegroundIcon)
                 markerCopy.IconId = group.ForegroundIconId;
-
-            markerCopy.Radius = group.MaxRadius;
-
-            if (HousingManager.Instance()->CurrentTerritory is not null) {
-                markerCopy.Radius = 0.0f;
-            }
 
             markerCopy.Draw(DrawPosition, Scale);
         }

@@ -58,10 +58,16 @@ public static class MapWindowDrawing {
             return;
         var drawList = ImGui.GetWindowDrawList();
         var unit = MathF.Min(scale, shortSide / 64);
-        if (config.InsetGlow)
-            DrawGradientRing(drawList, min, max, rounding, 10 * unit, config.AccentColor with { W = .65f }, 2);
-        FrameMaterialDrawing.DrawStroke(drawList, min, max, rounding, unit, new Vector4(1, 1, 1, .14f));
+        var (stroke, glow) = FrameColors(config, MapShape.FeatherWidth);
+        if (glow.W > 0)
+            DrawGradientRing(drawList, min, max, rounding, 10 * unit, glow, 2);
+        if (stroke.W > 0)
+            FrameMaterialDrawing.DrawStroke(drawList, min, max, rounding, unit, stroke);
     }
+
+    internal static (Vector4 Stroke, Vector4 Glow) FrameColors(MapDrawingConfig config, float feather) =>
+        (feather > 0 ? Vector4.Zero : new Vector4(1, 1, 1, .14f),
+            config.InsetGlow ? config.AccentColor with { W = .65f } : Vector4.Zero);
 
     private static readonly global::System.Collections.Generic.List<Vector2> ringOuter = [];
     private static readonly global::System.Collections.Generic.List<Vector2> ringInner = [];
@@ -122,7 +128,7 @@ public static class MapWindowDrawing {
 
     public static void DrawTitleOnMap(string title) {
         var config = MapDrawContext.Current.Config;
-        if (!config.ShowTitleOnMap || MapToolbarDrawing.LocationInToolbar(config))
+        if (!config.ShowTitleOnMap)
             return;
 
         using var chromeAlpha = new ChromeVisibility.AlphaScope(true, MapDrawContext.Current.Chrome.TitleAlpha(config));

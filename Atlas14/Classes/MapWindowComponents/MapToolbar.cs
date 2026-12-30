@@ -18,6 +18,13 @@ public unsafe class MapToolbar {
 
     internal static void OpenParent() => Activate(ToolbarAction.Parent);
 
+    private static void ShowTool<T>() where T : Window, new() {
+        if (System.WindowManager.GetWindow<T>() is { } existing)
+            existing.UnCollapseOrShow();
+        else
+            System.WindowManager.AddWindow(new T(), WindowFlags.OpenImmediately | WindowFlags.RequireLoggedIn);
+    }
+
     private static void Activate(Rendering.ToolbarAction action) {
         switch (action) {
             case ToolbarAction.Parent: {
@@ -78,6 +85,16 @@ public unsafe class MapToolbar {
                     }, WindowFlags.OpenImmediately | WindowFlags.RequireLoggedIn);
                     break;
                 }
+            case ToolbarAction.Fates:
+                if (!MapDrawContext.Current.Fates.OpenOrRequested)
+                    System.MapWindow.OpenFateList();
+                break;
+            case ToolbarAction.Quests:
+                ShowTool<QuestListWindow>();
+                break;
+            case ToolbarAction.FlagHistory:
+                ShowTool<FlagHistoryWindow>();
+                break;
             case ToolbarAction.Settings: {
                     System.ConfigWindow.UnCollapseOrShow();
                     ImGui.SetWindowFocus(System.ConfigWindow.WindowName);

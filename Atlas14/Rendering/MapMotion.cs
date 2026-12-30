@@ -118,6 +118,11 @@ public sealed class MapMotion {
         && MapShape.Contains(center + new Vector2(radius, -radius))
         && MapShape.Contains(center + new Vector2(-radius, radius));
 
+    internal static Vector4 TrailColor(MotionSettings motion, double now, double sampled) {
+        var alpha = MotionMath.TrailAlpha(now, sampled, motion.TrailSeconds) * motion.TrailOpacity;
+        return motion.TrailColor with { W = motion.TrailColor.W * alpha };
+    }
+
     public void DrawTrail(Vector2 origin, float zoom, double now) {
         var config = MapDrawContext.Current.Config;
         if (!Enabled || !config.Motion.PlayerTrail) {
@@ -130,14 +135,12 @@ public sealed class MapMotion {
         for (var i = 0; i < Trail.Count; i++) {
             var sample = Trail[i];
             var center = origin + sample.Position * zoom;
-            if (!Contains(center, 3 * scale))
+            var color = TrailColor(config.Motion, now, sample.Time);
+            var radius = (2 + color.W * 3) * scale;
+            if (color.W <= 0 || !Contains(center, radius))
                 continue;
-            var alpha = MotionMath.TrailAlpha(now, sample.Time, config.Motion.TrailSeconds)
-                * config.Motion.TrailOpacity;
-            list.AddCircleFilled(center, (2 + alpha * 3) * scale,
-                ImGui.GetColorU32(new Vector4(.025f, .03f, .045f, alpha)), 12);
-            list.AddCircleFilled(center, (1 + alpha * 3) * scale,
-                ImGui.GetColorU32(config.AccentColor with { W = alpha }), 12);
+            list.AddCircleFilled(center, radius, ImGui.GetColorU32(new Vector4(.025f, .03f, .045f, color.W)), 12);
+            list.AddCircleFilled(center, radius - scale, ImGui.GetColorU32(color), 12);
         }
     }
 

@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Numerics;
-using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game.Event;
@@ -26,13 +25,6 @@ public partial class MapRenderer {
 
         if (Service.ObjectTable is not { LocalPlayer: { } player })
             return;
-
-        if (System.SystemConfig.ShowRadar) {
-            if ((Service.Condition.IsBoundByDuty() && System.SystemConfig.ShowRadarInDuties)
-                || !Service.Condition.IsBoundByDuty()) {
-                DrawRadar(player);
-            }
-        }
 
         var targetId = player.TargetObject?.EntityId;
         gameObjectBuffer.Clear();
@@ -125,18 +117,6 @@ public partial class MapRenderer {
                 ? $"{character.ClassJob.Value.Abbreviation.ExtractText()}\tLv. {character.Level}"
                 : owner != Rendering.PetOwner.None ? Rendering.GameObjectMarkers.Relation(owner) : GatherWindowText(obj),
         });
-    }
-
-    private void DrawRadar(IPlayerCharacter gameObjectCenter) {
-        var position = ImGui.GetWindowPos() + DrawPosition
-            + (gameObjectCenter.GetMapPosition() - DrawHelpers.GetMapOffsetVector()
-                + DrawHelpers.GetMapCenterOffsetVector())
-            * Scale;
-
-        ImGui.GetWindowDrawList().AddCircleFilled(position, 150.0f * Scale,
-            ImGui.GetColorU32(System.SystemConfig.RadarColor));
-        ImGui.GetWindowDrawList().AddCircle(position, 150.0f * Scale,
-            ImGui.GetColorU32(System.SystemConfig.RadarOutlineColor));
     }
 
     private static string? GatherWindowText(IGameObject obj) =>

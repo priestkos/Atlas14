@@ -68,7 +68,7 @@ public static partial class MapToolbarDrawing {
         "##atlas-Close"];
 
     private static readonly (string Id, ToolbarAction Action, string Tooltip)[] Buttons = [
-        ("Search", ToolbarAction.Search, "Search places"), ("Lens", ToolbarAction.Layers, "Presets and map layers"),
+        ("Search", ToolbarAction.Search, "Search places"), ("Lens", ToolbarAction.Layers, "Map tools, presets and layers"),
         ("Filters", ToolbarAction.CenterMap, "Filters"), ("Follow", ToolbarAction.Follow, "Follow player"),
         ("Locate", ToolbarAction.CenterPlayer, "Locate player"),
         ("Settings", ToolbarAction.Settings, "Settings"), ("Close", ToolbarAction.Close, "Close map"),

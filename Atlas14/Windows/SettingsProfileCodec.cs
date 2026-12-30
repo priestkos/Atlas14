@@ -18,6 +18,7 @@ public static class ProfileCodec {
     public const string LegacyPrefix = "GRATIS1:";
     private const int MaxJson = 65536, MaxValues = 1024;
     private static readonly HashSet<string> Excluded = [
+        "SetFlagOnFateClick", "ShowWhatsNew",
         "Profiles", "WindowPresets", "ActiveLens", "CustomLenses", "LensCycleKey", "TextPixelSnap",
         "TextOversampleH", "PvpMapOnly", "DebugMode", "WindowPosition", "WindowSize",
     ];
@@ -50,7 +51,7 @@ public static class ProfileCodec {
         var values = new Dictionary<string, JsonElement>();
         foreach (var entry in Portable) {
             var value = entry.Value(config);
-            if (Equals(value, entry.Value(defaults)) || !Finite(value))
+            if (entry.Equivalent(config, value, entry.Value(defaults)) || !Finite(value))
                 continue;
             values[entry.Path] = ToElement(value);
         }
@@ -166,9 +167,23 @@ public static class ProfileCodec {
             values[nameof(SystemConfig.UseAethernetWindow)] = off;
             values.Remove(nameof(SystemConfig.GhostMode));
         }
+        if (values.Remove("PinChrome", out var pin) && pin.ValueKind == JsonValueKind.True)
+            values[nameof(SystemConfig.AutoHideChrome)] = JsonSerializer.SerializeToElement(false);
+        values.Remove("AlwaysShowToolbar");
+        values.Remove("ShowToolbarOnHover");
+        values.Remove("ShowWeather");
+        values.Remove("LocationPlacement");
         values.Remove("SettingsPalette");
         values.Remove("Markers.DimIrrelevant");
         values.Remove("Markers.IrrelevantAlpha");
+        values.Remove("ShowRadar");
+        values.Remove("ShowRadarInDuties");
+        values.Remove("RadarColor");
+        values.Remove("RadarOutlineColor");
+        values.Remove("AreaColor");
+        values.Remove("AreaOutlineColor");
+        values.Remove("QuestAreaColor");
+        values.Remove("QuestAreaOutlineColor");
         values.Remove("PlayerInnerHighlight");
         values.Remove("SettingsFont");
         values.Remove("MapCircle");
@@ -258,11 +273,21 @@ public static class ProfileCodec {
         data.Values.TryGetValue(entry.Path, out var element) && TryRead(entry, fallback, element, out var parsed)
             ? parsed : fallback;
 
+    private static bool MatchesTarget(SettingsEntry entry, SystemConfig config, object target, ProfileData? data) {
+        var current = entry.Value(config);
+        if (Equals(current, target)) return true;
+        if (!entry.Equivalent(config, current, target)) return false;
+        // A vector arriving later in this profile can make Legacy and Default distinct.
+        var picker = entry.Palette!.Picker!;
+        var normal = picker.Value(config);
+        return data == null || Equals(normal, Target(picker, normal, data));
+    }
+
     // Compare what Apply would set, without firing editor callbacks or stripping unknown data on rename.
     internal static bool Matches(SystemConfig config, SystemConfig defaults, ProfileData? data = null) {
         foreach (var entry in Portable) {
             var fallback = entry.Value(defaults);
-            if (!Equals(entry.Value(config), data == null ? fallback : Target(entry, fallback, data)))
+            if (!MatchesTarget(entry, config, data == null ? fallback : Target(entry, fallback, data), data))
                 return false;
         }
         return true;
@@ -274,7 +299,7 @@ public static class ProfileCodec {
         foreach (var entry in Portable) {
             var fallback = entry.Value(defaults);
             var target = Target(entry, fallback, data);
-            if (Equals(entry.Value(config), target))
+            if (MatchesTarget(entry, config, target, data))
                 continue;
             if (Equals(target, fallback))
                 entry.Reset(config, defaults);
@@ -291,7 +316,7 @@ public static class ProfileCodec {
         foreach (var entry in Portable) {
             var fallback = entry.Value(defaults);
             if (!data.Values.TryGetValue(entry.Path, out var element) || !TryRead(entry, fallback, element, out var target)
-                || Equals(entry.Value(config), target))
+                || MatchesTarget(entry, config, target, data))
                 continue;
             if (apply) {
                 if (Equals(target, fallback))

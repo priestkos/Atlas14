@@ -9,8 +9,7 @@ namespace Atlas14.Windows;
 
 public sealed partial class SettingsLayout {
 
-    private bool DrawAtlas(SystemConfig config, Func<string, string, bool>? drawExtension,
-        Action<string>? resetExtension) {
+    private bool DrawAtlas(SystemConfig config, Func<string, string, bool>? drawExtension) {
         config.MapColour ??= new MapColourSettings();
         config.Motion ??= new MotionSettings();
         config.Markers ??= new MarkerSettings();
@@ -21,10 +20,8 @@ public sealed partial class SettingsLayout {
             SelectTab(next);
             Search = "";
         }
-        var filterTweaks = SelectedTab == TweaksTab;
-        var searchFace = filterTweaks ? FieldFaces.Tweaks : FieldFaces.Settings;
         var query = Search;
-        Search = TextField.Draw("##settings-search", ref query, new(searchFace, Scale: scale)).Cleared ? "" : query;
+        Search = TextField.Draw("##settings-search", ref query, new(FieldFaces.Settings, Scale: scale)).Cleared ? "" : query;
         ImGui.Spacing();
         var available = ImGui.GetContentRegionAvail();
 
@@ -35,25 +32,17 @@ public sealed partial class SettingsLayout {
             using var pageMotion = new UiMotion.VisualScope(ImGui.GetWindowDrawList(), ImGui.GetWindowPos(), pageAlpha,
                 UiMotion.Full ? new Vector2((1 - pageAlpha) * 6 * scale, 0) : Vector2.Zero);
             var searching = !string.IsNullOrWhiteSpace(Search);
-            var tweaksPage = contentTab == TweaksTab;
-            var changelogPage = contentTab == ChangelogTab && !searching;
-            if (tweaksPage)
-                changed |= DrawTweaks(config);
             if (SelectedTab == ChangelogTab && config.LastSeenTweakVersion != TweakNews.LatestVersion) {
                 TweakNews.Dismiss(config);
                 changed = true;
             }
-            if (changelogPage)
-                DrawChangelog(config);
             var found = true;
-            if (tweaksPage || changelogPage) { }
-            else if (searching)
-                changed |= DrawSearchResults(config, drawExtension, resetExtension, scale, out found);
-            else if (contentTab == EssentialsTab) {
-                changed |= DrawEssentials(config, scale);
-            }
+            if (searching)
+                changed |= DrawSearchResults(config, drawExtension, scale, out found);
+            else if (contentTab == ChangelogTab)
+                DrawChangelog(config);
             else
-                changed |= DrawTabPage(config, contentTab, drawExtension, resetExtension, scale);
+                changed |= DrawTabPage(config, contentTab, drawExtension, pageInput, scale);
             if (!found)
                 SettingsTheme.Helper("No settings match. Try another name.");
         }
@@ -63,7 +52,7 @@ public sealed partial class SettingsLayout {
     }
 
     private bool DrawSearchResults(SystemConfig config, Func<string, string, bool>? drawExtension,
-        Action<string>? resetExtension, float scale, out bool found) {
+        float scale, out bool found) {
         var changed = false;
         found = false;
         foreach (var section in Sections) {
@@ -74,14 +63,9 @@ public sealed partial class SettingsLayout {
                 continue;
             found = true;
             ImGui.PushID(section);
-            var reset = false;
-            if (section != "Profiles")
-                DrawPageHeader(SectionLabel(section), scale, SectionResetKey(section),
-                    $"Reset {SectionLabel(section)} settings to defaults, including settings outside this search", out reset);
-            if (reset) {
-                Reset(config, section);
-                resetExtension?.Invoke(section);
-                changed = true;
+            if (section != "Profiles") {
+                using var font = SettingsTheme.Font(14, ChromeFontRole.Title);
+                ImGui.TextUnformatted(SectionLabel(section));
             }
             if (section == "Filters")
                 DrawFiltersIntro(config, scale);
@@ -91,7 +75,7 @@ public sealed partial class SettingsLayout {
             foreach (var group in entries.Visible)
                 changed |= DrawGroup(config, group, true, scale);
             if (geometry)
-                changed |= DrawWindowGeometry(config, true, scale);
+                SettingsTheme.Helper("Clear search and open Advanced > Resets for window size and position.");
             if (extension && drawExtension is not null)
                 changed |= drawExtension(section, Search);
             ImGui.Spacing();
@@ -101,37 +85,21 @@ public sealed partial class SettingsLayout {
     }
 
     private bool DrawTabPage(SystemConfig config, int tab, Func<string, string, bool>? drawExtension,
-        Action<string>? resetExtension, float scale) {
+        bool pageInput, float scale) {
         PrepareTab(config, tab);
         var changed = false;
         var hasSubTabs = SubTabs[tab].Length > 0;
         ImGui.PushID(tab);
         var sub = EffectiveSubTab(tab);
-        var resetSub = hasSubTabs ? sub : -1;
-        var resetKey = PageResetKey(tab, resetSub);
-        if (lastResetPage != resetKey) {
-            DisarmReset();
-            lastResetPage = resetKey;
-        }
-        var reset = false;
-        if (tab != ProfilesTab)
-            DrawPageHeader(Tabs[tab], scale, resetKey,
-                hasSubTabs ? $"Reset {SubTabs[tab][sub]} to defaults" : $"Reset {Tabs[tab]} to defaults", out reset);
         if (hasSubTabs) {
-            ImGui.Dummy(new Vector2(0, AtlasTheme.Grid * scale));
             if (shownSubTabCount > 1) {
                 var next = DrawNavigation("##subtabs", SubTabs[tab], sub, ref lastSubTabs[tab],
                     shownSubTabs.AsSpan(0, shownSubTabCount), out var activated);
                 if (activated || next != sub) {
                     DisarmReset();
-                    reset = false;
                     chosenSubTab[tab] = sub = next;
                 }
             }
-        }
-        if (reset && tab == SelectedTab) {
-            ResetPage(config, tab, resetSub, resetExtension);
-            changed = true;
         }
         ImGui.Spacing();
         if (shownSubTabCount == 0)
@@ -144,9 +112,9 @@ public sealed partial class SettingsLayout {
             foreach (var group in catalogue[section].Visible)
                 if (group.Tab == tab && group.Sub == sub)
                     changed |= DrawGroup(config, group, false, scale);
-            if (tab == AdvancedTab && section == "Advanced")
-                changed |= DrawWindowGeometry(config, false, scale);
         }
+        if (tab == AdvancedTab && tab == SelectedTab && pageInput)
+            changed |= DrawResets(config, scale);
         if (tab == MapTab && sub == Sub.QuestTools && ExtensionMatches(config, "Modules / tools", "")
             && drawExtension is not null)
             changed |= drawExtension("Modules / tools", "");
@@ -155,39 +123,24 @@ public sealed partial class SettingsLayout {
         return changed;
     }
 
-    private string? lastResetPage;
-    private static string PageResetKey(int tab, int sub) => $"page:{tab}:{sub}";
-    private static string SectionResetKey(string section) => "section:" + section;
     internal void DisarmReset() => FamilyInput.CancelReset();
 
-    private void DrawPageHeader(string title, float scale, string resetKey, string resetTip, out bool reset) {
-        using (SettingsTheme.Font(14, ChromeFontRole.Title)) {
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(title);
-        }
-        var size = ImGui.GetFrameHeight();
-        var gap = ImGui.GetStyle().ItemSpacing.X;
-        var right = ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X;
-        if (ImGui.GetItemRectMax().X + gap + size <= right)
-            ImGui.SameLine();
-        reset = FamilyInput.ResetButton("##reset-" + resetKey, resetTip);
-    }
-
-
-
     private static void DrawFiltersIntro(SystemConfig config, float scale) {
-        if (ImGui.TreeNode("How filters work")) {
-            SettingsTheme.Helper("Each filter button stands for one kind of marker.");
-            SettingsTheme.Helper("Click: hide or show it. Shift-click: show only it. Ctrl-click or Alt-click: focus on it "
+        bool open;
+        using (SettingsTheme.Font(18, ChromeFontRole.Title))
+            open = ImGui.TreeNode("How filters work");
+        if (open) {
+            using var body = SettingsTheme.Font(16);
+            ImGui.TextWrapped("Each filter button stands for one kind of marker.");
+            ImGui.TextWrapped("Click: hide or show it. Shift-click: show only it. Ctrl-click or Alt-click: focus on it "
                 + "(the others are dimmed). Right-click: highlight or dim it.");
-            SettingsTheme.Helper($"Hold {config.PeekKey} to see every marker for a moment.");
-            SettingsTheme.Helper("Quests, FATEs, your flag and other important markers stay on the map until you hide "
+            if (config.PeekKey != MarkerPeekKey.None)
+                ImGui.TextWrapped($"Hold {config.PeekKey} to see every marker for a moment.");
+            ImGui.TextWrapped("Quests, FATEs, your flag and other important markers stay on the map until you hide "
                 + "their filter.");
-            SettingsTheme.Helper("Filter changes last until you pick another preset.");
+            ImGui.TextWrapped("Filter changes last until you pick another preset.");
             ImGui.TreePop();
         }
-        if (FamilyInput.ResetButton("##reset-filters", "Reset filters to the preset", caption: true))
-            MapDrawContext.Current.Visibility.ResetFilters();
     }
 
     private bool DrawGroup(SystemConfig config, EntryGroup group, bool searching, float scale) {

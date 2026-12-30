@@ -127,6 +127,8 @@ public sealed partial class SettingsLayout {
                     + "another map.");
         Add("SwitchInDuties", "Switch maps in duties", when: c => c.AutoSwitchOnZoneChange);
         Group("Map", "Map links");
+        Add("SetFlagOnFateClick", "Set a flag when you pick a FATE",
+            tip: "Selecting a FATE in the list places a map flag at its location.");
         Add("CenterOnFlag", "Centre on flags");
         Add("CenterOnGathering", "Centre on gathering areas");
         Add("CenterOnQuest", "Centre on quests");
@@ -209,11 +211,14 @@ public sealed partial class SettingsLayout {
         Add("LinkMarkerColor", "Map links and exits");
         Add("ServiceMarkerColor", "Shops and services");
         Group("Markers", "Marker colours and size");
-        Add("PartyColourMode", "Party colour", choices: "Map accent|Sky|Lilac|Mint|Custom",
-            tip: "Party dots follow the map accent by default. Choose Custom to use the colour below in any marker style.");
-        Add("CustomPartyMarkerColor", "Party custom colour", when: c => c.PartyColourMode == 4,
-            tip: "Choose Custom under Party colour. Switching colours keeps your custom shade.");
-        Add("PartyMarkerColor", "Alliance colour", tip: "Alliance members outside your party, in every marker style.");
+        Add("PartyColourMode", "Party colour", choices: "Default|Sky|Lilac|Mint|Custom");
+        Add("AllianceColourMode", "Alliance colour", 0, MarkerColors.Legacy);
+        Add("OtherPlayerColourMode", "Other players colour", 0, MarkerColors.Legacy);
+        Add("EnemyEngagedColourMode", "Engaged enemies colour", 0, MarkerColors.Legacy);
+        Add("EnemyIdleColourMode", "Idle enemies colour", 0, MarkerColors.Legacy);
+        Add("CustomPartyMarkerColor", "Party custom colour",
+            tip: "Edit this shade to use it. Default follows the map accent without erasing your custom shade.");
+        Add("PartyMarkerColor", "Alliance custom colour", tip: "Alliance members outside your party, in every marker style.");
         Add("OtherPlayerMarkerColor", "Other players custom colour", tip: MarkerColors.PriorityTip);
         Add("EnemyEngagedMarkerColor", "Engaged enemies custom colour", tip: MarkerColors.PriorityTip);
         Add("EnemyIdleMarkerColor", "Idle enemies custom colour", tip: MarkerColors.PriorityTip);
@@ -234,34 +239,18 @@ public sealed partial class SettingsLayout {
         Add("ConeSize", "Outlined cone length", 0, 300, "%.0f px", when: c => !c.FlatPlayer);
         Add("PlayerConeColor", "Cone fill", when: c => !c.FlatPlayer);
         Add("PlayerConeOutlineColor", "Cone outline", when: c => !c.FlatPlayer);
-        Group("Markers", "Radar and areas");
-        Add("ShowRadar", "Radar radius",
-            tip: "Draws a circle around you on your current map, not a scan for enemies. Hidden in PvP.");
-        Add("ShowRadarInDuties", "Radar in duties", when: c => c.ShowRadar,
-            tip: "Also draw your radar circle inside non-PvP duties.");
-        Add("RadarColor", "Radar fill", when: c => c.ShowRadar);
-        Add("RadarOutlineColor", "Radar outline", when: c => c.ShowRadar);
-        Add("AreaColor", "Area fill",
-            tip: "Circles around markers with a radius use their category colour. Fill opacity is capped at 10%. Zero also hides quest fills.");
-        Add("AreaOutlineColor", "Area outline",
-            tip: "Area outlines use the marker category colour. Outline opacity is capped at 28%. Zero also hides quest outlines.");
-        Add("QuestAreaColor", "Quest area fill",
-            tip: "Colour inside quest objective circles. Set Area fill opacity above zero to show it.");
-        Add("QuestAreaOutlineColor", "Quest area outline",
-            tip: "Border around quest objective circles. Set Area outline opacity above zero to show it.");
-
         Group("Chrome & motion", "Chrome visibility");
         Add("AutoHideChrome", "Auto-hide controls",
-            tip: "Fades the toolbar, location and coordinates when you do not move the mouse. Point at the "
-                    + "map to bring them back.");
-        Add("PinChrome", "Keep controls visible");
-        Add("ChromeTitleMinAlpha", "Location card opacity when idle", when: c => c.AutoHideChrome && !c.PinChrome,
+            tip: "Fade the toolbar, location and coordinates when idle. Point at the map to restore them. "
+                + "Turn this off to keep them visible, even while dragging.");
+        Add("ChromeTitleMinAlpha", "Location card opacity when idle", when: c => c.AutoHideChrome,
             tip: "How much of the location card you still see after the controls fade. 0 hides it.");
         Add("ChromeControlsMinAlpha", "Toolbar and coordinates opacity when idle",
-            when: c => c.AutoHideChrome && !c.PinChrome,
-            tip: "How much of the toolbar and coordinates you still see after they fade. 0 hides them.");
-        Add("ChromeIdleDelay", "Wait before fading", 0, 10, "%.1f s", when: c => c.AutoHideChrome && !c.PinChrome);
-        Add("ChromeFadeDurationMs", "Fade time", 0, 2000, "%.0f ms", when: c => c.AutoHideChrome && !c.PinChrome);
+            when: c => c.AutoHideChrome,
+            tip: "0 hides the toolbar and coordinates until you point at the map. 1 keeps them visible. "
+                + "Choose a value in between to dim them instead.");
+        Add("ChromeIdleDelay", "Wait before fading", 0, 10, "%.1f s", when: c => c.AutoHideChrome);
+        Add("ChromeFadeDurationMs", "Fade time", 0, 2000, "%.0f ms", when: c => c.AutoHideChrome);
         Group("Chrome & motion", "Map opacity");
         Add("GhostMode", "Click-through while moving",
             tip: "While you move, the map fades and your clicks go through it to the game. Point at the "
@@ -280,18 +269,14 @@ public sealed partial class SettingsLayout {
         Add("CoordinateAnchor", "Coordinates position", choices: anchors);
         Add("TravelCardAnchor", "Travel status position", choices: anchors,
             tip: "Items in the same corner stack toward the middle. Location and coordinates share a row "
-                    + "when there is room. Ctrl+click the section bin to reset this section, including the layout.");
-        Group("Chrome & motion", "Toolbar visibility", c => !c.AutoHideChrome && !c.PinChrome);
-        Add("AlwaysShowToolbar", "Always show toolbar");
-        Add("ShowToolbarOnHover", "Show toolbar on hover", when: c => !c.AlwaysShowToolbar);
+                    + "when there is room. To restore the layout, use Advanced > Resets > Layout & visibility.");
         Group("Chrome & motion", "Atlas14 toolbar");
-        Add("SegmentedToolbar", "Split toolbar into groups");
-        Add("IconSize", "Toolbar icon size", 12, 24, "%.0f px", when: c => c.SegmentedToolbar);
+        Add("SegmentedToolbar", "Split toolbar into groups",
+            tip: "Keep the button groups together in a compact bar. Turn this off to use the full width "
+                + "and move Settings and Close to the right edge.");
+        Add("IconSize", "Toolbar icon size", 12, 24, "%.0f px");
         Group("Chrome & motion", "Title");
         Add("ShowTitleOnMap", "Title on map");
-        Add("LocationPlacement", "Location text position", choices: "Floating|In toolbar", when: c => c.ShowTitleOnMap,
-            tip: "In toolbar: the place name goes in the toolbar row, between its buttons, and the toolbar "
-                    + "grows to fit it. It hides with the toolbar.");
         Add("ShowRegionLabel", "Region in title");
         Add("ShowMapLabel", "Map in title");
         Group("Chrome & motion", "Atlas14 title");
@@ -303,7 +288,6 @@ public sealed partial class SettingsLayout {
         Add("CoordinatesShow", "Coordinates show", choices: "Player|Cursor|Both", when: c => c.ShowCoordinateBar);
         Add("ShowEorzeaTime", "Eorzean time in coordinates", when: c => c.ShowCoordinateBar,
             tip: "Shows Eorzea time (ET) next to the map coordinates. It needs the coordinate card.");
-        Add("ShowWeather", "Weather on zone hover");
         Group("Chrome & motion", "Hover cards");
         Add("HoverCardStyle", "Hover card style", choices: "Atlas14|Plain tooltip");
         Add("HoverCardSwatch", "Marker swatch", when: c => c.HoverCardStyle == 0);
@@ -316,6 +300,9 @@ public sealed partial class SettingsLayout {
         Add("Motion.PlayerTrail", "Player trail", when: c => c.InterfaceAnimations != InterfaceAnimationMode.Off);
         Add("Motion.TrailSeconds", "Trail duration", 0, 10, "%.1f s",
             when: c => c.InterfaceAnimations != InterfaceAnimationMode.Off && c.Motion.PlayerTrail);
+        Add("Motion.TrailColor", "Trail colour",
+            when: c => c.InterfaceAnimations != InterfaceAnimationMode.Off && c.Motion.PlayerTrail,
+            tip: "The colour's alpha multiplies trail opacity.");
         Add("Motion.TrailOpacity", "Trail opacity", .05f, .5f, when: c => c.InterfaceAnimations != InterfaceAnimationMode.Off && c.Motion.PlayerTrail);
         Add("Motion.EaseFollow", "Smooth follow", when: c => c.InterfaceAnimations != InterfaceAnimationMode.Off);
         Add("Motion.EaseZoom", "Smooth wheel zoom", when: c => c.InterfaceAnimations != InterfaceAnimationMode.Off);
@@ -355,8 +342,12 @@ public sealed partial class SettingsLayout {
         Add("HideInCombat", "Hide in combat");
         Add("SuppressNativeMapOpenSound", "Mute the game's map sound");
         Group("Advanced", "Diagnostics");
+        Add("ShowWhatsNew", "Show what's new", tip: "Show update notes and the unread badge on the settings button.");
         Add("DebugMode", "Debug marker details", tip: "Shows a marker's ID when you point at it. This setting is not saved.");
         presetCache = SettingsPreset.CreateAll(SettingsPresets.Definitions, entries);
+        foreach (var preset in presetCache)
+            if (preset.Picker != null)
+                preset.Covered[0].Palette = preset;
         multiSelectCache = SettingsMultiSelect.CreateAll(SettingsMultiSelects.Definitions, entries);
         return entries.OrderBy(GroupRank).ToArray();
     }
@@ -380,7 +371,7 @@ public sealed partial class SettingsLayout {
         "Map/Travel", "Map/Map links", "Map/Window", "Map/Spotlight", "Map/Edge pointers", "Map/Measure",
         "Markers/Visibility and interaction", "Markers/Game icon scale", "Markers/Marker colours and size",
         "Markers/Legacy zoom scale", "Markers/Player", "Markers/Atlas14 player", "Markers/Pins and notes",
-        "Chrome & motion/Map opacity", "Chrome & motion/Chrome visibility", "Chrome & motion/Toolbar visibility",
+        "Chrome & motion/Map opacity", "Chrome & motion/Chrome visibility",
         "Chrome & motion/Atlas14 toolbar", "Chrome & motion/Title",
         "Chrome & motion/Atlas14 title", "Chrome & motion/Coordinates",
         "Chrome & motion/Atlas14 coordinates", "Chrome & motion/Chrome layout",

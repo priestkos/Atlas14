@@ -8,16 +8,29 @@ public static partial class MapToolbarDrawing {
     private readonly record struct ToolbarSize(string Surface, ChromeAnchor Anchor, float Width, float Height,
         int Count, bool Compact, bool SmallSearch, bool FullBand, float SearchWidth);
 
+    private static int ButtonCount(float available, float scale, bool compact, float searchWidth) {
+        if (available < CollapsedWidth(2) * scale)
+            return 1;
+        var preferred = compact ? 3 : FullButtonCount;
+        return available < CollapsedWidth(preferred) * scale + searchWidth ? 2 : preferred;
+    }
+
+    private static int ButtonIndex(int count, int index) => (count, index) switch {
+        (1, _) => 1, // Lens owns the map menu, including overflow actions.
+        (3, 2) => 6, // Close
+        _ => index,
+    };
+
     private static ToolbarSize? MeasureSegmented(PaletteOverlay? palette) {
         var context = MapDrawContext.Current;
         var scale = AtlasTheme.ChromeScale;
         var (safeMin, safeMax) = ChromeLayout.ToolbarSafeBounds();
         var available = safeMax.X - safeMin.X;
-        var fullCount = FullButtonCount;
-        var fullWidth = CollapsedWidth(fullCount) * scale;
+        var fullWidth = CollapsedWidth(FullButtonCount) * scale;
         var searchWidth = palette?.InlineWidth(scale) ?? 0;
         var searching = palette?.IsOpen == true;
-        var searchOnly = available < CollapsedWidth(2) * scale;
+        var collapsedCount = ButtonCount(available, scale, available < fullWidth, 0);
+        var singleButton = collapsedCount == 1;
         if (palette != null) {
             palette.SetPanelSearch(available < (CollapsedWidth(2) + 72) * scale);
             if (palette.PanelSearch) {
@@ -28,10 +41,6 @@ public static partial class MapToolbarDrawing {
         }
         var targetSearchWidth = searching ? 240 * scale : searchWidth;
         var centerAllowance = 2 * (AtlasTheme.ToolbarCenterMargin - AtlasTheme.Inset) * scale;
-        var collapsedCompact = available < fullWidth;
-        var collapsedCount = collapsedCompact ? 3 : fullCount;
-        if (available < CollapsedWidth(collapsedCount) * scale)
-            collapsedCount = 2;
         var compact = available < fullWidth + targetSearchWidth;
         if (!ReferenceEquals(searchContext, context)) {
             searchContext = context;
@@ -41,11 +50,7 @@ public static partial class MapToolbarDrawing {
             compactDuringSearch = compact;
         else if (searchWidth > 1)
             compact = compactDuringSearch;
-        var count = compact ? 3 : fullCount;
-        if (available < CollapsedWidth(count) * scale + targetSearchWidth)
-            count = 2;
-        if (searchOnly)
-            collapsedCount = count = 1;
+        var count = ButtonCount(available, scale, compact, targetSearchWidth);
         searchWidth = MathF.Min(searchWidth, MathF.Max(0, available - CollapsedWidth(count) * scale));
         var contentWidth = MathF.Max(CollapsedWidth(collapsedCount) * scale,
             CollapsedWidth(count) * scale + searchWidth);
@@ -53,18 +58,16 @@ public static partial class MapToolbarDrawing {
         var effectiveAnchor = anchor == ChromeAnchor.TopCenter
             && available < MathF.Max(fullWidth, contentWidth) + centerAllowance
             ? ChromeAnchor.TopLeft : anchor;
-        var fullBand = !searchOnly && (!context.Config.SegmentedToolbar || LocationInToolbar(context.Config));
+        var fullBand = !singleButton && !context.Config.SegmentedToolbar;
         var width = fullBand ? available : contentWidth;
-        if (fullBand && LocationInToolbar(context.Config))
-            width = MathF.Min(width, MaxLocationBandWidth * scale);
         if (fullBand && effectiveAnchor == ChromeAnchor.TopCenter)
             width -= centerAllowance;
-        var smallSearch = searchOnly && (available < AtlasTheme.ToolbarHeight * scale
+        var smallSearch = singleButton && (available < AtlasTheme.ToolbarHeight * scale
             || safeMax.Y - safeMin.Y < (AtlasTheme.ToolbarHeight + AtlasTheme.Gap + BottomCardsDrawing.Height) * scale);
         var height = (smallSearch ? 24 : AtlasTheme.ToolbarHeight) * scale;
         if (smallSearch)
             width = height;
-        var surface = smallSearch ? "compact-search" : searchOnly ? "search" : "toolbar";
+        var surface = smallSearch ? "compact-search" : singleButton ? "search" : "toolbar";
         return new(surface, effectiveAnchor, width, height, count, compact, smallSearch, fullBand, searchWidth);
     }
 
@@ -109,18 +112,13 @@ public static partial class MapToolbarDrawing {
             var inset = smallSearch ? 0 : 4 * scale;
             var x = inset;
             var divider = 0;
-            float locationLeft = -1, locationRight = -1;
             for (var index = 0; index < count; index++) {
-                var buttonIndex = compact || count == 2 ? index == 0 ? 0 : index + 4 : index;
+                var buttonIndex = ButtonIndex(count, index);
                 var (id, action, tooltip) = Buttons[buttonIndex];
                 var separated = index > 0 && !(buttonIndex == 2 && !compact);
-                var groupEnd = x;
-                if (fullBand && buttonIndex == 5) {
+                if (fullBand && (count == FullButtonCount ? buttonIndex == 5 : index == 1))
                     x = MathF.Max(x, width - 4 * scale - (count - index) * AtlasTheme.ControlHeight * scale
                         - (count - index - 1) * DividerSpace * scale - (separated ? DividerSpace * scale : 0));
-                    locationLeft = origin.X + groupEnd + AtlasTheme.Gap * scale / 2;
-                    locationRight = origin.X + x - AtlasTheme.Gap * scale / 2;
-                }
                 if (separated) {
                     var spacing = DividerSpace * scale;
                     var dx = origin.X + x + spacing / 2;
@@ -152,8 +150,20 @@ public static partial class MapToolbarDrawing {
                         radius);
                 ChromeControls.Feedback(list, min, min + buttonSize, active,
                     fill: false, radius: radius);
-                DrawToolbarGlyph(list, min + buttonSize / 2, buttonIndex, action,
-                    active ? context.Config.AccentColor : AtlasTheme.Primary, scale);
+                var ink = active ? context.Config.AccentColor : AtlasTheme.Primary;
+                if (id == "Lens" && count < FullButtonCount) {
+                    tooltip = "Map menu: FATEs, quests, flag history and settings";
+                    var center = min + buttonSize / 2;
+                    for (var line = -1; line <= 1; line++) {
+                        var mid = center + new Vector2(0, line * 5 * scale);
+                        list.AddLine(mid - new Vector2(8 * scale, 0), mid + new Vector2(8 * scale, 0),
+                            ImGui.GetColorU32(ink), 2 * scale);
+                    }
+                    GlyphBounds[buttonIndex] = new(center.X - 8 * scale, center.Y - 6 * scale,
+                        center.X + 8 * scale, center.Y + 6 * scale);
+                }
+                else
+                    DrawToolbarGlyph(list, min + buttonSize / 2, buttonIndex, action, ink, scale);
                 var news = UiMotion.Value(UiMotion.Item, 14,
                     id == "Settings" && TweakNews.HasUnseen(context.Config) ? 1 : 0, InterfaceMotionTokens.Standard,
                     initial: 0);
@@ -187,7 +197,7 @@ public static partial class MapToolbarDrawing {
                     x += searchWidth;
                 }
                 if (id == "Lens") {
-                    DrawMapMenu(activate);
+                    DrawMapMenu(activate, count);
                     if (ImGui.IsPopupOpen("Atlas_Show_Layers"))
                         context.Chrome.Reveal(ImGui.GetTime());
                     using var menuStyle = PopupSurface.Push(PopupFaces.Chrome);
@@ -196,8 +206,6 @@ public static partial class MapToolbarDrawing {
                     drawLayersContextMenu();
                 }
             }
-            if (locationRight > locationLeft && LocationInToolbar(context.Config))
-                DrawAtlasLocation(list, context, scale, origin, locationLeft, locationRight);
         }
         finally { ImGui.EndChild(); ImGui.PopStyleColor(); }
     }

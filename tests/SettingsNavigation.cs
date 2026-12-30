@@ -36,9 +36,18 @@ Check(layout.OpenSetting("Profiles", config) && SettingsLayout.Tabs[layout.Selec
 Check(new[] { "MapCircle", "SettingsPalette", "SettingsFont", "FramePreset", "NeutralFrame", "QuestLogReplaceJournal",
     "QuestLogOpenWithMap", "QuestLogPinned", "QuestLogKeepOpenOnShow" }.All(path => !layout.OpenSetting(path, config))
     && !SettingsLayout.Presets.Any(p => p.Id is "quest-log-opens" or "frame-effects"), "Retired controls cannot appear in search");
-var essentials = Source("SettingsLayout.Essentials.cs");
-Check(!new[] { "Features", "Manage profiles", "TravelActions", "QuestLog", "quest-log-opens", "SettingsPalette", "MapCircle" }
-    .Any(essentials.Contains), "Essentials omits feature shortcuts and retired settings");
+Check(SettingsLayout.Tabs.SequenceEqual(new[] { "Appearance", "Map", "Controls", "Advanced", "Changelog", "Profiles" })
+    && new SettingsLayout().SelectedTab == SettingsLayout.AppearanceTab && !SettingsLayout.Sections.Contains("Tweaks"),
+    "Start on Appearance without duplicate pages");
+Check(new[] { "map-fade", "motion" }.All(id => SettingsLayout.Presets.Any(p => p.Id == id && p.Section == "Chrome & motion")),
+    "Opacity and motion presets remain on Controls");
+foreach (var tweak in Atlas14.Rendering.TweakCatalog.All.Where(t => !t.Locked))
+    Check(layout.OpenSetting(tweak.ConfigPath, config) && SettingsLayout.Breadcrumb(tweak.ConfigPath) != null,
+        $"Editable tweak has a home: {tweak.ConfigPath}");
+Check(!layout.OpenSetting("PvpMapOnly", config) && layout.OpenSetting("SetFlagOnFateClick", config)
+    && layout.SelectedTab == SettingsLayout.MapTab && !config.SetFlagOnFateClick
+    && layout.OpenSetting("ShowWhatsNew", config) && layout.SelectedTab == SettingsLayout.AdvancedTab,
+    "PvP remains locked, FATE flag and update notices have dedicated homes");
 Check(layout.OpenSetting("FeatherWidth", config), "Return to Appearance");
 var refused = new SystemConfig { TravelActions = false, PaletteTeleportButton = false, AetheryteChips = false,
     UseAethernetWindow = false, LifestreamButtons = false };
@@ -47,8 +56,6 @@ SettingsLayout.Reset(refused, "Map");
 Check(!refused.TravelActions && !refused.PaletteTeleportButton && !refused.AetheryteChips && !refused.UseAethernetWindow,
     "Neither Places nor Map reset grants refused travel permissions");
 Check(!refused.LifestreamButtons, "Map reset keeps Lifestream buttons disabled");
-SettingsLayout.Reset(refused, "Tweaks");
-Check(!refused.TravelActions && !refused.AetheryteChips, "Tweak reset respects refused permissions");
 var method = typeof(SettingsLayout).GetMethod("ResolveTab", BindingFlags.Static | BindingFlags.NonPublic);
 Check(method != null, "Native navigation reconciles deferred selection");
 if (method != null) {
@@ -78,8 +85,8 @@ if (apply != null) {
         "Reapplying Click-through repairs mixed saved modes");
     Check(commit(c, fade, 0) && !c.GhostMode && c.FadeMode == 0 && c.GhostOpacity == .28f && c.FadePercent == .53f,
         "Solid clears both modes without resetting intensity");
-    var editor = typeof(SettingsLayout).GetMethod("FadeEditor", BindingFlags.Static | BindingFlags.NonPublic)!
-        .CreateDelegate<Func<SystemConfig, SettingsEntry?>>();
+    SettingsEntry? editor(SystemConfig current) => SettingsLayout.Entries.SingleOrDefault(e =>
+        (e.Path is "FadePercent" or "GhostOpacity") && e.Visible(current) && e.Enabled(current));
     var set = typeof(SettingsEntry).GetMethod("SetFromEditor", BindingFlags.Instance | BindingFlags.NonPublic)!
         .CreateDelegate<Action<SettingsEntry, SystemConfig, object>>();
     Check(editor(c) is null, "No opacity editor for Solid");
@@ -91,14 +98,7 @@ if (apply != null) {
     set(SettingsLayout.Entries.Single(e => e.Path == "FadeMode"), c, FadeMode.WhenUnFocused);
     Check(!c.GhostMode && fade.Current(c) == 1 && editor(c)?.Path == "FadePercent",
         "Choosing fade triggers manually leaves click-through");
-    var visibility = SettingsLayout.Presets.Single(p => p.Id == "controls-visibility");
-    c.ShowToolbarOnHover = true;
-    c.AlwaysShowToolbar = false;
-    visibility.Apply(c, 0);
-    Check(!c.PinChrome && !c.AutoHideChrome && c.ShowToolbarOnHover && !c.AlwaysShowToolbar
-        && visibility.ChoiceLabels[0] != "Always shown", "Toolbar rules can mean hover only");
-    visibility.Apply(c, 2);
-    Check(c.PinChrome && !c.AutoHideChrome && visibility.Tooltip.Contains("drag"), "Pin bypasses toolbar rules during drag");
+    Check(!SettingsLayout.Presets.Any(p => p.Id == "controls-visibility") && new SettingsLayout().OpenSetting("AutoHideChrome", c), "Auto-hide switch replaces toolbar modes");
     var preset = SettingsLayout.Presets.Single(p => p.Id == "motion");
     preset.Apply(c, 1);
     Check(!c.Motion.PlayerTrail && !c.Motion.PanInertia && c.Motion.ZoneSlidePixels == 0 && c.AnimationSpeed == .75f
@@ -123,13 +123,14 @@ if (inline != null) {
 string Source(string file, [System.Runtime.CompilerServices.CallerFilePath] string path = "") =>
     File.ReadAllText(Path.Combine(Path.GetDirectoryName(path)!, "..", "Atlas14", "Windows", file));
 var atlas = Source("SettingsLayout.Atlas.cs");
-var tweaks = Source("SettingsLayout.Tweaks.cs");
 var chrome = Source("SettingsLayout.Chrome.cs");
 Check(atlas.Contains("ImRaii.TabBar(") && atlas.Contains("ImGui.BeginTabItem(") && !atlas.Contains("TextTab(")
     && atlas.Contains("UiMotion.Page(") && atlas.Contains("UiMotion.Scroll()"), "Native pages retain motion and scroll");
-Check(!chrome.Contains("BeginTable(") && !tweaks.Contains("BeginTable(") && tweaks.Contains("DrawSwitch(")
-    && !tweaks.Contains("TweakEllipsis"), "Flat settings and tweak switches with unabridged help");
-Check(Source("SettingsLayout.cs").Contains("ActionButton.Draw("), "Tool actions use family controls");
+Check(!Source("ConfigurationWindow.cs").Contains("OpenTool(")
+    && File.ReadAllText("Atlas14/Rendering/MapToolbarDrawing.Menu.cs").Contains("RowFaces.Navigation"),
+    "Tool actions use family map menu rows instead of Settings buttons");
+Check(!chrome.Contains("BeginTable(") && chrome.Contains("DrawSwitch(") && !atlas.Contains("DrawTweaks(")
+    && !atlas.Contains("DrawEssentials("), "Flat settings without duplicate render paths");
 var choices = Source("SettingsLayout.Presets.cs");
 Check(choices.Contains("SecondaryControls.Width(") && choices.Contains("inline: i > 0")
     && choices.Contains("current == i ? MaterialButton.Filled : MaterialButton.Outlined") && !choices.Contains("TabPressed("),
@@ -145,13 +146,48 @@ layout.SelectTab(SettingsLayout.AppearanceTab);
 layout.SelectTab(SettingsLayout.MapTab);
 Check(SettingsLayout.SubTabs[layout.SelectedTab][subs[layout.SelectedTab]] == "Quest log & tools",
     "Page round trip retains the selected subtab");
-foreach (var query in new[] { "FATEs", "Quests", "Recent flags to keep", "FATE list", "Quest list", "Flag history", "flag history limit" })
+foreach (var query in new[] { "FATEs", "Quests", "FATE list", "Quest list" })
+    Check(!SettingsLayout.ExtensionMatches(config, "Modules / tools", query), $"Map-only action: {query}");
+var mapMenu = File.ReadAllText("Atlas14/Rendering/MapToolbarDrawing.Menu.cs");
+var toolbar = File.ReadAllText("Atlas14/Classes/MapWindowComponents/MapToolbar.cs");
+var segmented = File.ReadAllText("Atlas14/Rendering/MapToolbarDrawing.Segmented.cs");
+var barType = typeof(Atlas14.Rendering.MapToolbarDrawing);
+var slot = barType.GetMethod("ButtonIndex", BindingFlags.NonPublic | BindingFlags.Static);
+var ids = (string[])barType.GetField("ButtonIds", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+var countFor = barType.GetMethod("ButtonCount", BindingFlags.NonPublic | BindingFlags.Static);
+foreach (var (width, corners, expectedCount) in new[] { (400, 1, 3), (400, 2, 2), (320, 2, 1) }) {
+    const float scale = 1.6f;
+    var available = width - 2 * MathF.Ceiling(Atlas14.Rendering.AtlasTheme.Inset * scale)
+        - corners * (Atlas14.Rendering.AtlasTheme.ToolbarHeight + Atlas14.Rendering.AtlasTheme.Gap) * scale;
+    Check(countFor != null && (int)countFor.Invoke(null, [available, scale, true, 0f])! == expectedCount,
+        $"Width {width} at 1.6x with {corners} corner controls uses {expectedCount} toolbar slots");
+}
+foreach (var expected in new[] { "Lens", "Search Lens", "Search Lens Close", "Search Lens Filters Follow Locate Settings Close" }) {
+    var names = expected.Split(' ');
+    Check(slot != null && Enumerable.Range(0, names.Length).Select(i => ids[(int)slot.Invoke(null, [names.Length, i])!])
+        .SequenceEqual(names.Select(name => "##atlas-" + name)), $"Toolbar slots: {expected}");
+}
+Check(segmented.Contains("ButtonIndex(count, index)") && segmented.Contains("ImGui.OpenPopup(MapMenu)")
+    && segmented.Contains("DrawMapMenu(activate, count)") && segmented.Contains("drawLayersContextMenu();"),
+    "Lens opens the map menu and retains the layers popup in the toolbar child");
+foreach (var (label, action, threshold) in new[] { ("Search places", "Search", "count == 1"),
+    ("Settings", "Settings", "count < FullButtonCount"), ("Close map", "Close", "count < 3") })
+    Check(mapMenu.Contains($"{threshold} && NavigationItem(\"{label}\"") && mapMenu.Contains($"selected = ToolbarAction.{action};")
+        && toolbar.Contains($"case ToolbarAction.{action}:"), $"Compact menu restores {label} when its button is absent");
+Check(mapMenu.Contains("if (popup.Interactive && selected.HasValue)")
+    && mapMenu.IndexOf("finally { popup.Dispose(); }", StringComparison.Ordinal) is var disposed && disposed >= 0
+    && mapMenu.IndexOf("activate(action);", StringComparison.Ordinal) > disposed,
+    "Overflow and layers dispatch after the interactive menu closes");
+foreach (var (label, action) in new[] { ("FATEs", "Fates"), ("Quests", "Quests"), ("Flag history", "FlagHistory") })
+    Check(mapMenu.Contains($"NavigationItem(\"{label}\"") && mapMenu.Contains($"ToolbarAction.{action}")
+        && toolbar.Contains($"case ToolbarAction.{action}:"), $"Map menu dispatches {label}");
+foreach (var query in new[] { "Recent flags to keep", "Flag history", "flag history limit" })
     Check(SettingsLayout.ExtensionMatches(config, "Modules / tools", query), $"Find tool: {query}");
 foreach (var query in new[] { "FATE history", "quest limit", "FATE flags" })
     Check(!SettingsLayout.ExtensionMatches(config, "Modules / tools", query), $"No mixed tool match: {query}");
 Check(!atlas.Contains("Show advanced") && !atlas.Contains("Marker declutter settings")
     && typeof(SystemConfig).GetField("ShowAdvancedSettings") == null, "No advanced switch or View shortcut");
-Check(!essentials.Contains("FollowPlayer") && new[] { "FollowPlayer", "FollowOnOpen", "CenterOnOpen",
+Check(new[] { "FollowPlayer", "FollowOnOpen", "CenterOnOpen",
     "ZoomLocked", "ZoomSpeed", "UseLinearZoom" }.All(path => SettingsLayout.Entries.Single(e => e.Path == path).Group == "Viewport"
         && SettingsLayout.Breadcrumb(path)!.StartsWith("Map > View > ")), "View groups follow, opening and zoom outside Essentials");
 Check(!SettingsLayout.Presets.Any(p => p.Id is "map-open" or "follow-return" or "spotlight")
@@ -175,12 +211,28 @@ string[] Rows(string section) {
     return result.ToArray();
 }
 var rows = Rows("Map");
+var windowRows = Rows("Advanced");
+Check(new[] { "Move window with", "Hide the map when" }.All(q => SettingsLayout.Find(state, "Advanced", q).Length == 3)
+    && SettingsLayout.Find(state, "Advanced", "game UI hidden").SingleOrDefault()?.Path == "HideWithGameGui",
+    "Retired dropdown terms find the direct switches");
+Check(SettingsLayout.Find(state, "Map", "fate-flag").Any(e => e.Path == "SetFlagOnFateClick")
+    && SettingsLayout.Find(state, "Advanced", "whats-new").Any(e => e.Path == "ShowWhatsNew"),
+    "Existing tweak search terms work in global search");
+Check(!ProfileCodec.Portable.Any(e => e.Path is "SetFlagOnFateClick" or "ShowWhatsNew"),
+    "Moving switches does not make them writable by old profiles");
+Check(SettingsLayout.MultiSelects.All(m => m.Id is not ("move-window" or "hide-map"))
+    && new[] { "HideWithGameGui", "HideBetweenAreas", "HideInCombat", "MoveHandle", "AltDragMovesWindow", "EnableShiftDragMove" }
+        .All(p => windowRows.Count(row => row == p) == 1 && SettingsLayout.Breadcrumb(p)!.StartsWith("Controls > Window > ")
+            && SettingsLayout.Find(state, "Advanced", "Map Window behaviour").Any(e => e.Path == p)),
+    "Six direct, searchable window switches replace the two dropdowns");
+Check(Rows("Map").Contains("SetFlagOnFateClick") && windowRows.Contains("ShowWhatsNew"),
+    "Unique tweak rows are visible without search");
 Check(new[] { "ZoomSpeed", "FollowReturnIdleSeconds", "QuestSpotlight", "SpotlightDim", "SpotlightPulse",
     "SpotlightSeconds", "SpotlightGuideLine", "SpotlightHideOthers" }.All(rows.Contains)
     && Rows("Advanced").Contains("DebugMode"), "Fine controls appear without search");
 state.FollowReturnToPlayer = false;
-state.PinChrome = true;
-Check(!Rows("Map").Contains("FollowReturnIdleSeconds") && !Rows("Chrome & motion").Contains("AlwaysShowToolbar"),
+state.AutoHideChrome = false;
+Check(!Rows("Map").Contains("FollowReturnIdleSeconds") && !Rows("Chrome & motion").Contains("ChromeIdleDelay"),
     "Row and group dependencies still apply");
 var labels = SettingsLayout.Presets.Single(p => p.Id == "map-labels");
 var saved = new SystemConfig { ShowTextLabels = true, LargeAreaTextOpacity = .15f, SmallAreaTextOpacity = .7f,
@@ -197,18 +249,74 @@ foreach (var (name, size) in new[] { ("Normal", 1f), ("Large", 1.5f) }) {
 }
 const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
 const BindingFlags helper = BindingFlags.NonPublic | BindingFlags.Static;
+var scheme = typeof(SettingsLayout).Assembly.GetType("Atlas14.Rendering.SettingsColours", true)!
+    .GetProperty("Scheme")!.GetValue(null)!;
+double Light(System.Numerics.Vector4 c) {
+    static double Linear(float v) => v <= .04045 ? v / 12.92 : Math.Pow((v + .055) / 1.055, 2.4);
+    return .2126 * Linear(c.X) + .7152 * Linear(c.Y) + .0722 * Linear(c.Z) + .05;
+}
+var blue = (System.Numerics.Vector4)typeof(SettingsLayout).GetField("ChangedBlue", helper)!.GetValue(null)!;
+var contrast = new[] { "Surface", "SurfaceContainer", "SurfaceContainerHighest" }.Min(role =>
+    Light(blue) / Light((System.Numerics.Vector4)scheme.GetType().GetProperty(role)!.GetValue(scheme)!));
+Check(blue.Z > blue.Y && blue.Y > blue.X && contrast >= 4.5, $"Blue change mark contrast {contrast:F2}:1");
+Check(Source("../Rendering/LensDrawing.cs").Contains("SettingsLayout.ChangedMark("), "Custom preset states have individual marks");
+var diff = typeof(SettingsLayout).GetMethod("DiffersFromDefault", helper);
+var grouped = typeof(SettingsLayout).GetMethod("AnyChanged", helper);
+Check(diff != null && grouped != null, "Compare rows and grouped options with a fresh configuration");
+if (diff != null && grouped != null) {
+    var differs = diff.CreateDelegate<Func<SettingsEntry, object, bool>>();
+    var any = grouped.CreateDelegate<Func<SystemConfig, SettingsEntry[], bool>>();
+    var fresh = new SystemConfig();
+    var all = SettingsLayout.Entries;
+    bool Marked(string path) {
+        var e = all.Single(e => e.Path == path);
+        return differs(e, e.Value(fresh));
+    }
+    Check(!any(fresh, all) && SettingsLayout.Presets.All(p => !any(fresh, p.Covered)),
+        "Fresh settings, including independent empty collections, have no marks");
+    var centre = SettingsLayout.MultiSelects.Single(m => m.Id == "centre-on");
+    fresh.CenterOnQuest = false;
+    Check(any(fresh, centre.Covered) && Marked("CenterOnQuest") && !Marked("CenterOnFlag"),
+        "Changed centre option marks its group and only that item");
+    fresh.CenterOnQuest = true;
+    var motion = SettingsLayout.Presets.Single(p => p.Id == "motion");
+    fresh.Motion.TrailOpacity += .01f;
+    Check(any(fresh, motion.Covered) && Marked("Motion.TrailOpacity") && !any(fresh, centre.Covered),
+        "Nested settings mark their own preset, restoring clears the group");
+    fresh.Motion = new();
+    fresh.WindowPresets.Presets.Add(new() { Slot = 1 });
+    fresh.Profiles.Profiles.Add(new() { Slot = 1 });
+    fresh.CustomLenses.Add(new() { Name = "Test" });
+    fresh.IconOverrides[123] = new();
+    Check(!Marked("IconOverrides"), "Unmodified icon records are not overrides");
+    fresh.IconOverrides[123].Hide = true;
+    fresh.LensCycleKey = 1;
+    Check(new[] { "WindowPresets", "Profiles", "CustomLenses", "IconOverrides", "LensCycleKey" }.All(Marked),
+        "Custom panels reflect their contents and key bindings");
+    fresh = new();
+    Check(!any(fresh, all), "A replacement configuration clears all marks");
+}
+Check(chrome.Contains("ChangedMark(DiffersFromDefault(") && chrome.Contains("\"!\"")
+    && choices.Contains("AnyChanged(config, preset.Covered)") && Source("SettingsLayout.Multi.cs").Contains("AnyChanged(config, multi.Covered)")
+    && Source("ConfigurationWindow.Markers.cs").Contains("SettingsLayout.ChangedMark(")
+    && Source("SettingsIconOverrides.cs").Contains("SettingsLayout.ChangedMark(")
+    && Source("SettingsEntry.cs").Contains("SettingsLayout.ChangedMark("), "Default markers reach rows, presets, multi-selects, markers and fade flags");
+var windowPresets = Source("SettingsWindowPresets.cs");
+Check(windowPresets.Contains("if (settings.Presets.Count > 0) {") && windowPresets.Contains("SettingsLayout.ChangedMark(")
+    && windowPresets.Contains("Save current as preset"), "Only show window selectors when there is a saved position");
+Check(atlas.Contains("SettingsTheme.Font(18, ChromeFontRole.Title)") && atlas.Contains("SettingsTheme.Font(16)")
+    && atlas.Contains("ImGui.TextWrapped(\"Each filter"), "Filter guide uses larger title and wrapped body fonts");
 var target = typeof(SettingsLayout).Assembly.GetType("Atlas14.Windows.FamilyInput", true)!.GetField("resetTarget", helper)!;
-var pageKey = typeof(SettingsLayout).GetMethod("PageResetKey", helper)!.CreateDelegate<Func<int, int, string>>();
-var sectionKey = typeof(SettingsLayout).GetMethod("SectionResetKey", helper)!.CreateDelegate<Func<string, string>>();
-var map = pageKey(SettingsLayout.MapTab, 0);
-var markers = pageKey(SettingsLayout.MapTab, Array.IndexOf(SettingsLayout.SubTabs[SettingsLayout.MapTab], "Markers"));
-Check(new[] { map, markers, sectionKey("Map"), sectionKey("Markers") }.Distinct().Count() == 4,
-    "Page and search reset targets are distinct");
+Check(!atlas.Contains("ResetButton(") && Source("SettingsLayout.Resets.cs").Contains("##reset-scope-"), "Guarded resets moved out of pages and search");
 void Interrupted(string name, Action change) {
     target.SetValue(null, 42u);
     change();
     Check((uint)target.GetValue(null)! == 0, name);
 }
+foreach (var group in new[] { "Window behaviour", "Map Window behaviour" })
+    Check(layout.OpenSection("Advanced", group) && layout.SelectedTab == SettingsLayout.ControlsTab
+        && SettingsLayout.SubTabs[layout.SelectedTab][subs[layout.SelectedTab]] == "Window", $"Window link: {group}");
+layout.OpenSection("Map", "Quest Log");
 var original = subs[SettingsLayout.MapTab];
 Interrupted("Subpage A-B-A", () => { layout.SelectTab(SettingsLayout.MapTab, 0); layout.SelectTab(SettingsLayout.MapTab, original); });
 Interrupted("Tab A-B-A", () => { layout.SelectTab(SettingsLayout.AppearanceTab); layout.SelectTab(SettingsLayout.MapTab); });

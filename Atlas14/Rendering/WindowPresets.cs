@@ -182,6 +182,13 @@ public sealed partial class WindowPresetController {
         return geometry;
     }
 
+    internal void RestoreGeometry(SystemConfig config, WindowGeometry before) {
+        config.WindowPosition = before.Position;
+        config.WindowSize = before.Size;
+        Decision = "restored";
+        resetPending = true;
+    }
+
     private bool resetPending;
 
     public string Diagnostics(SystemConfig config, bool inDuty) =>

@@ -38,6 +38,52 @@ var opacity = SettingsLayout.Entries.Single(e => e.Path == "SoftConeOpacity");
 opacity.Set(config, opacity.Maximum);
 Check(config.SoftConeOpacity == 1 && opacity.Minimum == 0, "Soft cone editor reaches full opacity");
 const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+var frame = typeof(MapWindowDrawing).GetMethod("FrameColors", flags);
+Check(frame != null, "Frame separates the hard outline from the feather and inset glow");
+if (frame != null) {
+    config.AccentColor = new(.25f, .5f, 0, 1);
+    foreach (var width in new[] { 0f, .5f, 25f, 48f })
+        foreach (var inset in new[] { false, true }) {
+            config.InsetGlow = inset;
+            var (stroke, ring) = ((Vector4, Vector4))frame.Invoke(null, [config, width])!;
+            Check(stroke == (width > 0 ? Vector4.Zero : new Vector4(1, 1, 1, .14f))
+                && ring == (inset ? config.AccentColor with { W = .65f } : Vector4.Zero),
+                $"Only a hard edge has a white stroke, feather={width}, glow={inset}");
+        }
+}
+var trail = SettingsLayout.Find(config, "Chrome & motion", "Trail colour").SingleOrDefault(e => e.Path == "Motion.TrailColor");
+Check(trail != null, "Motion has a separate trail colour editor");
+if (trail != null) {
+    var legacy = JsonSerializer.Deserialize<SystemConfig>("""{"Motion":{"TrailOpacity":0.25}}""", options)!;
+    var original = legacy.AccentColor;
+    Check(trail.Enabled(legacy) && trail.Value(legacy).Equals(original), "Legacy trail defaults to the standard accent");
+    legacy.Motion.PlayerTrail = false;
+    Check(!trail.Enabled(legacy), "Trail colour needs player trail");
+    legacy.Motion.PlayerTrail = true;
+    legacy.InterfaceAnimations = InterfaceAnimationMode.Off;
+    Check(!trail.Enabled(legacy), "Trail colour needs animations");
+    legacy.InterfaceAnimations = InterfaceAnimationMode.Full;
+    var tint = new Vector4(.25f, .5f, 1, .5f);
+    trail.Set(legacy, tint);
+    var slot = ProfileManager.Save(legacy, "Trail");
+    var saved = JsonSerializer.Deserialize<SystemConfig>(JsonSerializer.Serialize(legacy, options), options)!;
+    Check(trail.Value(saved).Equals(tint) && saved.AccentColor == original, "Trail RGBA reloads without changing accent");
+    SettingsLayout.Reset(saved, "Chrome & motion");
+    Check(trail.Value(saved).Equals(original) && slot > 0 && ProfileManager.Apply(saved, slot) > 0
+        && trail.Value(saved).Equals(tint), "Motion reset and saved profile restore trail colour");
+    saved.AccentColor = new(0, 1, 0, 1);
+    var sample = typeof(MapMotion).GetMethod("TrailColor", flags);
+    Check(sample != null, "Trail draw colour includes the picker alpha");
+    if (sample != null) {
+        saved.Motion.TrailSeconds = 4;
+        Vector4 Color(double age) => (Vector4)sample.Invoke(null, [saved.Motion, age, 0d])!;
+        Check(Color(0) == tint with { W = .125f } && Color(2) == tint with { W = .0625f }
+            && Color(4).W == 0, "Trail uses chosen RGB, alpha, opacity and age, not the edited accent");
+        trail.Set(saved, tint with { W = 0 });
+        Check(Color(0).W == 0, "Transparent trail has no visible fill or outline");
+    }
+    Check(ProfileManager.Undo(saved) && trail.Value(saved).Equals(original), "Profile undo restores trail colour");
+}
 var plan = typeof(PlayerDrawing).GetMethod("BuildCone", flags)?.CreateDelegate<BuildCone>();
 Check(plan != null, "Renderer has a headless cone geometry path");
 if (plan != null) {

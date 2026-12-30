@@ -28,6 +28,8 @@ public sealed class SettingsPreset {
     public string[] ChoiceLabels { get; }
     public string?[] ChoiceTips { get; }
     public SettingsEntry[] Covered { get; }
+    public SettingsEntry? Picker { get; private init; }
+    private Vector4 normal;
 
     private SettingsPreset(SettingsPresetDefinition definition, SettingsEntry[] covered,
         (SettingsEntry, object)[][] writes, Func<SystemConfig, bool>[] matchers) {
@@ -46,14 +48,20 @@ public sealed class SettingsPreset {
 
     public int ChoiceCount => matchers.Length;
 
-    public Vector4 ChoiceColor(int choice) =>
-        MarkerColors.IsCustomPath(Id) ? (Vector4)writes[choice][0].Value : AtlasTheme.SettingsScheme?.Primary ?? AtlasTheme.WarmAccent;
+    public Vector4 ChoiceColor(SystemConfig config, int choice) =>
+        Id == nameof(SystemConfig.PartyColourMode) ? MarkerColors.Party(config, choice)
+        : choice == MarkerColors.Custom ? (Vector4)Picker!.Value(config) : MarkerColors.Shade(choice, normal, default);
 
     public int Current(SystemConfig config) {
         for (var i = 0; i < matchers.Length; i++)
             if (matchers[i](config))
                 return i;
-        return Custom;
+        if (Picker == null) return Custom;
+        if (Id == nameof(SystemConfig.PartyColourMode)) return 0;
+        var saved = (Vector4)Picker.Value(config);
+        for (var i = 0; i < MarkerColors.Custom; i++)
+            if (saved == ChoiceColor(config, i)) return i;
+        return MarkerColors.Custom;
     }
 
     public void Apply(SystemConfig config, int choice) {
@@ -62,6 +70,7 @@ public sealed class SettingsPreset {
     }
 
     public bool Matches(string search) => string.IsNullOrWhiteSpace(search)
+        || Picker != null && (Covered[0].Matches(search) || Picker.Matches(search))
         || search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
             searchable.Any(text => text.Contains(word, StringComparison.OrdinalIgnoreCase))
             || SettingsLayout.GroupLabel(Group).Contains(word, StringComparison.OrdinalIgnoreCase)
@@ -107,6 +116,10 @@ public sealed class SettingsPreset {
         foreach (var path in definition.Keep ?? [])
             if (!covered.Any(e => e.Path == path))
                 throw new InvalidOperationException($"Preset {definition.Id} keeps a setting it never sets: {path}");
-        return new(definition, covered.ToArray(), writes, matchers);
+        var picker = entries.SingleOrDefault(e => MarkerColors.ModePath(e.Path) == definition.Id);
+        return new(definition, covered.ToArray(), writes, matchers) {
+            Picker = picker,
+            normal = picker == null ? default : (Vector4)picker.Value(new SystemConfig()),
+        };
     }
 }

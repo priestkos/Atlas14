@@ -12,7 +12,6 @@ public readonly record struct LocationMenuParent(string Name, Action Open);
 public interface ILocationMenuSource {
     IPaletteSource Places { get; }
     IReadOnlyList<LocationMenuParent> Parents { get; }
-    string WeatherHint => "";
     string AetherHint => "";
 }
 
@@ -116,11 +115,10 @@ public static class LocationMenuDrawing {
         cardPressed |= ImGui.IsItemActive();
         ChromeControls.Feedback(ImGui.GetWindowDrawList(), new(card.X, card.Y), new(card.Z, card.W), IsOpen,
             radius: AtlasTheme.Radius.Card * AtlasTheme.ChromeScale);
-        var weather = current.Config.ShowWeather ? source.WeatherHint : "";
         var aether = AetherProgress.Hint(source);
-        if (!open && (textCut || weather.Length > 0 || aether.Length > 0))
+        if (!open && (textCut || aether.Length > 0))
             ChromeControls.Tooltip(fullText, meta: string.Join("\n",
-                new[] { textCut ? overline : "", textCut ? detail : "", weather, aether }.Where(line => line.Length > 0)));
+                new[] { textCut ? overline : "", textCut ? detail : "", aether }.Where(line => line.Length > 0)));
         if (clicked && !open) {
             query = searched = "";
             revision = -1;

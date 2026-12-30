@@ -1,30 +1,12 @@
 using Atlas14.Data;
 using Atlas14.Rendering;
-using Dalamud.Bindings.ImGui;
 
 namespace Atlas14.Windows;
 
 public sealed partial class SettingsLayout {
-    private const string GeometryLabel = "Window size and position", ResetGeometryLabel = "Reset window position and size";
-
     internal static bool GeometryMatches(string search) =>
         NamesMatch(search, "window size position geometry reset recover lost off-screen offscreen");
 
-    private bool DrawWindowGeometry(SystemConfig config, bool searching, float scale) {
-        if (searching)
-            ImGui.SetNextItemOpen(true, ImGuiCond.Always);
-        var open = SectionHeader.Settings("##group-Window geometry", GeometryLabel, AtlasIcons.LayoutGrid, true, scale);
-        if (!open)
-            return false;
-        var changed = ResetWindowButton(config);
-        ImGui.Spacing();
-        return changed;
-    }
-
-    private static bool ResetWindowButton(SystemConfig config) {
-        var clicked = FamilyInput.ResetButton("##reset-geometry", ResetGeometryLabel, caption: true);
-        if (clicked)
-            MapDrawContext.Current.WindowPresets.ResetCurrent(config);
-        return clicked;
-    }
+    private static bool ResetWindowGeometry(SystemConfig config, WindowPresetController controller, double now) =>
+        SettingsUndo.ResetGeometry(config, controller, () => controller.ResetCurrent(config), now);
 }

@@ -15,7 +15,6 @@ public static class TempMapMarkerExtensions {
             Scale = scale,
             IconId = marker.MapMarker.IconId,
             IsDynamicMarker = true,
-            Radius = marker.MapMarker.Scale,
             PrimaryText = () => marker.TooltipText.ToString(),
         });
     }

@@ -66,10 +66,10 @@ foreach (var editor in new[] { "ConfigurationWindow.Markers", "SettingsWindowPre
 Check(!presets.Contains("TabItem") && !presets.Contains("TabBar") && !presets.Contains("ChromeControls.Combo")
     && presets.Contains("SecondaryControls.Button(") && presets.Contains("MaterialButton.Filled")
     && presets.Contains("MaterialButton.Outlined"), "Preset choices stay selected family buttons at narrow widths");
-foreach (var file in new[] { "SettingsLayout.Atlas", "SettingsLayout.WindowGeometry", "SettingsLayout.Tweaks",
+foreach (var file in new[] { "SettingsLayout.Atlas", "SettingsLayout.WindowGeometry", "SettingsLayout.Resets",
     "ConfigurationWindow.Markers", "SettingsWindowPresets", "SettingsIconOverrides", "SettingsProfilesDrawing" }) {
     var source = File.ReadAllText($"Atlas14/Windows/{file}.cs");
-    Check(source.Contains("FamilyInput.ResetButton(") && !source.Contains("AtlasIcons.Repeat") && !source.Contains("revertArmed"),
-        $"{file} uses guarded bin resets");
+    Check(source.Contains("FamilyInput.ResetButton(") == (file == "SettingsLayout.Resets") && !source.Contains("AtlasIcons.Repeat") && !source.Contains("revertArmed"),
+        $"{file} respects centralized bin resets");
 }
 return failures;

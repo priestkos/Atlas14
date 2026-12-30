@@ -110,6 +110,7 @@ public static class LensDrawing {
             for (var i = 0; i < MarkerVisibility.GroupCount; i++) {
                 var state = (int)selected.State((MarkerGroup)i);
                 ImGui.PushID(i);
+                Windows.SettingsLayout.ChangedMark(state != (int)MarkerVisibilityState.Normal);
                 ImGui.SetNextItemWidth(100 * MapDrawContext.Current.GlobalScale);
                 if (ChromeControls.Combo("##state", ref state, StateNames)) {
                     if (selected.States is null || selected.States.Length != MarkerVisibility.GroupCount)

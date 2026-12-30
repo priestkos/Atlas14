@@ -167,6 +167,12 @@ public sealed class MarkerVisibility {
     }
 
     public void ResetFilters() => Array.Clear(Overrides);
+
+    internal void RestoreFilters(string lens, MarkerVisibilityState?[] saved) {
+        // Advance clears overrides on a lens transition, including the first frame after Undo.
+        lastLens = lens;
+        saved.CopyTo(Overrides, 0);
+    }
     public Lens Snapshot(string name) {
         var lens = new Lens { Name = name };
         for (var i = 0; i < GroupCount; i++)

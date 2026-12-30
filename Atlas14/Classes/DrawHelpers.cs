@@ -108,10 +108,8 @@ public static partial class DrawHelpers {
             attunementAlpha < 1 ? ImGui.GetStyle().Alpha * attunementAlpha : 1, attunementAlpha < 1)) {
             if (MarkerVisual.UseFlatMarker(marker)) {
                 if (MapShape.FeatherWidth > 0 && !FlatMarkerDrawing.FitsFeather(marker)) {
-                    DrawRadiusUnderlay(marker);
                     return;
                 }
-                DrawRadiusUnderlay(marker);
                 if (!FlatMarkerDrawing.Draw(marker))
                     return;
             }
@@ -135,44 +133,6 @@ public static partial class DrawHelpers {
         }
     }
 
-    private static unsafe void DrawRadiusUnderlay(MarkerInfo marker) {
-        if (marker is not { Radius: { } markerRadius and > 1.0f })
-            return;
-
-        var center = marker.Position + marker.Offset + ImGui.GetWindowPos();
-        var radius = markerRadius * marker.Scale * MapDrawContext.Current.MapSizeFactor;
-        var clipped = !MapShape.ContainsSymbol(center, new Vector2(radius + MapDrawContext.Current.GlobalScale));
-        var list = ImGui.GetWindowDrawList();
-        if (clipped) {
-            var (min, max) = MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-            var inset = new Vector2(MapShape.FeatherWidth);
-            list.PushClipRect(min + inset, max - inset, true);
-        }
-        try {
-            DrawRadiusCircle(marker, center, radius);
-        }
-        finally {
-            if (clipped)
-                list.PopClipRect();
-        }
-    }
-
-    private static void DrawRadiusCircle(MarkerInfo marker, Vector2 center, float radius) {
-        var (fill, outline) = AreaCircleColours.Flat(marker, MapDrawContext.Current.Config);
-        var fillColor = ImGui.GetColorU32(fill);
-        var radiusColor = ImGui.GetColorU32(outline);
-        var list = ImGui.GetWindowDrawList();
-        var scale = MapDrawContext.Current.GlobalScale;
-        list.AddCircleFilled(center, radius, fillColor);
-        if (AreaCircleColours.IsQuest(marker)) {
-            list.AddCircle(center, radius, ImGui.GetColorU32(AreaCircleColours.Halo(outline)), 0,
-                (AreaCircleColours.QuestOutlineWidth + 2 * AreaCircleColours.HaloExtra) * scale);
-            list.AddCircle(center, radius, radiusColor, 0, AreaCircleColours.QuestOutlineWidth * scale);
-        }
-        else
-            list.AddCircle(center, radius, radiusColor, 0, scale);
-    }
-
     private static bool DrawIcon(MarkerInfo marker) {
         var texture = MapDrawContext.Current.GetIcon(marker.IconId);
         var scale = MarkerVisual.Scale(marker);
@@ -193,11 +153,8 @@ public static partial class DrawHelpers {
         var cursorScreenPos = ImGui.GetCursorScreenPos();
         var iconSize = texture.Size * scale * iconScale;
         if (!MapShape.ContainsSymbol(cursorScreenPos + iconSize / 2, iconSize / 2)) {
-            DrawRadiusUnderlay(marker);
             return false;
         }
-
-        DrawRadiusUnderlay(marker);
         if (!MapDrawContext.Current.IconPlated(marker.IconId)) {
             var list = ImGui.GetWindowDrawList();
             var step = MapDrawContext.Current.GlobalScale;

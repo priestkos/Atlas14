@@ -203,8 +203,7 @@ public sealed partial class MapWindowFrame {
         var pointers = MapDrawContext.Current.EdgePointers;
         pointers.ReturningToolbar = default;
         if (!ShouldShowToolbar(host)) {
-            if (host.Config.EdgePointers && (host.Config.AutoHideChrome
-                || host.Config.ShowToolbarOnHover || host.Config.AlwaysShowToolbar))
+            if (host.Config.EdgePointers)
                 pointers.ReturningToolbar = MapToolbarDrawing.ReturningToolbarBounds();
             return;
         }
@@ -238,20 +237,8 @@ public sealed partial class MapWindowFrame {
 
     private void DrawFrameEffects() => MapWindowDrawing.DrawFrameEffects();
 
-    private bool ShouldShowToolbar(IMapWindowHost host) {
-        if (host.Palette?.IsOpen == true)
-            return true;
-        if (host.Config.AutoHideChrome || host.Config.PinChrome)
-            return MapDrawContext.Current.Chrome.ControlsAlpha(host.Config) * ImGui.GetStyle().Alpha >= .05f;
-        if (isDragStarted)
-            return false;
-        if (host.Config.ShowToolbarOnHover && HoveredFlags.Any())
-            return true;
-        if (host.Config.AlwaysShowToolbar)
-            return true;
-
-        return false;
-    }
+    private static bool ShouldShowToolbar(IMapWindowHost host) => host.Palette?.IsOpen == true
+        || MapDrawContext.Current.Chrome.ControlsAlpha(host.Config) * ImGui.GetStyle().Alpha >= .05f;
 
     private void ProcessInputs(IMapWindowHost host, bool panelInput, bool mouseOverFrame) {
         if (panelInput || !host.Renderer.ViewportReady || MapDrawContext.Current.QuestLog.InputActive

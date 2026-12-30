@@ -50,6 +50,7 @@ internal static class SecondaryControls {
 
 /// <summary>Per-icon visibility, scale, tint and interaction.</summary>
 internal static class IconOverridesPanel {
+    private static readonly IconOverride Defaults = new();
     private static uint selected;
     private static uint[] icons = [];
     private static int seenRevision = -1;
@@ -106,33 +107,30 @@ internal static class IconOverridesPanel {
         }
         finally { ImGui.EndChild(); }
         if (selected != 0 && map.Count >= IconOverrides.MaxEntries && !map.ContainsKey(selected))
-            ImGui.TextDisabled($"Icon limit reached ({IconOverrides.MaxEntries}). Reset another icon before adding one.");
+            ImGui.TextDisabled($"Icon limit reached ({IconOverrides.MaxEntries}). Reset an icon in Advanced first.");
         else if (selected != 0) {
             var setting = IconOverrides.Find(map, selected) ?? new IconOverride();
             var edit = setting.Copy();
             ImGui.TextUnformatted($"Icon {selected}");
+            SettingsLayout.ChangedMark(edit.Hide != Defaults.Hide);
             changed |= SettingsTheme.Toggle("Hide this icon", ref edit.Hide, "Hide this icon");
+            SettingsLayout.ChangedMark(edit.AllowTooltip != Defaults.AllowTooltip);
             changed |= SettingsTheme.Toggle("Show its tooltip", ref edit.AllowTooltip, "Show its tooltip");
+            SettingsLayout.ChangedMark(edit.AllowClick != Defaults.AllowClick);
             changed |= SettingsTheme.Toggle("Allow clicks on it", ref edit.AllowClick, "Allow clicks on it");
+            SettingsLayout.ChangedMark(edit.Scale != Defaults.Scale);
             ImGui.SetNextItemWidth(MathF.Max(1, MathF.Min(200 * SettingsTheme.Scale,
                 ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize("Size").X - ImGui.GetStyle().ItemInnerSpacing.X)));
             changed |= ImGui.SliderFloat("Size", ref edit.Scale, .25f, 4, "%.2fx", ImGuiSliderFlags.Logarithmic);
             var tint = IconOverrides.Unpack(edit.Tint);
+            SettingsLayout.ChangedMark(edit.Tint != Defaults.Tint);
             ImGui.SetNextItemWidth(200 * SettingsTheme.Scale);
             if (ImGui.ColorEdit4("Tint", ref tint, ImGuiColorEditFlags.NoInputs)) {
                 edit.Tint = tint == Vector4.One ? 0 : IconOverrides.Pack(tint);
                 changed = true;
             }
-            if (edit.Tint != 0) {
-                if (SecondaryControls.Button("No tint", inline: true)) {
-                    edit.Tint = 0;
-                    changed = true;
-                }
-            }
-            if (FamilyInput.ResetButton($"##reset-icon-{selected}", "Reset this icon", caption: true)) {
-                edit = new IconOverride();
-                changed = true;
-            }
+            if (!edit.IsDefault)
+                ImGui.TextWrapped("To reset this icon or its tint, choose its ID in Advanced > Resets.");
             if (changed) {
                 edit.Scale = Math.Clamp(float.IsFinite(edit.Scale) ? edit.Scale : 1, IconOverrides.MinScale, IconOverrides.MaxScale);
                 if (edit.IsDefault)

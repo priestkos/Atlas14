@@ -59,7 +59,7 @@ with tempfile.TemporaryDirectory(dir=here) as tmp:
         + 'public partial class MapDrawingConfig { '
         + section(config, '    public bool FollowPlayer', '    public FollowReturnTrigger FollowReturnTrigger')
         + section(system, '    public bool FollowOnOpen', '    public bool AutoSwitchOnZoneChange')
-        + section(system, '    public CenterTarget CenterOnOpen', '    public bool ShowRadar') + '}\n'
+        + section(system, '    public CenterTarget CenterOnOpen', '    public bool EnableShiftDragMove') + '}\n'
         + 'partial class FollowHost { public void Open() { '
         + section(window, '        if (ProcessingCommand)', '        System.MapRenderer.Frame.CenterOnOpen(')
         + '} public void Drag() { var host = this; var drag = true; '

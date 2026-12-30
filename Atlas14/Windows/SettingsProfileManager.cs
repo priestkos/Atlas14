@@ -64,7 +64,7 @@ public static class ProfileManager {
         var defaults = new SystemConfig();
         var changed = 0;
         foreach (var entry in ProfileCodec.Portable) {
-            if (!SettingsLayout.MayReset(config, entry.Path) || Equals(entry.Value(config), entry.Value(defaults)))
+            if (!SettingsLayout.MayReset(config, entry.Path) || entry.Equivalent(config, entry.Value(config), entry.Value(defaults)))
                 continue;
             entry.Reset(config, defaults);
             changed++;

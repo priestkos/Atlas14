@@ -1,6 +1,4 @@
-﻿using System.Drawing;
-using System.Numerics;
-using Dalamud.Interface;
+﻿using System.Numerics;
 using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Atlas14.Classes;
@@ -15,8 +13,6 @@ public static class MapMarkerBaseExtensions {
             Position = new Vector2(marker.X, marker.Y) / 16.0f * scale + DrawHelpers.GetMapCenterOffsetVector() * scale,
             Offset = offset,
             Scale = scale,
-            Radius = marker.Scale,
-            RadiusColor = KnownColor.MediumPurple.Vector(),
             IconId = marker.IconId,
             PrimaryText = () => tooltipText.TextValue.IsNullOrEmpty() && System.SystemConfig.ShowMiscTooltips
                 ? System.TooltipCache.GetValue(marker.IconId) : tooltipText.ToString(),

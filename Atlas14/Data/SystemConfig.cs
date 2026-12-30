@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Numerics;
@@ -54,10 +53,6 @@ public class SystemConfig : Atlas14.Rendering.MapDrawingConfig {
     public bool OnlyIfViewingCurrentZone = true;
     public bool SwitchInDuties = true;
     public CenterTarget CenterOnOpen = CenterTarget.Player;
-    public bool ShowRadar = false;
-    public bool ShowRadarInDuties = false;
-    public Vector4 RadarColor = ColorVector(KnownColor.Gray) with { W = 0.10f };
-    public Vector4 RadarOutlineColor = ColorVector(KnownColor.Gray) with { W = 0.30f };
     public bool EnableShiftDragMove = true;
     public bool LockWindow = false;
     public bool MoveHandle = true;
@@ -67,8 +62,6 @@ public class SystemConfig : Atlas14.Rendering.MapDrawingConfig {
     public FadeMode FadeMode = FadeMode.WhenUnFocused;
     public Vector2 WindowPosition = new(1024.0f, 700.0f);
     public Vector2 WindowSize = new(500.0f, 500.0f);
-    public bool AlwaysShowToolbar = false;
-    public bool ShowToolbarOnHover = true;
     public bool CenterOnFlag = true;
     public bool CenterOnGathering = true;
     public bool CenterOnQuest = true;

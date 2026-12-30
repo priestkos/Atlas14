@@ -25,23 +25,16 @@ public static partial class UnavailableReason {
         or "SmallAreaTextOpacity"
         or "MapLabelColor"
         or "HideOverlappingLabels" => "Enable text labels first.",
-        "CustomPartyMarkerColor" => "Choose Custom under Party colour first.",
         "PlayerIconScale" => "Enable the player icon first.",
         "SoftConeLength"
         or "SoftConeOpacity" => "Enable the flat player arrow first.",
-        "ShowRadarInDuties"
-        or "RadarColor"
-        or "RadarOutlineColor" => "Enable radar first.",
         "ChromeTitleMinAlpha"
         or "ChromeControlsMinAlpha"
         or "ChromeIdleDelay"
-        or "ChromeFadeDurationMs" => "Enable automatic chrome fading and unpin the chrome.",
+        or "ChromeFadeDurationMs" => "Turn on Auto-hide controls first.",
         "GhostOpacity"
         or "GhostRestoreDelay" => "Enable click-through while moving first.",
-        "ShowToolbarOnHover" => "Turn off Always show toolbar first.",
-        "IconSize" => "Enable the segmented toolbar first.",
-        "LocationCardShows"
-        or "LocationPlacement" => "Enable the map title first.",
+        "LocationCardShows" => "Enable the map title first.",
         "CoordinatesShow"
         or "ShowEorzeaTime" => "Enable the coordinate bar first.",
         "HoverCardSwatch" => "This setting requires the original hover-card style.",
@@ -54,6 +47,7 @@ public static partial class UnavailableReason {
         or "Motion.ZoneTransition" => "Turn animations on first.",
         "Motion.PingSeconds" => "Turn animations on and enable pings first.",
         "Motion.TrailSeconds"
+        or "Motion.TrailColor"
         or "Motion.TrailOpacity" => "Turn animations on and enable the player trail first.",
         "Motion.PanInertiaStrength" => "Turn animations on and enable drag pan inertia first.",
         "Motion.SettleSeconds" => "Turn animations on and enable eased follow or eased zoom first.",

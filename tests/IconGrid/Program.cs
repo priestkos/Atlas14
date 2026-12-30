@@ -93,7 +93,7 @@ foreach (var panel in new[] { "SettingsProfilesDrawing", "SettingsWindowPresets"
         var source = File.ReadAllText(PanelPath(panel));
         Require(!source.Contains("ImGui.Checkbox(") && !source.Contains("ImGui.Button(") && !source.Contains("ImGui.SmallButton(")
             && !source.Contains("ChromeControls.TextButton("), "legacy action");
-        Require(source.Contains(panel == "ConfigurationWindow.Markers" ? "FamilyInput.ResetButton(" : "SecondaryControls.Button("), "missing family control");
+        Require(source.Contains(panel == "ConfigurationWindow.Markers" ? "SettingsTheme.Toggle(" : "SecondaryControls.Button("), "missing family control");
         if (panel == "SettingsPins") Require(source.Contains("&& travel.Click(key)"), "pin travel guard");
         if (panel == "SettingsProfilesDrawing") Require(source.Contains("&& deleteConfirm.Click(deleteKey)"), "delete guard");
         if (panel == "FlagHistoryWindow") Require(source.Contains("ImRaii.Disabled(flag.IsFlagSet())") && source.Contains("GetFrameHeight()"), "flag guard or sizing");
@@ -118,6 +118,9 @@ Check("family actions and switches keep their targets", () => {
     Require(ImGui.Switches.SequenceEqual(["Hide this icon", "Show its tooltip", "Allow clicks on it"]), "missing family switches");
     ImGui.ToggleHide = false;
     const string id = "##reset-icon-71103";
+    Require(!ImGui.Actions.Contains(id), "local reset still present");
+    bool Reset() => Atlas14.Windows.FamilyInput.ResetButton(id, "Reset this icon");
+    Require(!Reset(), "spontaneous reset");
     Require(ImGui.Actions.Contains(id) && ImGui.Motion.Contains(id) && ImGui.Lines >= 4
         && ImGui.Text.Contains("Ctrl+click: Reset this icon"), "missing bin, motion or gesture help");
     bool Click(bool down, bool up, Action? interrupt = null) {
@@ -126,14 +129,14 @@ Check("family actions and switches keep their targets", () => {
         ImGui.Click = "";
         ImGui.Ctrl = down;
         ImGui.Released = false;
-        Require(!IconOverridesPanel.Draw(config), "reset before release");
+        Require(!Reset(), "reset before release");
         ImGui.Press = "";
         interrupt?.Invoke();
         ImGui.Frame++;
         ImGui.Ctrl = up;
         ImGui.Click = id;
         ImGui.Released = true;
-        return IconOverridesPanel.Draw(config);
+        return Reset();
     }
     Require(!Click(false, false) && !Click(false, false), "plain or double click reset the icon");
     Require(!Click(true, false) && !Click(false, true), "late Ctrl or early release");
@@ -151,7 +154,7 @@ Check("family actions and switches keep their targets", () => {
         ImGui.Frame++;
         ImGui.Held = true;
         ImGui.Ctrl = false;
-        Require(!IconOverridesPanel.Draw(config), "reset while held");
+        Require(!Reset(), "reset while held");
         ImGui.Held = false;
     }), "re-pressing Ctrl restored consent");
     Require(!Click(true, true, () => ImGui.ClipBottom = 23), "clipped reset");
@@ -159,11 +162,11 @@ Check("family actions and switches keep their targets", () => {
     ImGui.Click = "";
     ImGui.Activate = id;
     ImGui.Released = false;
-    Require(!IconOverridesPanel.Draw(config) && config.IconOverrides[71103].Hide, "keyboard reset");
+    Require(!Reset() && config.IconOverrides[71103].Hide, "keyboard reset");
     ImGui.Activate = "";
-    Require(Click(true, true) && config.IconOverrides.Count == 0, "Ctrl+click did not reset");
+    Require(Click(true, true), "Ctrl+click did not activate");
     ImGui.Frame++;
-    Require(!IconOverridesPanel.Draw(config), "reset repeated");
+    Require(!Reset(), "reset repeated");
 });
 Check("same count profile switch", () => {
     config.IconOverrides = new() { [10] = new() };

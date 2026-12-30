@@ -2,7 +2,7 @@ namespace Atlas14.Rendering;
 
 public enum MapAvailability { Ready, Loading, NoMap, NoFloor, TextureFailed, PreviewUnavailable }
 public enum UnavailableAction { None, MissingCost, NotAttuned, TryOn, NoQuestDestination,
-    NoUndo, ProfilesFull, PresetsFull, ToolUnavailable }
+    NoUndo, ProfilesFull, PresetsFull }
 
 public static partial class UnavailableReason {
     public static string Map(MapAvailability state) => state switch {
@@ -29,7 +29,6 @@ public static partial class UnavailableReason {
         UnavailableAction.NoUndo => "No previous settings are saved to restore.",
         UnavailableAction.ProfilesFull => "All profile slots are used. Delete a profile to make room.",
         UnavailableAction.PresetsFull => "All preset slots are used. Delete a preset to make room.",
-        UnavailableAction.ToolUnavailable => "This tool is not connected in the current session.",
         _ => "This action is not available now.",
     };
 

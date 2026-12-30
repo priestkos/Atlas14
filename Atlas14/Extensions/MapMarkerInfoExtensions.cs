@@ -1,11 +1,9 @@
 ﻿using System;
-using System.Drawing;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
-using Dalamud.Interface;
 using Dalamud.Utility;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Lumina.Excel.Sheets;
@@ -99,8 +97,6 @@ public static class MapMarkerInfoExtensions {
             Offset = offset,
             Source = Rendering.MapMarkerSource.NativeStatic,
             Scale = scale,
-            Radius = marker.MapMarker.Scale,
-            RadiusColor = KnownColor.MediumPurple.Vector(),
             IconId = marker.MapMarker.IconId,
             DataId = marker.DataKey,
             IconFamily = marker.DataType switch {

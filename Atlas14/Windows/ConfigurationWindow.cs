@@ -36,7 +36,7 @@ public class ConfigurationWindow : Window {
     }
 
     protected override void DrawContents() {
-        if (!layout.Draw(System.SystemConfig, DrawExtensions, ResetExtensions))
+        if (!layout.Draw(System.SystemConfig, DrawExtensions))
             return;
         if (System.MapWindow.SizeConstraints is { } constraints) {
             System.SystemConfig.WindowSize = Vector2.Max(System.SystemConfig.WindowSize, constraints.MinimumSize);
@@ -56,41 +56,11 @@ public class ConfigurationWindow : Window {
         if (section != "Modules / tools")
             return false;
         var limit = System.FlagConfig.HistoryLimit;
-        if (SettingsLayout.DrawTools(search, ref limit, OpenTool)) {
+        if (SettingsLayout.DrawTools(search, ref limit)) {
             System.FlagConfig.HistoryLimit = limit;
             System.FlagConfig.Save();
         }
         return false;
-    }
-
-    private static void ResetExtensions(string section) {
-        if (section != "Modules / tools")
-            return;
-        System.FlagConfig.HistoryLimit = new FlagConfig().HistoryLimit;
-        System.FlagConfig.Save();
-    }
-
-    private static void OpenTool(string tool) {
-        if (tool == "FATE list") {
-            System.MapWindow.OpenFateList();
-            return;
-        }
-        Window? existing = tool switch {
-            "Quest list" => System.WindowManager.GetWindow<QuestListWindow>(),
-            "Flag history" => System.WindowManager.GetWindow<FlagHistoryWindow>(),
-            _ => null,
-        };
-        if (existing is not null) {
-            existing.UnCollapseOrShow();
-            return;
-        }
-        Window? window = tool switch {
-            "Quest list" => new QuestListWindow(),
-            "Flag history" => new FlagHistoryWindow(),
-            _ => null,
-        };
-        if (window is not null)
-            System.WindowManager.AddWindow(window, WindowFlags.OpenImmediately | WindowFlags.RequireLoggedIn);
     }
 }
 

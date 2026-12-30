@@ -97,8 +97,7 @@ public sealed class EdgePointers {
                     Add(new(pin.World, pin.Title, PinOverlay.Colours[pin.Colour], SpotlightSource.Pin));
         var origin = ImGui.GetWindowPos();
         var (min, max) = MapShape.Bounds(origin, ImGui.GetWindowSize());
-        var hiding = host.Config.AutoHideChrome && !host.Config.PinChrome
-            && context.Chrome.ControlsAlpha(host.Config) < .05f;
+        var hiding = context.Chrome.ControlsAlpha(host.Config) < .05f;
         if (!hiding)
             awake = (min, max, MapWindowDrawing.CoordinateBounds);
         if (targets.Count == 0)

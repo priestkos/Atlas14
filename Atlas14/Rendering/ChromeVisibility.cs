@@ -64,7 +64,7 @@ public sealed class ChromeVisibility {
             interacting = true;
         }
         if (!double.IsFinite(lastActivity) || now < lastUpdate || interacting
-            || !config.AutoHideChrome || config.PinChrome)
+            || !config.AutoHideChrome)
             SetVisible(now);
         lastUpdate = now;
         var delay = Finite(config.ChromeIdleDelay, 1.2f, 0, 10);
@@ -105,7 +105,7 @@ public sealed class ChromeVisibility {
         var line = string.Create(CultureInfo.InvariantCulture,
             $"Progress={Progress:0.000} idle={SecondsSinceActivity(now):0.00}s "
                 + $"alpha(title/controls)={ParentAlpha * TitleAlpha(config):0.000}/{ParentAlpha * ControlsAlpha(config):0.000} "
-                + $"AutoHide={config.AutoHideChrome} Pin={config.PinChrome} "
+                + $"AutoHide={config.AutoHideChrome} "
                 + $"delay={config.ChromeIdleDelay:0.##}s fade={config.ChromeFadeDurationMs:0.##}ms "
                 + $"[{counts}] settings-open={settingsFrames} clock-reset={clockResets}");
         reasons.Clear();
@@ -115,7 +115,7 @@ public sealed class ChromeVisibility {
 
     public float TitleAlpha(MapDrawingConfig config) => Alpha(config, config.ChromeTitleMinAlpha, .35f);
     public float ControlsAlpha(MapDrawingConfig config) => Alpha(config, config.ChromeControlsMinAlpha, 0);
-    private float Alpha(MapDrawingConfig config, float minimum, float fallback) => !config.AutoHideChrome || config.PinChrome
+    private float Alpha(MapDrawingConfig config, float minimum, float fallback) => !config.AutoHideChrome
         ? 1 : Finite(minimum, fallback, 0, 1) + (1 - Finite(minimum, fallback, 0, 1)) * Progress;
     private static float Finite(float value, float fallback, float min, float max) =>
         Math.Clamp(float.IsFinite(value) ? value : fallback, min, max);

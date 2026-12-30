@@ -71,6 +71,10 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public Vector4 ServiceMarkerColor = AtlasTheme.Service;
     public Vector4 PartyMarkerColor = AtlasTheme.Party; // Saved Alliance colour; keep its profile key.
     public int PartyColourMode = 0;
+    public int AllianceColourMode = MarkerColors.Legacy;
+    public int OtherPlayerColourMode = MarkerColors.Legacy;
+    public int EnemyEngagedColourMode = MarkerColors.Legacy;
+    public int EnemyIdleColourMode = MarkerColors.Legacy;
     public Vector4 CustomPartyMarkerColor = AtlasTheme.DefaultAccent;
     public Vector4 OtherPlayerMarkerColor = Vector4.One;
     public Vector4 EnemyEngagedMarkerColor = new(1f, .38f, .32f, .9f);
@@ -85,7 +89,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public float ChromeFadeDurationMs = 403;
     public float ChromeTitleMinAlpha = .73f;
     public float ChromeControlsMinAlpha = 0;
-    public bool PinChrome = false;
     public float ChromeScale = 1;
     public bool RestoreOpacityOnHover = true;
     public ChromeAnchor ToolbarAnchor = ChromeAnchor.TopCenter;
@@ -125,10 +128,6 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public float ConeSize = 123.5f;
     public bool ShowTitleOnMap = true;
     public bool ScaleWithZoom = true;
-    public Vector4 AreaColor = ColorVector(KnownColor.CornflowerBlue) with { W = 0.33f };
-    public Vector4 AreaOutlineColor = ColorVector(KnownColor.CornflowerBlue) with { W = 0.30f };
-    public Vector4 QuestAreaColor = new(0.25f, 0.55f, 1.0f, 0.20f);
-    public Vector4 QuestAreaOutlineColor = new(0.25f, 0.55f, 1.0f, 0.85f);
     public Vector4 PlayerConeColor = ColorVector(KnownColor.CornflowerBlue) with { W = 0.33f };
     public Vector4 PlayerConeOutlineColor = ColorVector(KnownColor.CornflowerBlue) with { W = 1.0f };
     public bool ShowPlayerIcon = true;

@@ -65,21 +65,7 @@ public static partial class DrawHelpers {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.MarkerTooltip);
         if (MapDrawContext.Current.ReportCapture || marker.Override is { AllowTooltip: false } && !DebugMode)
             return;
-        var isActivatedViaRadius = false;
-
-        if (marker is { Radius: { } sameRadius and > 1.0f }) {
-            var center = marker.Position + marker.Offset + ImGui.GetWindowPos();
-            var radius = sameRadius * marker.Scale * MapDrawContext.Current.MapSizeFactor;
-
-            if (MapDrawContext.Current.IsRadiusHovered(center, radius)
-                && (MapShape.FeatherWidth <= 0
-                    || MapShape.ContainsSymbol(center, new Vector2(radius + MapDrawContext.Current.GlobalScale))
-                        && MapShape.Contains(ImGui.GetMousePos()))) {
-                isActivatedViaRadius = true;
-            }
-        }
-
-        if (isActivatedViaRadius || ImGui.IsItemHovered()) {
+        if (ImGui.IsItemHovered()) {
             using var textFont = MapDrawContext.Current.GetChromeFont(
                 AtlasTheme.TextSize * MapDrawContext.Current.GlobalScale, ChromeFontRole.Body)?.Push();
             if (MapDrawContext.Current.Config.HoverCardStyle == 0) {

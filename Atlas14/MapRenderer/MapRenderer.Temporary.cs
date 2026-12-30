@@ -31,7 +31,6 @@ public partial class MapRenderer {
                 }
             }
 
-            markerCopy.MapMarker.Scale = group.Max(marker => marker.MapMarker.Scale);
 
             markerCopy.Draw(DrawPosition, Scale);
         }

@@ -16,7 +16,6 @@ public sealed partial class SettingsLayout {
         "Modules / tools",
         "Advanced",
         "Filters",
-        "Tweaks",
         "Changelog",
         "Profiles"];
     public string Search {
@@ -52,12 +51,8 @@ public sealed partial class SettingsLayout {
             && (entry.Visible(config) || entry.Path is "CenterOnFlag" or "CenterOnGathering" or "CenterOnQuest")).ToArray();
 
     public static void Reset(SystemConfig config, string section) {
-        if (section == "Tweaks") {
-            foreach (var tweak in TweakCatalog.All)
-                if (MayReset(config, tweak.ConfigPath))
-                    tweak.Reset(config);
+        if (section == "Advanced")
             return;
-        }
         var entries = ResetCandidates(config, section);
         var defaults = new SystemConfig();
         foreach (var entry in entries)
@@ -75,16 +70,15 @@ public sealed partial class SettingsLayout {
         }
     }
 
-    public bool Draw(SystemConfig config, Func<string, string, bool>? drawExtension = null,
-        Action<string>? resetExtension = null) {
+    public bool Draw(SystemConfig config, Func<string, string, bool>? drawExtension = null) {
         var changed = UndoToast.Draw(config, ImGui.GetFontSize() / 18);
-        return DrawAtlas(config, drawExtension, resetExtension) | changed;
+        return DrawAtlas(config, drawExtension) | changed;
     }
 
     public static bool ExtensionMatches(SystemConfig config, string section, string search) {
         return section switch {
             "Markers" => MarkerOptionsMatch(search),
-            "Modules / tools" => Tools.Any(tool => tool.Matches(search)) || HistoryLimit.Matches(search),
+            "Modules / tools" => HistoryMatches(search),
             _ => false,
         };
     }
@@ -96,33 +90,17 @@ public sealed partial class SettingsLayout {
     public static bool MarkerOptionsMatch(string search) =>
         NamesMatch(search, "markers icons shapes game declutter zoom minimum maximum scale hide low "
             + "priority cluster distance");
-    private readonly record struct ToolControl(string Alias, string Label, char Glyph = default) {
-        public bool Matches(string search) => NamesMatch(search, Label + " " + Alias);
-    }
 
-    private static readonly ToolControl[] Tools = [
-        new("FATE list", "FATEs", AtlasIcons.Swords),
-        new("Quest list", "Quests", AtlasIcons.BookOpen),
-        new("Flag history", "Flag history", AtlasIcons.Flag),
-    ];
-    private static readonly ToolControl HistoryLimit = new("Flag history limit", "Recent flags to keep");
+    private static readonly int DefaultHistoryLimit = new FlagConfig().HistoryLimit;
+    private const string HistoryLabel = "Recent flags to keep";
+    private static bool HistoryMatches(string search) => NamesMatch(search, HistoryLabel + " Flag history limit");
 
-    public static bool DrawTools(string search, ref int historyLimit, Action<string>? activate) {
-        var s = SettingsTheme.Scale;
-        foreach (var control in Tools) {
-            if (!control.Matches(search))
-                continue;
-            var (tool, label, glyph) = control;
-            var size = new Vector2(MathF.Min(ImGui.CalcTextSize(label).X + 44 * s,
-                MathF.Max(1, ImGui.GetContentRegionAvail().X)), AtlasTheme.ControlHeight * s);
-            if (ActionButton.Draw("##open-" + tool, label, new(ActionFaces.Action, Icon: glyph,
-                Enabled: activate is not null, Size: size, Scale: s, Radius: AtlasTheme.Radius.Pill(size))))
-                activate?.Invoke(tool);
-            if (activate is null) UnavailableDrawing.Control(UnavailableReason.Action(UnavailableAction.ToolUnavailable));
-        }
-        if (!HistoryLimit.Matches(search))
+    public static bool DrawTools(string search, ref int historyLimit) {
+        if (!HistoryMatches(search))
             return false;
-        EditorLabel(HistoryLimit.Label, 180 * s);
+        var s = SettingsTheme.Scale;
+        ChangedMark(historyLimit != DefaultHistoryLimit);
+        EditorLabel(HistoryLabel, 180 * s);
         ImGui.SetNextItemWidth(MathF.Min(280 * s, ImGui.GetContentRegionAvail().X));
         float count = historyLimit;
         var changed = SettingsTheme.Slider("##flag-history-limit", ref count, 1, 100, "%d flags",

@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Atlas14.Rendering;
 
 public sealed class MotionSettings {
@@ -5,6 +7,7 @@ public sealed class MotionSettings {
     public float PingSeconds = .9f;
     public bool PlayerTrail = true;
     public float TrailSeconds = 8.3f;
+    public Vector4 TrailColor = AtlasTheme.DefaultAccent;
     public float TrailOpacity = .33f;
     public bool EaseFollow = true;
     public bool EaseZoom = true;

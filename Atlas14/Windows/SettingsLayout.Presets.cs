@@ -8,24 +8,24 @@ using KosLib;
 namespace Atlas14.Windows;
 
 public sealed partial class SettingsLayout {
-    private static bool DrawPresetRow(SystemConfig config, SettingsPreset preset, float s, bool essentials) {
+    private static bool DrawPresetRow(SystemConfig config, SettingsPreset preset, float s) {
         using var id = ImRaii.PushId(preset.Id);
+        ChangedMark(AnyChanged(config, preset.Covered));
         var current = preset.Current(config);
-        var swatches = MarkerColors.IsCustomPath(preset.Id);
+        var swatches = preset.Picker != null;
         var gap = MathF.Max(ImGui.GetStyle().ItemSpacing.X, 8 * s);
         var width = current == SettingsPreset.Custom ? ImGui.CalcTextSize("Custom").X + gap : 0;
         foreach (var name in preset.ChoiceLabels)
             width += SecondaryControls.Width(name) + (swatches ? 16 * s : 0) + gap;
         EditorLabel(preset.Label, width - gap);
-        if (!essentials)
-            ChromeControls.Tooltip(preset.Tooltip, scale: s);
+        ChromeControls.Tooltip(preset.Tooltip, scale: s);
         var pressed = -1;
         ImGui.BeginGroup();
         for (var i = 0; i < preset.ChoiceCount; i++) {
             using var choice = ImRaii.PushId(i);
             var kind = current == i ? MaterialButton.Filled : MaterialButton.Outlined;
             if (SecondaryControls.Button(preset.ChoiceLabels[i], inline: i > 0, kind: kind,
-                swatch: swatches ? preset.ChoiceColor(i) : null))
+                swatch: swatches ? preset.ChoiceColor(config, i) : null))
                 pressed = i;
             if (preset.ChoiceTips[i] is { } tip)
                 ChromeControls.Tooltip(tip, scale: s);
@@ -36,17 +36,7 @@ public sealed partial class SettingsLayout {
             ImGui.TextUnformatted("Custom");
         }
         ImGui.EndGroup();
-        var changed = ApplyPresetChoice(config, preset, pressed);
-        if (essentials) {
-            if (preset.Id == "map-fade" && FadeEditor(config) is { } opacity) {
-                using var editor = ImRaii.PushId(opacity.Path);
-                EditorLabel(opacity.Label, 180 * s);
-                ImGui.SetNextItemWidth(MathF.Max(1, MathF.Min(280 * s, ImGui.GetContentRegionAvail().X)));
-                changed |= opacity.Draw(config);
-            }
-            DrawHelperLine(preset.Tooltip);
-        }
-        return changed;
+        return ApplyPresetChoice(config, preset, pressed);
     }
 
     private static bool ApplyPresetChoice(SystemConfig config, SettingsPreset preset, int pressed) {

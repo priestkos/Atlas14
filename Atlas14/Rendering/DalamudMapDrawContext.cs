@@ -110,10 +110,6 @@ internal sealed partial class DalamudMapDrawContext : MapDrawContext, IDisposabl
         return true;
     }
 
-    public override bool IsRadiusHovered(Vector2 center, float radius) =>
-        Vector2.Distance(ImGui.GetMousePos() - System.MapWindow.MapDrawOffset + ImGui.GetWindowPos(), center) <= radius
-        && System.MapWindow.HoveredFlags.Any();
-
     public void Dispose() {
         CancelIconPlateReads();
         foreach (var font in textHandles.Values)

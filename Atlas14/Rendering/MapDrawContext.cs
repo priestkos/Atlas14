@@ -12,7 +12,7 @@ public interface IDrawFont {
 }
 
 public enum ToolbarAction {
-    Parent, Layers, Follow, CenterPlayer, CenterMap, Search, Settings, Close
+    Parent, Layers, Follow, CenterPlayer, CenterMap, Search, Settings, Close, Fates, Quests, FlagHistory
 }
 public enum ChromeFontRole {
     Body, Chip, Title, Coordinates
@@ -91,7 +91,6 @@ public abstract class MapDrawContext {
     public virtual bool IconPlated(uint id) => false;
     public virtual DrawTexture GetExpansionCrest(uint id) => GetIcon(id);
     public abstract bool PrepareMarker(MarkerInfo marker);
-    public abstract bool IsRadiusHovered(Vector2 center, float radius);
     public abstract IDrawFont? GetChromeFont(float size, ChromeFontRole role);
     public virtual IDisposable? PushDefaultTextFont() => null;
     public virtual IDrawFont? GetIconFont(float size) => null;

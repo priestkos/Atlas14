@@ -39,7 +39,7 @@ public static class FlatMarkerDrawing {
             MarkerCategory.Objective => config.ObjectiveMarkerColor,
             MarkerCategory.Link => config.LinkMarkerColor,
             MarkerCategory.Service => config.ServiceMarkerColor,
-            MarkerCategory.Party => config.PartyMarkerColor,
+            MarkerCategory.Party => MarkerColors.Alliance(config),
             _ => config.PoiMarkerColor,
         };
         return MapColour.MarkerColour(color, MapDrawContext.Current.ActiveColourPreset);

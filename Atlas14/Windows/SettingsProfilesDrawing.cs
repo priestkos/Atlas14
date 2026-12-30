@@ -102,7 +102,7 @@ public static class SettingsProfilesDrawing {
             }
         }
         ImGui.BeginDisabled(set.Undo.Length == 0);
-        if (SecondaryControls.Button("Undo last applied profile")) {
+        if (SecondaryControls.Button("Undo last profile apply or reset")) {
             Say(ProfileManager.Undo(config) ? "Restored your settings from before." : "Nothing to undo.");
             changed = true;
         }
@@ -129,16 +129,6 @@ public static class SettingsProfilesDrawing {
             else
                 Say(error);
         }
-        if (FamilyInput.ResetButton("##reset-profile-settings", "Revert current settings to defaults", caption: true)) {
-            var count = ProfileManager.RevertToDefaults(config);
-            Say(count switch {
-                0 => "No settings needed resetting.",
-                1 => "Reset one setting to its default.",
-                _ => $"Reset {count} settings to their defaults.",
-            });
-            changed |= count > 0;
-        }
-        ImGui.TextWrapped("Disabled travel options stay off during reset. Save a profile first to keep your current settings. You can undo a reset once.");
         if (incoming != null) {
             ImGui.TextWrapped($"Import {incomingKnown} settings from this profile? It is saved to a slot; nothing "
                 + "changes until you apply it.");

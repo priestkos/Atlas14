@@ -41,6 +41,7 @@ namespace Atlas14.Rendering {
     }
 }
 namespace Atlas14.Windows {
+    static class SettingsLayout { public static void ChangedMark(bool changed) { } }
     static class SettingsTheme {
         public static float Scale => 1;
         public static bool Toggle(string id, ref bool value, string label) {

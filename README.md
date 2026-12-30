@@ -116,11 +116,15 @@ presets and the small-room scan (`MapRenderer/MapPixelStore.cs`). BC1 maps go th
 
 ## Settings
 
-The settings window has eight tabs (`Windows/SettingsLayout.Tabs.cs`): **Essentials**, **Appearance**, **Map**,
-**Controls**, **Tweaks**, **Advanced**, **Changelog** and **Profiles**. On **Tweaks**, search filters the tweaks list. On other tabs it searches the settings catalogue, including advanced controls when their prerequisites are met.
+Open **Map tools, presets and layers** on the map toolbar for **FATEs**, **Quests** and **Flag history**.
 
-- **Reset settings**: hold Ctrl while clicking a bin. A plain click does nothing. A section reset includes settings hidden by the current search. Resets leave disabled travel actions, teleport buttons, aetheryte chips, the Atlas14 aethernet window and Lifestream buttons off. Applying a saved profile can change them.
-- **Essentials → Map fade**: select Dim or Click-through and adjust its opacity. The two values are saved separately.
+Settings has six tabs: **Appearance**, **Map**, **Controls**, **Advanced**, **Changelog** and **Profiles**.
+A small blue **!** marks a setting that differs from its default.
+
+- **Advanced → Resets**: hold Ctrl while clicking the reset button for the scope you want. A plain click does nothing. Resets leave disabled travel actions, teleport buttons, aetheryte chips, the Atlas14 aethernet window and Lifestream buttons off. Applying a saved profile can change them.
+- **Controls → Window**: save the map's size and position as a window preset. Once you save one, choose where the map opens normally and whether duties use a different preset. Without a preset, the map uses its last position.
+- **Profiles** save portable settings such as colours and controls. They don't move the map window or replace your saved window presets.
+- **Controls → Layout & visibility → Map fade**: select Dim or Click-through and adjust its opacity. The two values are saved separately.
 - **Appearance → Look → Text size**: Normal (the original 14 px body and 12 px small text), Large (16 and 14,
   default) or Larger (18 and 16).
 - **Map → Filters → Filter buttons**: choose which buttons the filter list shows.

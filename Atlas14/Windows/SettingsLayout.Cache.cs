@@ -13,12 +13,13 @@ public sealed partial class SettingsLayout {
         public readonly string HeaderId = "##group-" + key, PrimaryId = "primary-" + key, TableId = "rows-" + key;
         public readonly List<SettingsEntry> Visible = [], Rows = [];
         public readonly List<SettingsPreset> VisiblePresets = [];
+        public readonly HashSet<SettingsEntry> PaletteModes = [];
         public readonly List<SettingsMultiSelect> VisibleMultis = [];
 
         public void PrepareRows(SystemConfig config, bool searching) {
             Rows.Clear();
             foreach (var entry in Visible) {
-                if (!entry.Enabled(config) && !searching)
+                if (PaletteModes.Contains(entry) || !entry.Enabled(config) && !searching)
                     continue;
                 Rows.Add(entry);
             }
@@ -49,6 +50,9 @@ public sealed partial class SettingsLayout {
             }
             entryGroups = entries.Select(e => GroupOf(e.Group)).ToArray();
             presetGroups = presets.Select(p => GroupOf(p.Group)).ToArray();
+            foreach (var preset in presets)
+                if (preset.Picker != null)
+                    GroupOf(preset.Group).PaletteModes.Add(preset.Covered[0]);
             multiGroups = multiSelects.Select(m => GroupOf(m.Group)).ToArray();
             groups = byName.Values.OrderBy(g => GroupRank(section, g.Key)).ToArray();
             matches = new bool[entries.Length];
@@ -62,8 +66,13 @@ public sealed partial class SettingsLayout {
                 search = query;
                 for (var i = 0; i < entries.Length; i++)
                     matches[i] = entries[i].Matches(query);
-                for (var i = 0; i < presets.Length; i++)
+                for (var i = 0; i < presets.Length; i++) {
                     presetMatches[i] = presets[i].Matches(query);
+                    if (presetMatches[i] && presets[i].Picker is { } picker) {
+                        var index = global::System.Array.IndexOf(entries, picker);
+                        if (index >= 0) matches[index] = true;
+                    }
+                }
                 for (var i = 0; i < multiSelects.Length; i++)
                     multiMatches[i] = multiSelects[i].Matches(query);
             }

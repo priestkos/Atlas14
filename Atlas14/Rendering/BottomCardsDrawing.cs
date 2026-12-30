@@ -63,14 +63,6 @@ public static class BottomCardsDrawing {
         location = next;
     }
 
-    internal static (string Region, string Secondary, string Primary) ToolbarLines(MapDrawingConfig config) {
-        if (!ReferenceEquals(context, MapDrawContext.Current))
-            return ("", "", "");
-        var safe = new MapLocation(location.Region ?? "", location.Zone ?? "", location.Area ?? "");
-        var (secondary, primary) = safe.Lines(config.LocationCardShows);
-        return (safe.Overline(config.LocationCardShows), secondary, primary);
-    }
-
     private static void Layout(float requestedCoordinates) {
         var current = MapDrawContext.Current;
         var c = current.Config;
@@ -94,8 +86,7 @@ public static class BottomCardsDrawing {
         var safeLocation = new MapLocation(location.Region ?? "", location.Zone ?? "", location.Area ?? "");
         (LocationSecondary, LocationPrimary) = safeLocation.Lines(c.LocationCardShows);
         LocationRegion = safeLocation.Overline(c.LocationCardShows);
-        var showLocation = c.ShowTitleOnMap && LocationPrimary.Length > 0
-            && !MapToolbarDrawing.LocationInToolbar(c);
+        var showLocation = c.ShowTitleOnMap && LocationPrimary.Length > 0;
         if (showLocation && available < 96 * s && max.Y - min.Y < 120 * s) {
             var (lo, hi) = ChromeLayout.CompactBounds();
             var width = hi.X - lo.X;

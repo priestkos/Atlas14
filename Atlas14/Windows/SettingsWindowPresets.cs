@@ -17,10 +17,14 @@ public static class SettingsWindowPresets {
             name = editing?.Name ?? "";
         }
         var width = MathF.Max(1, ImGui.GetContentRegionAvail().X);
-        SettingsLayout.EditorLabel("Open map at", 260 * SettingsTheme.Scale);
-        changed |= Choice("##window-open-at", settings, ref settings.OpenAt, "Last position (default)");
-        SettingsLayout.EditorLabel("In duties / instances", 260 * SettingsTheme.Scale);
-        changed |= Choice("##window-duty-at", settings, ref settings.DutyOpenAt, "Use Open map at (default)");
+        if (settings.Presets.Count > 0) {
+            SettingsLayout.ChangedMark(settings.OpenAt != 0);
+            SettingsLayout.EditorLabel("Open map at", 260 * SettingsTheme.Scale);
+            changed |= Choice("##window-open-at", settings, ref settings.OpenAt, "Last position (default)");
+            SettingsLayout.ChangedMark(settings.DutyOpenAt != 0);
+            SettingsLayout.EditorLabel("In duties / instances", 260 * SettingsTheme.Scale);
+            changed |= Choice("##window-duty-at", settings, ref settings.DutyOpenAt, "Use Open map at (default)");
+        }
         var first = true;
         foreach (var preset in settings.Presets) {
             ImGui.PushID(preset.Slot);
@@ -51,10 +55,6 @@ public static class SettingsWindowPresets {
                 changed |= SettingsUndo.DeletePreset(config, editing.Slot, ImGui.GetTime(), controller);
                 editing = null;
             }
-        }
-        if (FamilyInput.ResetButton("##reset-window-presets", "Reset window presets", caption: true)) {
-            changed |= SettingsUndo.ResetPresets(config, ImGui.GetTime(), controller);
-            editing = null;
         }
         if (changed)
             controller.Changed();
