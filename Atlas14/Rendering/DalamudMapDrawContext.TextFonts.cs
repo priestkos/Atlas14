@@ -117,7 +117,7 @@ internal sealed partial class DalamudMapDrawContext {
     // Switch only at the next PreDraw, before any settings font is pushed. Font callbacks capture
     // their own choice so an asynchronous rebuild cannot accidentally see the next selection.
     internal override void PrepareSettingsFont(int choice) {
-        choice = KosLib.KosFonts.Normalize(choice);
+        choice = SettingsFaces.Normalize(choice);
         if (choice == settingsFace) return;
         foreach (var key in new global::System.Collections.Generic.List<(int Choice, int Size)>(titleFonts.Keys)) {
             if (key.Choice != 11) continue;
@@ -153,13 +153,13 @@ internal sealed partial class DalamudMapDrawContext {
     }
 
     private IFontHandle CreateTextFont(int pixels, int? face) {
-        var filename = face.HasValue ? KosLib.KosFonts.FileName(face.Value) : "Geist-Regular.ttf";
+        var filename = face.HasValue ? SettingsFaces.FileName(face.Value) : "Geist-Regular.ttf";
         var snap = Config.TextPixelSnap;
         var oversample = Math.Clamp(Config.TextOversampleH, 1, 2);
         textSnap = snap;
         textOversample = oversample;
         return Service.PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(toolkit => {
-            using var stream = face.HasValue ? KosLib.KosFonts.Open(face.Value)
+            using var stream = face.HasValue ? SettingsFaces.Open(face.Value)
                 : typeof(DalamudMapDrawContext).Assembly.GetManifestResourceStream(
                 $"Atlas14.Assets.Fonts.{filename}")
                 ?? throw new global::System.IO.FileNotFoundException(filename);
@@ -191,7 +191,7 @@ internal sealed partial class DalamudMapDrawContext {
         foreach (var size in iconFonts.Keys)
             iconArea += FontAtlasBudget.Estimate(size, AtlasIcons.GlyphRanges.Length / 2);
         var totalArea = geistBudget.EstimatedArea + settingsBudget.EstimatedArea + iconArea;
-        message.Append($" settings={KosLib.KosFonts.FileName(settingsFace)} settingsHandles={settingsBudget.Count}/{FontAtlasBudget.MaximumTextHandles}"
+        message.Append($" settings={SettingsFaces.FileName(settingsFace)} settingsHandles={settingsBudget.Count}/{FontAtlasBudget.MaximumTextHandles}"
             + $" settingsArea={settingsBudget.EstimatedArea} settingsDenied={settingsBudget.Denied}");
         message.Append($" handles={geistBudget.Count}/{FontAtlasBudget.MaximumTextHandles} "
             + $"allOwnedHandles={titleFonts.Count + iconFonts.Count} "

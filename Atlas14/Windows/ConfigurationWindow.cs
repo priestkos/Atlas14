@@ -31,7 +31,7 @@ public class ConfigurationWindow : Window {
     }
 
     private SettingsTheme? theme;
-    private KosLib.KosTheme.Scope? colours;
+    private SettingsColours.Scope? colours;
 
     public override void PreDraw() {
         var context = Rendering.MapDrawContext.Current;
@@ -39,11 +39,11 @@ public class ConfigurationWindow : Window {
         try {
             if (context.SettingsTypography) {
                 context.PrepareSettingsFont(System.SystemConfig.SettingsFont);
-                AtlasTheme.SettingsScheme = KosLib.KosStyles.Get(System.SystemConfig.SettingsPalette);
+                AtlasTheme.SettingsScheme = SettingsColours.Get(System.SystemConfig.SettingsPalette);
             }
             theme = SettingsTheme.Push(System.SystemConfig);
             if (context.SettingsTypography)
-                colours = KosLib.KosTheme.PushStyle(System.SystemConfig.SettingsPalette);
+                colours = SettingsColours.PushStyle(System.SystemConfig.SettingsPalette);
         }
         catch {
             PostDraw();

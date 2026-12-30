@@ -20,11 +20,17 @@ void Check(bool ok, string description) {
 var assembly = typeof(SystemConfig).Assembly;
 var resources = assembly.GetManifestResourceNames().Where(x => x.StartsWith("KosLib.Fonts.")).ToArray();
 Check(resources.Length == 44, "All bundled Settings faces embedded once");
-var fonts = assembly.GetType("KosLib.KosFonts", true)!;
+var fonts = assembly.GetType("Atlas14.Rendering.SettingsFaces", true)!;
 var open = fonts.GetMethod("Open")!;
 var labels = (string[])fonts.GetField("Labels")!.GetValue(null)!;
 foreach (var (label, index) in labels.Select((label, index) => (label, index))) {
     using var stream = (Stream)open.Invoke(null, [index])!;
+    if (index != 2) {
+        var key = index == 1 ? "AtkinsonHyperlegible" : label.Replace(' ', '_');
+        using var expected = assembly.GetManifestResourceStream($"KosLib.Fonts.{key}-Regular.ttf")!;
+        Check(System.Security.Cryptography.SHA256.HashData(stream).SequenceEqual(System.Security.Cryptography.SHA256.HashData(expected)), $"Saved face {index} opens {key}");
+        stream.Position = 0;
+    }
     using var reader = new BinaryReader(stream);
     Check(reader.ReadUInt32() == 0x100 && stream.Length > 1024, $"Readable TrueType: {label}");
 }
