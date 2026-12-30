@@ -74,8 +74,10 @@ public sealed partial class SettingsLayout {
                 continue;
             found = true;
             ImGui.PushID(section);
-            changed |= DrawPageHeader(config, SectionLabel(section), scale, false, SectionResetKey(section),
-                $"Reset all of {SectionLabel(section)} to defaults", out var reset);
+            var reset = false;
+            if (section != "Profiles")
+                changed |= DrawPageHeader(config, SectionLabel(section), scale, false, SectionResetKey(section),
+                    $"Reset all of {SectionLabel(section)} to defaults", out reset);
             if (reset) {
                 Reset(config, section);
                 resetExtension?.Invoke(section);
@@ -111,8 +113,10 @@ public sealed partial class SettingsLayout {
             DisarmReset();
             lastResetPage = resetKey;
         }
-        changed |= DrawPageHeader(config, Tabs[tab], scale, true, resetKey,
-            hasSubTabs ? $"Reset {SubTabs[tab][sub]} to defaults" : "Reset section to defaults", out var reset);
+        var reset = false;
+        if (tab != ProfilesTab)
+            changed |= DrawPageHeader(config, Tabs[tab], scale, tab != AppearanceTab, resetKey,
+                hasSubTabs ? $"Reset {SubTabs[tab][sub]} to defaults" : "Reset section to defaults", out reset);
         if (hasSubTabs) {
             ImGui.Dummy(new Vector2(0, AtlasTheme.Grid * scale));
             if (shownSubTabCount > 1) {
@@ -138,15 +142,11 @@ public sealed partial class SettingsLayout {
             changed |= drawExtension("Marker options", "");
         foreach (var section in TabSections[tab]) {
             foreach (var group in catalogue[section].Visible)
-                if (group.Tab == tab && group.Sub == sub && !IsHousekeeping(tab, group))
+                if (group.Tab == tab && group.Sub == sub)
                     changed |= DrawGroup(config, group, false, scale);
             if (tab == AdvancedTab && section == "Advanced")
                 changed |= DrawWindowGeometry(config, false, scale);
         }
-        foreach (var section in TabSections[tab])
-            foreach (var group in catalogue[section].Visible)
-                if (group.Tab == tab && group.Sub == sub && IsHousekeeping(tab, group))
-                    changed |= DrawGroup(config, group, false, scale);
         if (tab == MapTab && sub == Sub.View && ChromeControls.TextButton("Marker declutter settings", scale: scale))
             SelectTab(MapTab, Sub.Markers);
         if (tab == MapTab && sub == Sub.QuestTools && ExtensionMatches(config, "Modules / tools", "")
@@ -156,9 +156,6 @@ public sealed partial class SettingsLayout {
         ImGui.PopID();
         return changed;
     }
-
-    private static bool IsHousekeeping(int tab, EntryGroup group) =>
-        tab == AppearanceTab && group.Key is "Profiles";
 
     private readonly ArmedConfirm resetConfirm = new();
     private string? lastResetPage;
@@ -217,11 +214,6 @@ public sealed partial class SettingsLayout {
     }
 
     private bool DrawGroup(SystemConfig config, EntryGroup group, bool searching, float scale) {
-        if (group.Key == "Journal replacement") {
-            var journal = SettingsQuestLogJournal.Draw(config);
-            ImGui.Spacing();
-            return journal;
-        }
         group.PrepareRows(config, searching);
         var rows = group.Rows;
         if (rows.Count == 0 && group.VisiblePresets.Count == 0 && group.VisibleMultis.Count == 0)

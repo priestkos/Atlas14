@@ -325,12 +325,12 @@ public sealed partial class PlaceIndexGame : IPaletteSource, IDisposable {
             var request = new SpotlightRequest(world, place.MapId,
                 place.Kind == PlaceKind.Pin ? SpotlightSource.Pin : SpotlightSource.Search, IncludePlayer: sameMap);
             if (!System.MapRenderer.Frame.BeginSpotlight(request)) {
-                System.SystemConfig.FollowPlayer = false;
+                System.SystemConfig.PauseFollow();
                 System.MapRenderer.CenterOnCoordinate(world);
             }
         }
         else {
-            System.SystemConfig.FollowPlayer = false;
+            System.SystemConfig.PauseFollow();
             System.MapRenderer.DrawOffset = Vector2.Zero;
         }
     }

@@ -62,7 +62,6 @@ public abstract class MapDrawContext {
     public virtual void OpenFilterSettings() {
     }
 
-    public virtual void JournalReplacementChanged() { }
 
     public virtual long UnixTimeSeconds => global::System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     public FlagArrivalOverlay FlagArrival { get; } = new();
@@ -93,15 +92,13 @@ public abstract class MapDrawContext {
     public virtual DrawTexture GetExpansionCrest(uint id) => GetIcon(id);
     public abstract bool PrepareMarker(MarkerInfo marker);
     public abstract bool IsRadiusHovered(Vector2 center, float radius);
-    internal bool SettingsTypography { get; set; }
-    internal virtual void PrepareSettingsFont(int choice) { }
     public abstract IDrawFont? GetChromeFont(float size, ChromeFontRole role);
     public virtual IDisposable? PushDefaultTextFont() => null;
     public virtual IDrawFont? GetIconFont(float size) => null;
     public virtual bool TryIconGlyphBounds(char glyph, out Vector4 bounds) =>
         DrawBinding.TryGlyphBounds(ImGui.GetFont(), glyph, out bounds);
     public virtual string IconFontDiagnostics() => "icon-fonts=host-unavailable";
-    public virtual string TextDiagnostics() => $"text face=Geist-Regular uiScale={GlobalScale:0.###} "
+    public virtual string TextDiagnostics() => $"text face=Libron-Regular uiScale={GlobalScale:0.###} "
         + "nativePixels=true positionSnap=integer "
         + $"sizeLadder=[{string.Join(",", TextDrawing.Sizes)}] {TextDrawing.LastDraw}";
     public virtual MapColourPreset ActiveColourPreset => MapColourPreset.Original;

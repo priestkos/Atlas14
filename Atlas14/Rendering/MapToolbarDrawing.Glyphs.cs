@@ -8,7 +8,7 @@ public static partial class MapToolbarDrawing {
     private static void DrawToolbarGlyph(ImDrawListPtr list, Vector2 center, int index, ToolbarAction action,
         Vector4 color, float scale) {
         var context = MapDrawContext.Current;
-        var glyph = index == 2 ? AtlasIcons.Eye : AtlasIcons.ForAction(action, context.Config.FollowPlayer);
+        var glyph = index == 2 ? AtlasIcons.Eye : AtlasIcons.ForAction(action, context.Config.FollowingPlayer);
         using var font = context.GetIconFont(TextDrawing.IconPixelSize(Math.Clamp(context.Config.IconSize, 12, 24)
             * scale))?.Push();
         if (font != null && context.TryIconGlyphBounds(glyph, out var ink)) {
@@ -26,7 +26,7 @@ public static partial class MapToolbarDrawing {
                 list.AddCircle(center, 2 * scale, ImGui.GetColorU32(color), 16, scale);
             }
             else
-                DrawGlyph(list, center, action, color, scale, context.Config.FollowPlayer);
+                DrawGlyph(list, center, action, color, scale, context.Config.FollowingPlayer);
             GlyphBounds[index] = new(center.X - 8 * scale, center.Y - 8 * scale, center.X + 8 * scale,
                 center.Y + 8 * scale);
         }

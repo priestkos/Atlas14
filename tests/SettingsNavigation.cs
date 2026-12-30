@@ -18,9 +18,37 @@ void Check(bool ok, string name) {
     if (!ok) failures++;
 }
 var layout = new SettingsLayout { Search = "zoom" };
-var config = new SystemConfig();
-Check(layout.OpenSetting("RingThickness", config) && layout.SelectedTab == SettingsLayout.AppearanceTab
-    && config.ShowAdvancedSettings && layout.Search == "", "Deep link reveals advanced appearance");
+var config = new SystemConfig { TravelActions = false };
+Check(layout.OpenSetting("FeatherWidth", config) && layout.SelectedTab == SettingsLayout.AppearanceTab
+    && !config.ShowAdvancedSettings && layout.Search == "", "Appearance links leave advanced mode alone");
+Check(SettingsLayout.SubTabs[SettingsLayout.AppearanceTab].Length == 0
+    && SettingsLayout.Entries.Where(e => e.Section == "Appearance").All(e => !e.Advanced),
+    "One Appearance page exposes all applicable controls");
+Check(new[] { "AccentColor", "FlatCornerRadius", "FeatherWidth", "MapColour.HueShift", "MapColour.Highlight" }
+    .All(path => layout.OpenSetting(path, config) && layout.SelectedTab == SettingsLayout.AppearanceTab
+        && !config.ShowAdvancedSettings), "Look, frame and colour share one page");
+Check(SettingsLayout.Entries.Where(e => e.Section == "Appearance").Select(e => e.Group).Distinct()
+    .SequenceEqual(new[] { "Style", "Frame", "Map recolour" })
+    && SettingsLayout.Entries.Single(e => e.Path == "FeatherWidth").Group == "Frame",
+    "Frame contains both corners and feather before map colour");
+Check(layout.OpenSetting("Profiles", config) && SettingsLayout.Tabs[layout.SelectedTab] == "Profiles"
+    && layout.OpenSetting("TravelActions", config) && layout.SelectedTab == SettingsLayout.MapTab
+    && !config.TravelActions, "Profiles have a page and finding travel does not grant consent");
+Check(new[] { "MapCircle", "SettingsPalette", "SettingsFont", "FramePreset", "NeutralFrame", "QuestLogReplaceJournal",
+    "QuestLogOpenWithMap", "QuestLogPinned", "QuestLogKeepOpenOnShow" }.All(path => !layout.OpenSetting(path, config))
+    && !SettingsLayout.Presets.Any(p => p.Id is "quest-log-opens" or "frame-effects"), "Retired controls cannot appear in search");
+var essentials = Source("SettingsLayout.Essentials.cs");
+Check(!new[] { "Features", "Manage profiles", "TravelActions", "QuestLog", "quest-log-opens", "SettingsPalette", "MapCircle" }
+    .Any(essentials.Contains), "Essentials omits feature shortcuts and retired settings");
+Check(layout.OpenSetting("FeatherWidth", config), "Return to Appearance");
+var refused = new SystemConfig { TravelActions = false, PaletteTeleportButton = false, AetheryteChips = false,
+    UseAethernetWindow = false };
+SettingsLayout.ResetPage(refused, SettingsLayout.MapTab, Array.IndexOf(SettingsLayout.SubTabs[SettingsLayout.MapTab], "Places"));
+SettingsLayout.Reset(refused, "Map");
+Check(!refused.TravelActions && !refused.PaletteTeleportButton && !refused.AetheryteChips && !refused.UseAethernetWindow,
+    "Neither Places nor Map reset grants refused travel permissions");
+SettingsLayout.Reset(refused, "Tweaks");
+Check(!refused.TravelActions && !refused.AetheryteChips, "Tweak reset respects refused permissions");
 var method = typeof(SettingsLayout).GetMethod("ResolveTab", BindingFlags.Static | BindingFlags.NonPublic);
 Check(method != null, "Native navigation reconciles deferred selection");
 if (method != null) {
@@ -34,7 +62,50 @@ var apply = typeof(SettingsLayout).GetMethod("ApplyPresetChoice", BindingFlags.S
 Check(apply != null, "Preset writes require explicit activation");
 if (apply != null) {
     var commit = apply.CreateDelegate<Func<SystemConfig, SettingsPreset, int, bool>>();
+    var fade = SettingsLayout.Presets.Single(p => p.Id == "map-fade");
+    var c = new SystemConfig { FadeMode = FadeMode.WhenMoving, FadePercent = .42f, GhostOpacity = .64f,
+        GhostRestoreDelay = .9f };
+    Check(fade.Current(c) == SettingsPreset.Custom && commit(c, fade, 1) && c.FadePercent == .42f
+        && c.FadeMode == FadeMode.WhenUnFocused && !c.GhostMode, "Dim preserves custom opacity");
+    c.FadePercent = .53f;
+    Check(fade.Current(c) == 1 && !commit(c, fade, 1) && c.FadePercent == .53f, "Adjusting dim keeps Dim selected");
+    Check(commit(c, fade, 2) && c.GhostMode && c.FadeMode == 0 && c.GhostOpacity == .64f
+        && c.GhostRestoreDelay == .9f, "Click-through clears dim and preserves opacity and delay");
+    c.GhostOpacity = .28f;
+    Check(fade.Current(c) == 2 && !commit(c, fade, 2), "Adjusting moving opacity keeps Click-through selected");
+    c.FadeMode = FadeMode.WhenFocused;
+    Check(fade.Current(c) == SettingsPreset.Custom && commit(c, fade, 2) && c.FadeMode == 0,
+        "Reapplying Click-through repairs mixed saved modes");
+    Check(commit(c, fade, 0) && !c.GhostMode && c.FadeMode == 0 && c.GhostOpacity == .28f && c.FadePercent == .53f,
+        "Solid clears both modes without resetting intensity");
+    var editor = typeof(SettingsLayout).GetMethod("FadeEditor", BindingFlags.Static | BindingFlags.NonPublic)!
+        .CreateDelegate<Func<SystemConfig, SettingsEntry?>>();
+    var set = typeof(SettingsEntry).GetMethod("SetFromEditor", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .CreateDelegate<Action<SettingsEntry, SystemConfig, object>>();
+    Check(editor(c) is null, "No opacity editor for Solid");
+    set(SettingsLayout.Entries.Single(e => e.Path == "FadeMode"), c, FadeMode.WhenMoving);
+    Check(editor(c)?.Path == "FadePercent" && fade.Current(c) == SettingsPreset.Custom, "Custom triggers use Dim opacity");
+    set(SettingsLayout.Entries.Single(e => e.Path == "GhostMode"), c, true);
+    Check(editor(c)?.Path == "GhostOpacity" && c.FadeMode == 0 && fade.Current(c) == 2,
+        "Manual click-through switches the active editor and clears old fade triggers");
+    set(SettingsLayout.Entries.Single(e => e.Path == "FadeMode"), c, FadeMode.WhenUnFocused);
+    Check(!c.GhostMode && fade.Current(c) == 1 && editor(c)?.Path == "FadePercent",
+        "Choosing fade triggers manually leaves click-through");
+    var visibility = SettingsLayout.Presets.Single(p => p.Id == "controls-visibility");
+    c.ShowToolbarOnHover = true;
+    c.AlwaysShowToolbar = false;
+    visibility.Apply(c, 0);
+    Check(!c.PinChrome && !c.AutoHideChrome && c.ShowToolbarOnHover && !c.AlwaysShowToolbar
+        && visibility.ChoiceLabels[0] != "Always shown", "Toolbar rules can mean hover only");
+    visibility.Apply(c, 2);
+    Check(c.PinChrome && !c.AutoHideChrome && visibility.Tooltip.Contains("drag"), "Pin bypasses toolbar rules during drag");
     var preset = SettingsLayout.Presets.Single(p => p.Id == "motion");
+    preset.Apply(c, 1);
+    Check(!c.Motion.PlayerTrail && !c.Motion.PanInertia && c.Motion.ZoneSlidePixels == 0 && c.AnimationSpeed == .75f
+        && preset.Tooltip.Contains("trail"), "Calm keeps animations but removes trail, glide and slide");
+    preset.Apply(c, 2);
+    Check(c.Motion.PlayerTrail && c.Motion.PanInertia && c.Motion.ZoneSlidePixels == 8 && c.AnimationSpeed == 1,
+        "Full restores trail, glide, zone slide and normal speed");
     config.AnimationSpeed = .77f;
     Check(preset.Current(config) == SettingsPreset.Custom && !commit(config, preset, -1)
         && !commit(config, preset, preset.ChoiceCount) && config.AnimationSpeed == .77f,
@@ -106,8 +177,8 @@ Interrupted("Subpage A-B-A", () => { layout.SelectTab(SettingsLayout.MapTab, 0);
 Interrupted("Tab A-B-A", () => { layout.SelectTab(SettingsLayout.AppearanceTab); layout.SelectTab(SettingsLayout.MapTab); });
 Interrupted("Query A-B-A", () => { layout.Search = "map"; layout.Search = ""; });
 Interrupted("Same section link", () => layout.OpenSection("Map", "Quest Log"));
-layout.OpenSetting("RingThickness", config);
-Interrupted("Same setting link", () => layout.OpenSetting("RingThickness", config));
+layout.OpenSetting("FeatherWidth", config);
+Interrupted("Same setting link", () => layout.OpenSetting("FeatherWidth", config));
 var windowType = typeof(SettingsLayout).Assembly.GetType("Atlas14.Windows.ConfigurationWindow", true)!;
 var window = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(windowType);
 windowType.GetField("layout", hidden)!.SetValue(window, layout);

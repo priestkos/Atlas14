@@ -79,13 +79,12 @@ Check("partly clipped actions do not dispatch", () => {
 static string PanelPath(string panel, [global::System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
     Path.Combine(Path.GetDirectoryName(source)!, "../../Atlas14/Windows", panel + ".cs");
 foreach (var panel in new[] { "SettingsProfilesDrawing", "SettingsWindowPresets", "SettingsMappyImportPanel",
-    "SettingsPinImport", "ConfigurationWindow.Markers", "FlagHistoryWindow", "SettingsQuestLogJournal" }) {
+    "SettingsPinImport", "ConfigurationWindow.Markers", "FlagHistoryWindow" }) {
     Check(panel + " family controls", () => {
         var source = File.ReadAllText(PanelPath(panel));
         Require(!source.Contains("ImGui.Checkbox(") && !source.Contains("ImGui.Button(") && !source.Contains("ImGui.SmallButton(")
             && !source.Contains("ChromeControls.TextButton("), "legacy action");
-        Require(panel == "SettingsQuestLogJournal" ? source.Contains("ref config.QuestLogReplaceJournal,")
-            : source.Contains("SecondaryControls.Button("), "missing family control");
+        Require(source.Contains("SecondaryControls.Button("), "missing family control");
         if (panel == "SettingsPinImport") Require(source.Contains("&& travel.Click(key)") && source.Contains("ImGui.BeginDisabled(fresh == 0)"), "pin guards");
         if (panel == "SettingsProfilesDrawing") Require(source.Contains("&& deleteConfirm.Click(deleteKey)"), "delete guard");
         if (panel == "SettingsMappyImportPanel") Require(source.Contains("import && confirm.Click(ConfirmKey)"), "import guard");

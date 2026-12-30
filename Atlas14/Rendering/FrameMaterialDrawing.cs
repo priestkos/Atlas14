@@ -13,10 +13,10 @@ internal static class FrameMaterialDrawing {
             / MathF.Min(maxStep, 2 * MathF.Acos(Math.Clamp(1 - .05f / MathF.Max(radius, .05f), -1, 1)))),
             1, 2048);
 
-    private static void Outline(Vector2 min, Vector2 max, float radius, bool fine) {
+    private static void Outline(Vector2 min, Vector2 max, float radius) {
         outline.Clear();
         radius = Math.Clamp(radius, 0, MathF.Min(max.X - min.X, max.Y - min.Y) / 2);
-        var segments = ArcSegments(radius, MathF.PI / 2, fine ? .04f : .12f);
+        var segments = ArcSegments(radius, MathF.PI / 2, .12f);
         for (var corner = 0; corner < 4; corner++) {
             var center = new Vector2(corner is 0 or 3 ? min.X + radius : max.X - radius,
                 corner < 2 ? min.Y + radius : max.Y - radius);
@@ -25,45 +25,30 @@ internal static class FrameMaterialDrawing {
                 var point = center + radius * new Vector2(MathF.Cos(angle), MathF.Sin(angle));
                 if (outline.Count > 0) {
                     var previous = outline[^1];
-                    var pieces = fine ? Math.Clamp((int)MathF.Ceiling(Vector2.Distance(previous, point) / 3), 1, 1024) : 1;
-                    for (var piece = 1; piece < pieces; piece++)
-                        outline.Add(Vector2.Lerp(previous, point, piece / (float)pieces));
                     if (Vector2.DistanceSquared(previous, point) < .0001f)
                         continue;
                 }
                 outline.Add(point);
             }
         }
-        var last = outline[^1];
         var first = outline[0];
-        var closing = fine ? Math.Clamp((int)MathF.Ceiling(Vector2.Distance(last, first) / 3), 1, 1024) : 1;
-        for (var piece = 1; piece < closing; piece++)
-            outline.Add(Vector2.Lerp(last, first, piece / (float)closing));
         if (Vector2.DistanceSquared(outline[^1], first) < .0001f)
             outline.RemoveAt(outline.Count - 1);
     }
 
-    private static Vector4 Mix(Vector4 a, Vector4 b, float t) {
-        var alpha = a.W + (b.W - a.W) * t;
-        var rgb = Vector3.Lerp(new Vector3(a.X, a.Y, a.Z) * a.W, new Vector3(b.X, b.Y, b.Z) * b.W, t);
-        return new Vector4(alpha > .00001f ? rgb / alpha : Vector3.Zero, alpha);
-    }
-
-    private readonly record struct StrokeKey(Vector2 Size, float Radius, float Width, bool Fine);
-    private sealed record StrokeShape(Vector2[] Points, Vector2[] Normals, float[] Bearings);
+    private readonly record struct StrokeKey(Vector2 Size, float Radius, float Width);
+    private sealed record StrokeShape(Vector2[] Points, Vector2[] Normals);
     private static readonly Dictionary<StrokeKey, StrokeShape> strokeShapes = [];
 
-    private static StrokeShape StrokeShapeFor(Vector2 min, Vector2 max, float radius, float width, float inset, bool fine) {
+    private static StrokeShape StrokeShapeFor(Vector2 min, Vector2 max, float radius, float width, float inset) {
         var size = max - min;
-        var key = new StrokeKey(size, radius, width, fine);
+        var key = new StrokeKey(size, radius, width);
         if (strokeShapes.TryGetValue(key, out var cached))
             return cached;
-        Outline(new Vector2(inset), size - new Vector2(inset), MathF.Max(0, radius - inset), fine);
+        Outline(new Vector2(inset), size - new Vector2(inset), MathF.Max(0, radius - inset));
         var count = outline.Count;
-        var center = size / 2;
         var points = new Vector2[count];
         var normals = new Vector2[count];
-        var bearings = new float[count];
         for (var index = 0; index < count; index++) {
             var point = outline[index];
             var before = Vector2.Normalize(point - outline[(index + count - 1) % count]);
@@ -72,15 +57,14 @@ internal static class FrameMaterialDrawing {
             normal /= MathF.Max(Vector2.Dot(normal, new Vector2(after.Y, -after.X)), .01f);
             points[index] = point;
             normals[index] = normal;
-            bearings[index] = MathF.Atan2(point.Y - center.Y, point.X - center.X);
         }
         if (strokeShapes.Count >= 48)
             strokeShapes.Clear();
-        return strokeShapes[key] = new(points, normals, bearings);
+        return strokeShapes[key] = new(points, normals);
     }
 
     internal static void DrawStroke(ImDrawListPtr list, Vector2 min, Vector2 max, float radius, float width,
-        Vector4 color, MapDrawingConfig? conic = null) {
+        Vector4 color) {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.Stroke);
         var shortSide = MathF.Min(max.X - min.X, max.Y - min.Y);
         if (shortSide <= 2 || width <= 0)
@@ -89,34 +73,18 @@ internal static class FrameMaterialDrawing {
         var inset = (width + 1) / 2;
         if (max.X - min.X <= inset * 2 || max.Y - min.Y <= inset * 2)
             return;
-        var shape = StrokeShapeFor(min, max, radius, width, inset, conic is not null);
+        var shape = StrokeShapeFor(min, max, radius, width, inset);
         var count = shape.Points.Length;
-        var angle = conic is null ? 0
-            : (float)((conic.RingAngle + (conic.RingRotate ? ImGui.GetTime() * conic.RingRotationSpeed : 0)) % 360)
-                * MathF.PI / 180;
         var uv = ImGui.GetFontTexUvWhitePixel();
+        color.W *= MathF.Min(width, 1);
+        var packed = ImGui.GetColorU32(color);
+        var clear = packed & 0x00FFFFFFu;
+        var half = MathF.Max(0, width - 1) / 2;
         list.PrimReserve(count * 18, count * 4);
         var firstIndex = DrawBinding.VertexIndex(list);
         for (var index = 0; index < count; index++) {
             var point = min + shape.Points[index];
             var normal = shape.Normals[index];
-            var tint = color;
-            if (conic is not null) {
-                var turns = (shape.Bearings[index] - angle) / MathF.Tau;
-                turns -= MathF.Floor(turns);
-                tint = Mix(conic.RingColorA, conic.RingColorB, 1 - MathF.Abs(turns * 2 - 1));
-                var distance = MathF.Min(turns, 1 - turns) * 360;
-                var sweep = Math.Clamp(1 - distance / MathF.Max(conic.RingSweepWidth / 2, .5f), 0, 1);
-                sweep *= sweep * (3 - 2 * sweep);
-                var highlight = Vector3.Lerp(new Vector3(conic.AccentColor.X, conic.AccentColor.Y, conic.AccentColor.Z),
-                    new Vector3(conic.RingAccentColor.X, conic.RingAccentColor.Y, conic.RingAccentColor.Z),
-                    Math.Clamp(conic.RingIntensity, 0, 1));
-                tint = Mix(tint, new Vector4(highlight, conic.RingAccentColor.W), sweep);
-            }
-            tint.W *= MathF.Min(width, 1);
-            var packed = ImGui.GetColorU32(tint);
-            var clear = packed & 0x00FFFFFFu;
-            var half = MathF.Max(0, width - 1) / 2;
             list.PrimWriteVtx(point + normal * (half + 1), uv, clear);
             list.PrimWriteVtx(point + normal * half, uv, packed);
             list.PrimWriteVtx(point - normal * half, uv, packed);

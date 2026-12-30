@@ -53,21 +53,13 @@ public static class MapWindowDrawing {
         var scale = MapDrawContext.Current.GlobalScale;
         var (min, max) = MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
         var rounding = MapShape.Current;
-        var drawList = ImGui.GetWindowDrawList();
-
-        if (config.NeutralFrame || config.FramePreset != FramePreset.Hairline) {
-            FramePresetDrawing.Draw(drawList, min, max, rounding, config, scale);
+        var shortSide = MathF.Min(max.X - min.X, max.Y - min.Y);
+        if (shortSide <= 4)
             return;
-        }
-
-        DrawConicRing(drawList, min, max, rounding);
-    }
-
-    private static void DrawConicRing(ImDrawListPtr list, Vector2 min, Vector2 max, float radius) {
-        var context = MapDrawContext.Current;
-        if (context.Config.RingEnabled)
-            FrameMaterialDrawing.DrawStroke(list, min, max, radius, context.Config.RingThickness * context.GlobalScale,
-                Vector4.One, context.Config);
+        var drawList = ImGui.GetWindowDrawList();
+        var unit = MathF.Min(scale, shortSide / 64);
+        DrawGradientRing(drawList, min, max, rounding, 10 * unit, config.AccentColor with { W = .65f }, 2);
+        FrameMaterialDrawing.DrawStroke(drawList, min, max, rounding, unit, new Vector4(1, 1, 1, .14f));
     }
 
     private static readonly global::System.Collections.Generic.List<Vector2> ringOuter = [];

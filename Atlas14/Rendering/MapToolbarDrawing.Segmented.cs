@@ -13,7 +13,7 @@ public static partial class MapToolbarDrawing {
         var scale = AtlasTheme.ChromeScale;
         var (safeMin, safeMax) = ChromeLayout.ToolbarSafeBounds();
         var available = safeMax.X - safeMin.X;
-        var fullCount = context.Config.UseCustomWindowChrome ? FullButtonCount : FullButtonCount - 1;
+        var fullCount = FullButtonCount;
         var fullWidth = CollapsedWidth(fullCount) * scale;
         var searchWidth = palette?.InlineWidth(scale) ?? 0;
         var searching = palette?.IsOpen == true;
@@ -29,7 +29,7 @@ public static partial class MapToolbarDrawing {
         var targetSearchWidth = searching ? 240 * scale : searchWidth;
         var centerAllowance = 2 * (AtlasTheme.ToolbarCenterMargin - AtlasTheme.Inset) * scale;
         var collapsedCompact = available < fullWidth;
-        var collapsedCount = collapsedCompact ? (context.Config.UseCustomWindowChrome ? 3 : 2) : fullCount;
+        var collapsedCount = collapsedCompact ? 3 : fullCount;
         if (available < CollapsedWidth(collapsedCount) * scale)
             collapsedCount = 2;
         var compact = available < fullWidth + targetSearchWidth;
@@ -41,7 +41,7 @@ public static partial class MapToolbarDrawing {
             compactDuringSearch = compact;
         else if (searchWidth > 1)
             compact = compactDuringSearch;
-        var count = compact ? (context.Config.UseCustomWindowChrome ? 3 : 2) : fullCount;
+        var count = compact ? 3 : fullCount;
         if (available < CollapsedWidth(count) * scale + targetSearchWidth)
             count = 2;
         if (searchOnly)
@@ -134,7 +134,7 @@ public static partial class MapToolbarDrawing {
                 var min = origin + new Vector2(x, inset);
                 var buttonSize = new Vector2(height - 2 * inset);
                 ButtonBounds[buttonIndex] = new(min.X, min.Y, min.X + buttonSize.X, min.Y + buttonSize.Y);
-                var active = action == ToolbarAction.Follow && context.Config.FollowPlayer
+                var active = action == ToolbarAction.Follow && context.Config.FollowingPlayer
                     || id == "Lens" && (ImGui.IsPopupOpen(MapMenu) || ImGui.IsPopupOpen("Atlas_Show_Layers"))
                     || id == "Filters" && FilterBarDrawing.PopoverOpen;
                 ImGui.SetCursorScreenPos(min);

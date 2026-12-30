@@ -12,8 +12,8 @@ public static class ViewportMath {
             frame * new Vector2(.05f, .08f));
     private const float MaxFitGrowth = 1.25f;
 
-    public static float WidenedFit(MapDrawingConfig config, Vector2 frame, Vector2 bounds, float fit, float dpi) {
-        if (config.MapCircle || !(fit > 0))
+    public static float WidenedFit(Vector2 frame, Vector2 bounds, float fit, float dpi) {
+        if (!(fit > 0))
             return fit;
         var available = Vector2.Max(Vector2.One, frame - FitPadding(frame, dpi) * 2);
         var filling = MathF.Max(available.X / MathF.Max(1, bounds.X), available.Y / MathF.Max(1, bounds.Y));
@@ -25,8 +25,8 @@ public static class ViewportMath {
         texture = Vector2.Max(Vector2.One, texture);
         var small = (config.ViewportSmallMap || MathF.Max(texture.X, texture.Y) <= 1024
                 || content?.IsSmall(texture) == true);
-        frame = Vector2.Max(Vector2.One, HalfFrame(frame, config.MapCircle) * 2);
-        var cover = MinimumScale(frame, texture, false);
+        frame = Vector2.Max(Vector2.One, frame);
+        var cover = MinimumScale(frame, texture);
         var contain = MathF.Max(.001f,
             MathF.Min(MathF.Max(1, frame.X - 32) / texture.X, MathF.Max(1, frame.Y - 32) / texture.Y));
         var min = config.ClampToMap ? (small ? contain : cover) : .05f;
@@ -43,35 +43,33 @@ public static class ViewportMath {
     public static (float Scale, Vector2 Offset) Constrain(MapDrawingConfig config, Vector2 frame, Vector2 texture,
         float scale, Vector2 offset) {
         var limits = Limits(config, frame, texture);
-        var circle = config.MapCircle;
         scale = Math.Clamp(float.IsFinite(scale) ? scale : limits.Fit, limits.Minimum, limits.Maximum);
         if (!float.IsFinite(offset.X) || !float.IsFinite(offset.Y))
             offset = Vector2.Zero;
-        return (scale, config.ClampToMap ? ClampOffset(offset, frame, texture, scale, circle) : offset);
+        return (scale, config.ClampToMap ? ClampOffset(offset, frame, texture, scale) : offset);
     }
 
-    public static Vector2 ClampOffset(Vector2 offset, Vector2 frame, Vector2 texture, float scale, bool circle) {
-        var half = Vector2.Min(HalfFrame(frame, circle) / scale, texture / 2);
+    public static Vector2 ClampOffset(Vector2 offset, Vector2 frame, Vector2 texture, float scale) {
+        var half = Vector2.Min(frame / 2 / scale, texture / 2);
         return Vector2.Clamp(offset, new Vector2(1024) - texture + half, new Vector2(1024) - half);
     }
 
     public readonly record struct BoundsFit(float Scale, Vector2 Offset, bool ContainsBoth);
 
-    public static BoundsFit FitBounds(Vector2 a, Vector2 b, Vector2 frame, Vector2 texture, bool circle, bool clamp,
+    public static BoundsFit FitBounds(Vector2 a, Vector2 b, Vector2 frame, Vector2 texture, bool clamp,
         float maximum, Vector4 insets, float? minimumOverride = null) {
-        var minimum = minimumOverride ?? (clamp ? MinimumScale(frame, texture, circle) : .05f);
+        var minimum = minimumOverride ?? (clamp ? MinimumScale(frame, texture) : .05f);
         maximum = MathF.Max(minimum, maximum);
-        var half = HalfFrame(frame, circle);
+        var half = frame / 2;
         var safeHalf = Vector2.Max(new Vector2(1),
             half - new Vector2(MathF.Max(insets.X, insets.Z), MathF.Max(insets.Y, insets.W)));
         var midpoint = (a + b) / 2;
-        Vector2 Center(float scale) => clamp ? ClampCenter(midpoint, frame, texture, scale, circle) : midpoint;
+        Vector2 Center(float scale) => clamp ? ClampCenter(midpoint, frame, texture, scale) : midpoint;
         float Score(float scale) {
             var center = Center(scale);
             var x = Vector2.Abs(a - center) * scale / safeHalf;
             var y = Vector2.Abs(b - center) * scale / safeHalf;
-            return circle ? MathF.Max(x.LengthSquared(), y.LengthSquared())
-                : MathF.Max(MathF.Max(x.X, x.Y), MathF.Max(y.X, y.Y));
+            return MathF.Max(MathF.Max(x.X, x.Y), MathF.Max(y.X, y.Y));
         }
         if (Score(maximum) <= 1)
             return new BoundsFit(maximum, new Vector2(1024) - Center(maximum), true);
@@ -106,16 +104,12 @@ public static class ViewportMath {
 
     public static float FrameExtent(Vector2 frame) => MathF.Max(1, MathF.Min(frame.X, frame.Y));
 
-    public static Vector2 HalfFrame(Vector2 frame, bool circle) => (circle ? new Vector2(FrameExtent(frame)) : frame)
-        / 2;
-
-    public static float MinimumScale(Vector2 frame, Vector2 texture, bool circle) {
-        var extent = HalfFrame(frame, circle) * 2;
-        return MathF.Max(extent.X / texture.X, extent.Y / texture.Y);
+    public static float MinimumScale(Vector2 frame, Vector2 texture) {
+        return MathF.Max(frame.X / texture.X, frame.Y / texture.Y);
     }
 
-    public static Vector2 ClampCenter(Vector2 center, Vector2 frame, Vector2 texture, float scale, bool circle) {
-        var half = Vector2.Min(HalfFrame(frame, circle) / scale, texture / 2);
+    public static Vector2 ClampCenter(Vector2 center, Vector2 frame, Vector2 texture, float scale) {
+        var half = Vector2.Min(frame / 2 / scale, texture / 2);
         return Vector2.Clamp(center, half, texture - half);
     }
 
@@ -123,7 +117,7 @@ public static class ViewportMath {
         Vector2 cursorFromCenter, float oldScale, float newScale) {
         var center = ZoomAtCursor(new Vector2(1024) - offset, cursorFromCenter, oldScale, newScale);
         if (config.ClampToMap)
-            center = ClampCenter(center, frame, texture, newScale, config.MapCircle);
+            center = ClampCenter(center, frame, texture, newScale);
         return new Vector2(1024) - center;
     }
 

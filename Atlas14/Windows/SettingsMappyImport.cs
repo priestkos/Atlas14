@@ -27,7 +27,7 @@ public static class MappyImport {
             "EnableShiftDragMove", "LockWindow", "ScaleWithZoom", "CenterOnFlag", "CenterOnGathering", "CenterOnQuest",
             "LockCenterOnMap", "ZoomLocked", "ShowPlayers", "ShowPlayerIcon", "NoFocusOnAppear",
             "SuppressNativeMapOpenSound", "CenterOnOpen", "ZoomSpeed"]),
-        ("window and toolbar", ["HideWindowFrame", "HideWindowBackground", "AlwaysShowToolbar", "ShowToolbarOnHover",
+        ("window and toolbar", ["AlwaysShowToolbar", "ShowToolbarOnHover",
             "ShowCoordinateBar", "FadeMode", "FadePercent"]),
         ("labels", ["ShowRegionLabel", "ShowMapLabel", "ShowTextLabels",
             "ScaleTextWithZoom", "LargeAreaTextScale", "SmallAreaTextScale"]),

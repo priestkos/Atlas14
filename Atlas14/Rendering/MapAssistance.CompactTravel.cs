@@ -121,7 +121,6 @@ public sealed partial class MapAssistance {
         PrepareFare(card);
         var note = CardNote(card with { Note = "" });
         var line = TextDrawing.Measure("M").Y;
-        var circle = context.Config.MapCircle;
         var tall = MeasureDetails(fullDestination, note, extent - 2 * AtlasTheme.Grid * s, s).Height > 2 * line;
         var fareWidth = tall ? MathF.Max(TextDrawing.Measure(compactConfirmLabel).X, TextDrawing.Measure(changedCostLabel).X) : 0;
         TravelPlacement Try(float width, int lines, bool bounded = false) {
@@ -142,18 +141,10 @@ public sealed partial class MapAssistance {
             return new(box, new(title, note, hint, unique, wideTitle));
         }
         for (var lines = 3; lines >= 2; lines--) {
-            if (circle && tall) {
-                var height = MathF.Ceiling(CompactFixedHeight * s + MathF.Max(CompactAction * s, lines * line));
-                var wide = MathF.Min(ChromeLayout.CompactTravelWidth(height), MathF.Floor(TeleportCardWidth * s));
-                if (wide > extent && Try(wide, lines) is { Compact: not null } expanded)
-                    return expanded;
-            }
             var result = Try(extent, lines);
             if (result.Bounds != default)
                 return result;
         }
-        if (circle && extent > 80 * s && Try(MathF.Floor(80 * s), 3) is { Compact: not null } narrow)
-            return narrow;
         return Try(extent, 2, true);
     }
 

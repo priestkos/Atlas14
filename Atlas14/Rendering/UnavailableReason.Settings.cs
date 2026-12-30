@@ -2,7 +2,6 @@ namespace Atlas14.Rendering;
 
 public static partial class UnavailableReason {
     public static string Setting(string path) => path switch {
-        "FlatCornerRadius" => "Requires a rectangular map with a neutral frame.",
         "MapColour.Brightness"
         or "MapColour.Contrast"
         or "MapColour.Saturation"
@@ -14,19 +13,9 @@ public static partial class UnavailableReason {
         or "MapColour.Mid"
         or "MapColour.Highlight" => "Choose Custom map colours and enable Three-colour map.",
         "FeatherWidth" => "Enable Soften map edge first.",
-        "RingThickness"
-        or "RingColorA"
-        or "RingColorB"
-        or "RingAccentColor"
-        or "RingAngle"
-        or "RingSweepWidth"
-        or "RingIntensity"
-        or "RingRotate" => "Enable Gradient border first.",
-        "RingRotationSpeed" => "Enable Gradient border and Rotate border first.",
         "FollowReturnTrigger" => "Enable Return to player after dragging.",
         "FollowReturnIdleSeconds" => "Enable Return to player after dragging and choose the idle trigger in Atlas14.",
         "FollowReturnEaseMs" => "Enable Return to player after dragging and animations in Atlas14.",
-        "QuestLogKeepOpenOnShow" => "Unpin the quest log to change this.",
         "OnlyIfViewingCurrentZone"
         or "SwitchInDuties" => "Enable automatic map switching first.",
         "ScaleTextWithZoom"

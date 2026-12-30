@@ -18,7 +18,6 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
     private readonly Atlas14.Classes.PvpDiagnosticCommand pvpDiagnosticCommand;
     private readonly Atlas14.Classes.PerfCommand perfCommand;
     private readonly Atlas14.Classes.ProbeCommand probeCommand;
-    private readonly AddonJournalController journalController;
     private readonly MtrOverlay mtrOverlay;
     private readonly AethernetGame aethernetGame;
     private readonly AethernetWindow aethernetWindow;
@@ -64,12 +63,6 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
         pvpDiagnosticCommand = new Atlas14.Classes.PvpDiagnosticCommand();
         perfCommand = Atlas14.Classes.PerfCommand.Register();
         probeCommand = new Atlas14.Classes.ProbeCommand();
-
-
-        System.JournalController = journalController = new AddonJournalController();
-        System.CommandManager.RegisterCommand(new CommandHandler {
-            ActivationPath = "/journal", Delegate = _ => journalController.Toggle(),
-        });
 
         aethernetGame = new AethernetGame(() => System.SystemConfig.UseAethernetWindow, CanPresentAethernet,
             () => System.MapWindow.PlacePalette.Entries);
@@ -151,10 +144,6 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
         Release("aethernet", () => {
             aethernetGame.Dispose();
             aethernetWindow.Release();
-        });
-        Release("journal controller", () => {
-            journalController.Dispose();
-            System.JournalController = null;
         });
         Release("pvp command", pvpDiagnosticCommand.Dispose);
         Release("perf command", perfCommand.Dispose);

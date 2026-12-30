@@ -181,7 +181,7 @@ public sealed unsafe class ZoneSwitchController : IDisposable {
                     }
                     return;
                 }
-                System.SystemConfig.FollowPlayer = true;
+                System.SystemConfig.ResumeFollow();
                 System.MapRenderer.Frame.viewportMotion.Follow.Reset();
                 System.MapRenderer.CenterOnGameObject(player);
                 System.MapWindow.ProcessingCommand = false;

@@ -7,7 +7,7 @@
         <Author>PriestKos</Author>
         <Version>0.1.0.0</Version>
         <Punchline>A flat, minimal map with search, filters, travel cards, world pins and Lifestream buttons.</Punchline>
-        <Description>Replaces the in-game map with a flat ImGui map: search, filters and presets, travel cards, world pins, per-icon settings, Lifestream buttons and window presets. With MappingTheRealm 2.0, preview a walking route to your flag using /atlas mtr preview. Open settings with /atlas to choose a theme and font independently.</Description>
+        <Description>Replaces the in-game map with a flat ImGui map: search, filters and presets, travel cards, world pins, per-icon settings, Lifestream buttons and window presets. With MappingTheRealm 2.0, preview a walking route to your flag using /atlas mtr preview. Open settings with /atlas.</Description>
         <RepoUrl>https://github.com/priestkos/Atlas14</RepoUrl>
         <!-- SourceLink would otherwise take the only git remote (gratis-upstream) as the assembly's RepositoryUrl -->
         <RepositoryUrl>https://github.com/priestkos/Atlas14</RepositoryUrl>
@@ -17,19 +17,18 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <EmbeddedResource Include="Assets/Fonts/**/*.ttf" Exclude="Assets/Fonts/AtkinsonHyperlegible-Regular.ttf" />
+        <EmbeddedResource Include="Assets/Fonts/Icons/icons.ttf" />
         <None Include="Assets/Fonts/Icons/LICENSE-Lucide.txt" CopyToOutputDirectory="PreserveNewest" />
         <None Include="Assets/Fonts/Icons/LICENSE-Phosphor.txt" CopyToOutputDirectory="PreserveNewest" />
-        <None Include="Assets/Fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" />
-        <None Include="Assets/Fonts/OFL-Atkinson.txt" CopyToOutputDirectory="PreserveNewest" />
+        <EmbeddedResource Include="../KosLib/fonts/Libron-Regular.ttf" LogicalName="KosLib.Fonts.Libron-Regular.ttf" />
+        <None Include="../KosLib/fonts/NOTICE.txt" Link="KosFonts/NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Include="../KosLib/src/**/*.cs" Link="KosLib/%(RecursiveDir)%(Filename)%(Extension)" />
+        <Compile Include="../KosLib/src/**/*.cs" Exclude="../KosLib/src/KosFonts.cs;../KosLib/src/KosFontPicker.cs" Link="KosLib/%(RecursiveDir)%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>
         <Reference Include="TerraFX.Interop.Windows" Private="false"/>
     </ItemGroup>
-    <Import Project="../KosLib/KosFonts.props" />
 </Project>

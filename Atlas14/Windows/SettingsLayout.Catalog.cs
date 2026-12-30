@@ -30,29 +30,23 @@ public sealed partial class SettingsLayout {
             entries.Add(new SettingsEntry(section, group, path, label, min, max, format, choices, rowVisible, when, tip,
                 isAdvanced));
         }
-        bool ConicRing(SystemConfig c) => !c.NeutralFrame && c.FramePreset == FramePreset.Hairline;
         bool FlatMarkers(SystemConfig c) => c.MarkerStyle == 1
             && c.Markers.IconStyle != MarkerIconStyle.Game;
 
-        Group("Appearance", "Profiles");
+        Group("Profiles", "Profiles");
         Add("Profiles", "Settings profiles",
             tip: "Save up to five named sets of your settings, switch between them, or copy one as text to share. "
                 + "Window position, filters and pins are not included. Applying a profile can be undone once.");
 
         Group("Appearance", "Style");
-        Add("MapCircle", "Circular map");
         Add("TextSize", "Text size", choices: "Normal|Large|Larger",
             tip: "Text in the map's menus, cards and panels and in this window. Normal is the original size.");
-        Group("Appearance", "Settings window");
-        Add("SettingsPalette", "Colour theme", choices: string.Join('|', SettingsColours.Labels),
-            tip: "Changes this window without changing the map or your font.");
-        Add("SettingsFont", "Settings font", choices: string.Join('|', SettingsFaces.Labels),
-            tip: "Changes this window only. Georgia uses Windows fonts and falls back to Libron if missing.");
-        Group("Appearance", "Atlas14 style");
         Add("AccentColor", "Accent colour", tip: "Highlights map controls and markers, not the Settings theme.");
-        Add("FramePreset", "Frame preset", choices: "Hairline|Double ring|Inset glow|Notched corners|Soft shadow|None");
-        Add("NeutralFrame", "Atlas14 frame style");
-        Add("FlatCornerRadius", "Corner radius", 0, 80, "%.0f px", when: c => c.NeutralFrame && !c.MapCircle);
+        Group("Appearance", "Frame");
+        Add("FlatCornerRadius", "Corner radius", 0, 80, "%.0f px");
+        Add("FeatherEnabled", "Soften map edge");
+        Add("FeatherWidth", "Feather width", 0, 48, "%.0f px", when: c => c.FeatherEnabled,
+            tip: "Fades the map edge. Markers stay inside the solid area.");
         Group("Appearance", "Map recolour");
         Add("MapColour.Preset", "Recolour preset");
         Add("MapColour.Brightness", "Brightness", -1, 1, when: c => c.MapColour.Preset == MapColourPreset.Custom);
@@ -70,21 +64,6 @@ public sealed partial class SettingsLayout {
             when: c => c.MapColour.Preset == MapColourPreset.Custom && c.MapColour.GradientEnabled);
         Add("MapColour.Highlight", "Highlight colour",
             when: c => c.MapColour.Preset == MapColourPreset.Custom && c.MapColour.GradientEnabled);
-        Group("Appearance", "Edge feather");
-        Add("FeatherEnabled", "Soften map edge");
-        Add("FeatherWidth", "Feather width", 0, 48, "%.0f px", when: c => c.FeatherEnabled,
-            tip: "Fades the map edge. Markers stay inside the solid area.");
-        Group("Appearance", "Conic ring", ConicRing);
-        Add("RingEnabled", "Gradient border");
-        Add("RingThickness", "Border thickness", .5f, 8, "%.1f px", when: c => c.RingEnabled);
-        Add("RingColorA", "Border colour 1", when: c => c.RingEnabled);
-        Add("RingColorB", "Border colour 2", when: c => c.RingEnabled);
-        Add("RingAccentColor", "Accent colour stop", when: c => c.RingEnabled);
-        Add("RingAngle", "Angle offset", -180, 180, "%.0f deg", when: c => c.RingEnabled);
-        Add("RingSweepWidth", "Highlight width", 5, 180, "%.0f deg", when: c => c.RingEnabled);
-        Add("RingIntensity", "Highlight intensity", when: c => c.RingEnabled);
-        Add("RingRotate", "Rotate border", when: c => c.RingEnabled);
-        Add("RingRotationSpeed", "Rotation speed", -20, 20, "%.1f deg/s", when: c => c.RingEnabled && c.RingRotate);
 
         Group("Map", "Travel");
         Add("LifestreamButtons", "Lifestream buttons",
@@ -136,14 +115,8 @@ public sealed partial class SettingsLayout {
         Add("PaletteMaxResults", "Search results shown", 1, 12, "%.0f");
         Group("Map", "Quest Log");
         Add("QuestLogShowLocked", "Show quests you have not unlocked");
-        Add("QuestLogOpenWithMap", "Open quest log with the map");
-        Add("QuestLogPinned", "Keep quest log pinned");
-        Add("QuestLogKeepOpenOnShow", "Keep the Quest Log open after Show on map",
-            when: c => !c.QuestLogPinned);
         Add("QuestLogRememberSearch", "Remember my search text");
         Add("QuestLogWidth", "Quest log panel width", 240, 440, "%.0f px");
-        Group("Map", "Journal replacement");
-        Add("QuestLogReplaceJournal", "Use the Atlas14 Quest Log instead of the game's Journal");
         Group("Map", "Aethernet");
         Add("UseAethernetWindow", "Use Atlas14 aethernet window");
         Group("Map", "Window");
@@ -286,6 +259,7 @@ public sealed partial class SettingsLayout {
             tip: "How much of the toolbar and coordinates you still see after they fade. 0 hides them.");
         Add("ChromeIdleDelay", "Wait before fading", 0, 10, "%.1f s", when: c => c.AutoHideChrome && !c.PinChrome);
         Add("ChromeFadeDurationMs", "Fade time", 0, 2000, "%.0f ms", when: c => c.AutoHideChrome && !c.PinChrome);
+        Group("Chrome & motion", "Map opacity");
         Add("GhostMode", "Click-through while moving",
             tip: "While you move, the map fades and your clicks go through it to the game. Point at the "
                     + "map to bring it back. This replaces the older map fade.");
@@ -293,6 +267,8 @@ public sealed partial class SettingsLayout {
         Add("GhostRestoreDelay", "Click-through delay after stopping", 0, 5, "%.1f s", when: c => c.GhostMode,
             tip: "How long clicks keep going through after you stop moving. Point at the map to stop it at "
                     + "once.");
+        Add("FadeMode", "Fade map", tip: "Choosing a fade trigger turns off click-through.");
+        Add("FadePercent", "Map opacity when faded", .05f, 1, when: c => !c.GhostMode && c.FadeMode != 0);
         Group("Chrome & motion", "Chrome layout");
         Add("ChromeScale", "Control size", .8f, 1.6f, "%.2fx");
         const string anchors = "Top left|Top centre|Top right|Bottom left|Bottom centre|Bottom right";
@@ -312,7 +288,7 @@ public sealed partial class SettingsLayout {
         Add("ShowTitleOnMap", "Title on map");
         Add("LocationPlacement", "Location text position", choices: "Floating|In toolbar", when: c => c.ShowTitleOnMap,
             tip: "In toolbar: the place name goes in the toolbar row, between its buttons, and the toolbar "
-                    + "grows to fit it. It hides with the toolbar. Circular maps keep the floating location.");
+                    + "grows to fit it. It hides with the toolbar.");
         Add("ShowRegionLabel", "Region in title");
         Add("ShowMapLabel", "Map in title");
         Group("Chrome & motion", "Atlas14 title");
@@ -351,9 +327,6 @@ public sealed partial class SettingsLayout {
             when: c => c.InterfaceAnimations != InterfaceAnimationMode.Off && c.Motion.ZoneTransition);
         Add("Motion.ZoneSlidePixels", "Zone slide distance", 0, 16, "%.0f px",
             when: c => c.InterfaceAnimations != InterfaceAnimationMode.Off && c.Motion.ZoneTransition);
-        Group("Chrome & motion", "Map opacity");
-        Add("FadeMode", "Fade map");
-        Add("FadePercent", "Map opacity when faded", .05f, 1, when: c => (int)c.FadeMode != 0);
         Group("Chrome & motion", "Arrival notices");
         Add("SubZoneBanner", "Area name when you arrive",
             tip: "Shows the name of a new area for 1.8 seconds, even while the controls are hidden.");
@@ -378,9 +351,6 @@ public sealed partial class SettingsLayout {
         Add("HideBetweenAreas", "Hide between areas");
         Add("HideInCombat", "Hide in combat");
         Add("SuppressNativeMapOpenSound", "Mute the game's map sound");
-        Group("Advanced", "Native window", c => !c.NeutralFrame);
-        Add("HideWindowFrame", "Hide the game's window frame");
-        Add("HideWindowBackground", "Hide the game's window background");
         Group("Advanced", "Diagnostics");
         Add("DebugMode", "Debug marker details", tip: "Shows a marker's ID when you point at it. This setting is not saved.");
         presetCache = SettingsPreset.CreateAll(SettingsPresets.Definitions, entries);
@@ -405,8 +375,7 @@ public sealed partial class SettingsLayout {
         multiSelectCache ?? throw new InvalidOperationException("The catalog is not built.");
 
     private static readonly string[] GroupPriority = [
-        "Appearance/Profiles", "Appearance/Style", "Appearance/Atlas14 style", "Appearance/Map recolour",
-        "Appearance/Frame effects", "Appearance/Edge feather", "Appearance/Conic ring",
+        "Appearance/Style", "Appearance/Frame", "Appearance/Map recolour",
         "Map/Viewport", "Map/Zoom", "Map/Map labels", "Map/Zone changes", "Map/On open", "Map/Place search",
         "Map/Travel", "Map/Map links", "Map/Window", "Map/Spotlight", "Map/Edge pointers", "Map/Measure",
         "Markers/Visibility and interaction", "Markers/Game icon scale", "Markers/Marker colours and size",
@@ -418,6 +387,6 @@ public sealed partial class SettingsLayout {
         "Chrome & motion/Hover cards", "Chrome & motion/Motion", "Chrome & motion/Arrival notices",
         "Chrome & motion/Extras",
         "Filters/Filter buttons", "Filters/Presets",
-        "Advanced/Window behaviour", "Advanced/Native window", "Advanced/Diagnostics",
+        "Advanced/Window behaviour", "Advanced/Diagnostics",
     ];
 }

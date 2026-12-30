@@ -79,7 +79,7 @@ public unsafe class MapContextMenu {
         }
 
         if (ImGui.MenuItem("Center on Map")) {
-            System.SystemConfig.FollowPlayer = false;
+            System.SystemConfig.PauseFollow();
             System.MapRenderer.DrawOffset = Vector2.Zero;
         }
 

@@ -22,7 +22,7 @@ public readonly record struct QuestLogLayout(Vector4 Toggle, Vector4 Panel, bool
         var top = min.Y;
         if (host.Config.MoveHandle) {
             var (shapeMin, shapeMax) = Atlas14.Classes.MapShape.Bounds(position, size);
-            var handle = MoveHandleMath.Geometry(shapeMin, shapeMax, host.Config.MapCircle, MapDrawContext.Current.GlobalScale);
+            var handle = MoveHandleMath.Geometry(shapeMin, shapeMax, MapDrawContext.Current.GlobalScale);
             top = MathF.Max(top, MathF.Ceiling(handle.HitMax.Y + AtlasTheme.Gap * s));
         }
         var layout = Resolve(min, max, top, width, s);

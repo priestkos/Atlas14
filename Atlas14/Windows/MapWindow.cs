@@ -81,18 +81,19 @@ public partial class MapWindow : Window, Rendering.IMapWindowHost {
         Rendering.MapDrawContext.Current.Chrome.Reveal(ImGui.GetTime());
         if (ProcessingCommand) {
             ProcessingCommand = false;
-            System.SystemConfig.FollowPlayer = false;
+            System.SystemConfig.PauseFollow();
             return;
         }
 
-        if (System.SystemConfig.FollowOnOpen) {
+        if (System.SystemConfig.FollowOnOpen && System.SystemConfig.FollowPlayer) {
             System.IntegrationsController.OpenOccupiedMap();
-            System.SystemConfig.FollowPlayer = true;
+            System.SystemConfig.ResumeFollow();
+            System.MapRenderer.Frame.viewportMotion.Follow.Reset();
         }
 
         var centre = System.SystemConfig.CenterOnOpen;
         if (centre == CenterTarget.Map)
-            System.SystemConfig.FollowPlayer = false;
+            System.SystemConfig.PauseFollow();
         System.MapRenderer.Frame.CenterOnOpen(centre,
             Service.ObjectTable.LocalPlayer is { } localPlayer ? new Vector2(localPlayer.Position.X, localPlayer.Position.Z) : null);
     }

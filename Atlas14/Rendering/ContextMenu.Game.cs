@@ -97,7 +97,7 @@ internal sealed unsafe class GameContextMenuActions : IContextMenuActions {
                 new ContextMenuItem(m.PlaceNameSub.ValueNullable?.Name.ExtractText() ?? $"Layer {m.MapIndex}",
                     AtlasIcons.Layers, () => {
                         System.IntegrationsController.OpenMap(m.RowId);
-                        System.SystemConfig.FollowPlayer = false;
+                        System.SystemConfig.PauseFollow();
                         System.MapRenderer.DrawOffset = Vector2.Zero;
                     })).ToArray();
         }

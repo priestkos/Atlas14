@@ -370,7 +370,7 @@ public sealed class PinOverlay(PinStore store, Action<PlaceEntry> show) {
         var s = AtlasTheme.ChromeScale;
         var (min, max, gap) = PinRoom(out _);
         var available = max - min;
-        var preferred = ImGui.GetWindowWidth() * (host.Config.MapCircle ? .67f : .85f);
+        var preferred = ImGui.GetWindowWidth() * .85f;
         var width = MathF.Min(available.X, Math.Clamp(preferred, 210 * s, 348 * s));
         var x = Math.Clamp(anchor.X + 24 * s, min.X, MathF.Max(min.X, max.X - width));
         var (top, bottom) = VerticalRoom(x, width, min.Y, max.Y, gap);

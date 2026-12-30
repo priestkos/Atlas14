@@ -54,14 +54,8 @@ public static class ChromeLayout {
 
     public static (Vector2 Min, Vector2 Max) RawSafeBounds(Vector2 position, Vector2 size) {
         var (min, max) = MapShape.Bounds(position, size);
-        if (MapDrawContext.Current.Config.MapCircle) {
-            var inset = (max - min) * .14644661f;
-            min += inset;
-            max -= inset;
-        }
         var insetSize = AtlasTheme.Inset * AtlasTheme.ChromeScale;
-        if (!MapDrawContext.Current.Config.MapCircle)
-            insetSize += MapShape.Rounding(max - min) * .29289322f;
+        insetSize += MapShape.Rounding(max - min) * .29289322f;
         var padding = new Vector2(MathF.Ceiling(insetSize));
         return (min + padding, Vector2.Max(min + padding, max - padding));
     }
@@ -98,7 +92,7 @@ public static class ChromeLayout {
         }
         if (context.Config is Atlas14.Data.SystemConfig { MoveHandle: true }) {
             var (min, max) = MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-            var handle = MoveHandleMath.Geometry(min, max, context.Config.MapCircle, context.GlobalScale);
+            var handle = MoveHandleMath.Geometry(min, max, context.GlobalScale);
             handleBounds = new(handle.HitMin.X, handle.HitMin.Y, handle.HitMax.X, handle.HitMax.Y);
             occupied.Add(("move-handle", handleBounds, ChromeAnchor.TopCenter));
         }
@@ -212,26 +206,6 @@ public static class ChromeLayout {
         return result;
     }
 
-    internal static float CompactTravelWidth(float height) {
-        Begin();
-        var (lo, hi) = MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-        var gap = AtlasTheme.Grid * AtlasTheme.ChromeScale;
-        var radius = (hi.X - lo.X) / 2 - MathF.Max(gap, MapShape.FeatherWidth);
-        var centre = (lo.Y + hi.Y) / 2;
-        var top = centre - radius;
-        var bottom = centre + radius;
-        foreach (var (_, box, _) in occupied) {
-            if (box.Y + box.W < 2 * centre)
-                top = MathF.Max(top, box.W + gap);
-            else
-                bottom = MathF.Min(bottom, box.Y - gap);
-        }
-        if (bottom - top < height)
-            return 0;
-        var reach = MathF.Max(height / 2, MathF.Max(top + height - centre, centre + height - bottom));
-        return MathF.Floor(2 * MathF.Sqrt(MathF.Max(0, radius * radius - reach * reach)));
-    }
-
     internal static Vector4 PlaceCompactTravel(Vector2 size, float minimumHeight = 0) {
         const string id = "compact-travel";
         const ChromeAnchor anchor = ChromeAnchor.BottomCenter;
@@ -247,18 +221,6 @@ public static class ChromeLayout {
         (min, max) = CompactBounds();
         if (result == default)
             result = Resolve(min, max, size, anchor, obstacles, gap);
-        if (result == default && MapDrawContext.Current.Config.MapCircle) {
-            var (lo, hi) = MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-            var radius = (hi.X - lo.X) / 2 - MathF.Max(gap, MapShape.FeatherWidth);
-            if (size.X / 2 > radius)
-                return default;
-            var reach = MathF.Sqrt(radius * radius - size.X * size.X / 4);
-            min.X = (lo.X + hi.X - size.X) / 2;
-            max.X = min.X + size.X;
-            min.Y = (lo.Y + hi.Y) / 2 - reach;
-            max.Y = (lo.Y + hi.Y) / 2 + reach;
-            result = Resolve(min, max, size, anchor, obstacles, gap);
-        }
         if (result == default && minimumHeight > 0) {
             result = Resolve(min, max, new(size.X, minimumHeight), anchor, obstacles, gap);
             if (result != default) {
@@ -322,12 +284,6 @@ public static class ChromeLayout {
         var scale = AtlasTheme.ChromeScale;
         var result = TravelPopoverMath.Resolve(min, max, size, target, obstacles, 20 * scale, allowOverlap,
             AtlasTheme.Grid * scale);
-        if (result == default && MapDrawContext.Current.Config is { MapCircle: true }) {
-            var (lo, hi) = MapShape.Bounds(ImGui.GetWindowPos(), ImGui.GetWindowSize());
-            var radius = (hi.X - lo.X) / 2 - MathF.Ceiling(MathF.Max(AtlasTheme.Inset * scale, MapShape.FeatherWidth));
-            result = TravelPopoverMath.ResolveInCircle((lo + hi) / 2, radius, size, target, obstacles,
-                20 * scale, AtlasTheme.Grid * scale);
-        }
         if (result != Vector4.Zero)
             occupied.Add((id, result, ChromeAnchor.TopLeft));
         return result;

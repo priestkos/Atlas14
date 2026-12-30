@@ -11,7 +11,7 @@ public sealed partial class MeasureTool {
     private string labelText = "";
     private Vector2 labelPos, labelSize;
     private bool labelCompact;
-    private (Vector2 Size, float Scale, bool Circle)? labelRoom;
+    private (Vector2 Size, float Scale)? labelRoom;
     private readonly List<(float From, float To)> covered = [];
     private Vector2 hintFirst = new(float.NaN), hintSecond;
     private readonly HintRow[] hintRows = [new("From", ""), new("To", ""), new("Copy", "Right-click", true)];
@@ -57,7 +57,7 @@ public sealed partial class MeasureTool {
             || !host.Renderer.ViewportReady || MapId != host.Renderer.ViewedMapId
             || LocationMenuDrawing.IsOpen || host.Palette?.IsOpen == true)
             return;
-        if (room != (ImGui.GetWindowSize(), AtlasTheme.ChromeScale, host.Config.MapCircle)) {
+        if (room != (ImGui.GetWindowSize(), AtlasTheme.ChromeScale)) {
             labelRoom = null;
             return;
         }
@@ -144,7 +144,7 @@ public sealed partial class MeasureTool {
         if (!PlaceDistance(clippedA, clippedB, min, max, rounding, false)
             && !PlaceDistance(clippedA, clippedB, min, max, rounding, true)) {
             if (!Dragging && !awaitingEnd)
-                labelRoom = (ImGui.GetWindowSize(), s, host.Config.MapCircle);
+                labelRoom = (ImGui.GetWindowSize(), s);
             return;
         }
         using var motion = UiMotion.Surface("##measure-label", labelPos);

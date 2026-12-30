@@ -56,7 +56,7 @@ public sealed class FatePanel {
 
     private void Open() {
         var quest = MapDrawContext.Current.QuestLog;
-        if (quest.IsOpen && !MapDrawContext.Current.Config.QuestLogPinned)
+        if (quest.IsOpen && !quest.IsPinned)
             quest.Toggle();
         IsOpen = true;
         questWasOpen = quest.IsOpen;
@@ -104,7 +104,7 @@ public sealed class FatePanel {
         corner = QuestLogLayout.ForHost(host, position, size, PanelWidth, out minimumX, out _);
         cornerValid = true;
         toggle = corner.ToggleAt(ChromeLayout.QuestButtonsShown(context) ? 1 : 0);
-        panel = Place(corner, context, host.Config, s, out var room);
+        panel = Place(corner, context, s, out var room);
         Reason = FateList.Reason(pvp, source);
         if (Reason.Length == 0 && !room)
             Reason = FateList.NoRoomReason;
@@ -115,7 +115,7 @@ public sealed class FatePanel {
             Open();
         }
         var questOpen = context.QuestLog.IsOpen;
-        if (IsOpen && questOpen && !questWasOpen && !host.Config.QuestLogPinned)
+        if (IsOpen && questOpen && !questWasOpen && !context.QuestLog.IsPinned)
             Close();
         questWasOpen = questOpen;
         swallowEscape &= ImGui.IsKeyDown(ImGuiKey.Escape);
@@ -135,11 +135,11 @@ public sealed class FatePanel {
             ImGui.SetNextFrameWantCaptureKeyboard(true);
     }
 
-    private Vector4 Place(in QuestLogLayout layout, MapDrawContext context, MapDrawingConfig config, float scale,
+    private Vector4 Place(in QuestLogLayout layout, MapDrawContext context, float scale,
         out bool room) {
         var result = layout.Panel;
         room = true;
-        if (!config.QuestLogPinned || context.QuestLogSource == null || context.IsPvP)
+        if (!context.QuestLog.IsPinned || context.QuestLogSource == null || context.IsPvP)
             return result;
         var gap = AtlasTheme.Gap * scale;
         var right = result.Z;

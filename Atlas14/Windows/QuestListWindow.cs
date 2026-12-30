@@ -56,7 +56,7 @@ public unsafe class UnacceptedQuestsTabItem : ITabItem {
                         ImGuiSelectableFlags.None,
                         new Vector2(ImGui.GetContentRegionAvail().X, ElementHeight * ImGuiHelpers.GlobalScale))) {
                         System.IntegrationsController.OpenMap(marker.MapId);
-                        System.SystemConfig.FollowPlayer = false;
+                        System.SystemConfig.PauseFollow();
 
                         var mapOffsetVector = DrawHelpers.GetMapOffsetVector();
                         System.MapRenderer.DrawOffset = -marker.Position.AsMapVector()
@@ -108,7 +108,7 @@ public unsafe class AcceptedQuestsTabItem : ITabItem {
                         ImGuiSelectableFlags.None,
                         new Vector2(ImGui.GetContentRegionAvail().X, ElementHeight * ImGuiHelpers.GlobalScale))) {
                         System.IntegrationsController.OpenMap(marker.MapId);
-                        System.SystemConfig.FollowPlayer = false;
+                        System.SystemConfig.PauseFollow();
                         System.MapRenderer.DrawOffset = -marker.Position.AsMapVector();
                     }
 

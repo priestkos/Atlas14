@@ -9,13 +9,13 @@ public readonly record struct EdgePointerBounds(Vector2 Min, Vector2 Max) {
 }
 
 public static class EdgePointerMath {
-    public static float Outside(Vector2 point, Vector2 min, Vector2 max, bool circle) {
+    public static float Outside(Vector2 point, Vector2 min, Vector2 max) {
         var half = (max - min) / 2;
         var delta = Vector2.Abs(point - (min + max) / 2);
-        return circle ? delta.Length() - MathF.Min(half.X, half.Y) : MathF.Max(delta.X - half.X, delta.Y - half.Y);
+        return MathF.Max(delta.X - half.X, delta.Y - half.Y);
     }
 
-    public static bool Project(Vector2 target, Vector2 min, Vector2 max, bool circle, Vector2 halfChip, float inset,
+    public static bool Project(Vector2 target, Vector2 min, Vector2 max, Vector2 halfChip, float inset,
         IReadOnlyList<EdgePointerBounds> obstacles, out Vector2 point) {
         point = default;
         if (!float.IsFinite(target.X) || !float.IsFinite(target.Y))
@@ -28,14 +28,12 @@ public static class EdgePointerMath {
         if (delta.LengthSquared() < .0001f)
             delta = -Vector2.UnitY;
         var start = MathF.Atan2(delta.Y, delta.X);
-        var radius = circle ? MathF.Min(max.X - min.X, max.Y - min.Y) / 2 - halfChip.Length() - inset : 0;
         var obstacleCount = obstacles.Count;
         for (var i = 0; i <= 360; i++) {
             var angle = start + (i == 0 ? 0 : (i % 2 == 0 ? -1 : 1) * ((i + 1) / 2) * MathF.PI / 360);
             var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-            var reach = circle ? radius
-                : MathF.Min(half.X / MathF.Max(.000001f, MathF.Abs(direction.X)),
-                    half.Y / MathF.Max(.000001f, MathF.Abs(direction.Y)));
+            var reach = MathF.Min(half.X / MathF.Max(.000001f, MathF.Abs(direction.X)),
+                half.Y / MathF.Max(.000001f, MathF.Abs(direction.Y)));
             if (reach <= 0)
                 return false;
             var candidate = center + direction * reach;

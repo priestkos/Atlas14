@@ -54,7 +54,7 @@ public sealed class SharedFatePanel {
 
     private void Open() {
         var context = MapDrawContext.Current;
-        if (context.QuestLog.IsOpen && !context.Config.QuestLogPinned)
+        if (context.QuestLog.IsOpen && !context.QuestLog.IsPinned)
             context.QuestLog.Toggle();
         context.Fates.Close();
         IsOpen = true;
@@ -113,7 +113,7 @@ public sealed class SharedFatePanel {
         var s = AtlasTheme.ChromeScale;
         cornerValid = true;
         toggle = corner.ToggleAt(ChromeLayout.CornerButtons(context, safeWidth) - 1);
-        panel = Place(corner, context, host.Config, s, out var room);
+        panel = Place(corner, context, s, out var room);
         Reason = SharedFateList.Reason(context.IsPvP, source);
         if (Reason.Length == 0 && !room)
             Reason = SharedFateList.NoRoomReason;
@@ -121,7 +121,7 @@ public sealed class SharedFatePanel {
             Close();
         var questOpen = context.QuestLog.IsOpen;
         var fateOpen = context.Fates.IsOpen;
-        if (IsOpen && (questOpen && !questWasOpen && !host.Config.QuestLogPinned || fateOpen && !fateWasOpen))
+        if (IsOpen && (questOpen && !questWasOpen && !context.QuestLog.IsPinned || fateOpen && !fateWasOpen))
             Close();
         questWasOpen = questOpen;
         fateWasOpen = fateOpen;
@@ -142,11 +142,11 @@ public sealed class SharedFatePanel {
             ImGui.SetNextFrameWantCaptureKeyboard(true);
     }
 
-    private Vector4 Place(in QuestLogLayout layout, MapDrawContext context, MapDrawingConfig config, float scale,
+    private Vector4 Place(in QuestLogLayout layout, MapDrawContext context, float scale,
         out bool room) {
         var result = layout.Panel;
         room = true;
-        if (!config.QuestLogPinned || context.QuestLogSource == null || context.IsPvP)
+        if (!context.QuestLog.IsPinned || context.QuestLogSource == null || context.IsPvP)
             return result;
         var gap = AtlasTheme.Gap * scale;
         var right = result.Z;

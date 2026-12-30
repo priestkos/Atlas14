@@ -10,10 +10,8 @@ public readonly record struct MoveHandleGeometry(Vector2 Center, Vector2 HitMin,
 }
 
 public static class MoveHandleMath {
-    public static MoveHandleGeometry Geometry(Vector2 min, Vector2 max, bool circle, float scale) {
-        var radius = MathF.Min(max.X - min.X, max.Y - min.Y) / 2;
-        var inset = circle ? radius - MathF.Sqrt(MathF.Max(0, radius * radius - 28 * scale * 28 * scale)) : 0;
-        var center = new Vector2((min.X + max.X) / 2, min.Y + inset + 8 * scale);
+    public static MoveHandleGeometry Geometry(Vector2 min, Vector2 max, float scale) {
+        var center = new Vector2((min.X + max.X) / 2, min.Y + 8 * scale);
         return new(center, center - new Vector2(28, 8) * scale, center + new Vector2(28, 8) * scale);
     }
 

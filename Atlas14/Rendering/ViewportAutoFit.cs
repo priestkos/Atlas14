@@ -10,7 +10,7 @@ public sealed class ViewportAutoFit {
     private ulong? map;
     internal ulong? MapKey => map;
     private long session;
-    private (Vector2 Frame, Vector2 Texture, float Dpi, float UiScale, MapContentBounds? Content, bool Circle,
+    private (Vector2 Frame, Vector2 Texture, float Dpi, float UiScale, MapContentBounds? Content,
         bool ContentFit, bool Clamp, bool Resize)
         ? previous;
     public ViewportViewMode Mode { get; private set; } = ViewportViewMode.AutoFit;
@@ -61,7 +61,7 @@ public sealed class ViewportAutoFit {
         if (Mode != ViewportViewMode.AutoFit)
             return;
         var next = (Frame: frame, Texture: texture, Dpi: dpi, UiScale: config.ChromeScale, Content: bounds,
-            Circle: config.MapCircle, ContentFit: config.FitSmallRoomsToContent, Clamp: config.ClampToMap,
+            ContentFit: config.FitSmallRoomsToContent, Clamp: config.ClampToMap,
             Resize: config.ScaleWithFrame);
         var old = previous.GetValueOrDefault();
         if (previous is null || old != next) {

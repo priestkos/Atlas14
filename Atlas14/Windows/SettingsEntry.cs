@@ -68,15 +68,26 @@ public sealed class SettingsEntry {
 
     public object Value(SystemConfig config) => fields[^1].GetValue(Owner(config))!;
     public void Set(SystemConfig config, object value) {
+        if (Path == nameof(SystemConfig.FollowPlayer)) {
+            config.SetFollowPlayer((bool)value);
+            return;
+        }
         fields[^1].SetValue(Owner(config), value);
-        if (Path == "QuestLogReplaceJournal")
-            MapDrawContext.Current?.JournalReplacementChanged();
         if (Path == "ToolbarAnchor")
             config.ToolbarAnchorExplicit = true;
         if (Path == "LocationAnchor")
             config.LocationAnchorExplicit = true;
         if (Path == "CoordinateAnchor")
             config.CoordinateAnchorExplicit = true;
+    }
+
+    // Only an explicit editor change replaces the other mode. Profile restore and reset use Set directly.
+    internal void SetFromEditor(SystemConfig config, object value) {
+        Set(config, value);
+        if (Path == nameof(SystemConfig.GhostMode) && config.GhostMode)
+            config.FadeMode = 0;
+        if (Path == nameof(SystemConfig.FadeMode) && config.FadeMode != 0)
+            config.GhostMode = false;
     }
 
     public void Reset(SystemConfig config, SystemConfig defaults) {
@@ -184,7 +195,7 @@ public sealed class SettingsEntry {
                 throw new InvalidOperationException($"Unsupported setting type at {Path}.");
         }
         if (changed)
-            Set(config, value);
+            SetFromEditor(config, value);
         return changed;
     }
 }

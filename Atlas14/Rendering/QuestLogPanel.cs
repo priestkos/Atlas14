@@ -32,20 +32,13 @@ public sealed partial class QuestLogPanel {
     public Vector4 PinToggleBounds { get; private set; }
     private int motionEpoch;
     private int escapeFrame = -1;
-    private bool requestedOpen;
     public QuestLogTab Tab { get; private set; }
     public Vector4[] TabBounds { get; } = new Vector4[3];
     public Vector4 CloseBounds { get; private set; }
-    public event Action? Closed;
-    public bool KeepMapOnClose { get; private set; }
-    public void OpenFromJournal() {
-        requestedOpen = true;
-        IsOpen = true;
-    }
     public bool OpenQuest(uint rowId) {
         if (presentation.Find(rowId) is not { } quest || suspended)
             return false;
-        OpenFromJournal();
+        IsOpen = true;
         HideSearch();
         Tab = snapshot.Quests.Any(q => q.RowId == rowId) ? QuestLogTab.Accepted
             : quest.Completed ? QuestLogTab.Completed : QuestLogTab.Unaccepted;
@@ -53,17 +46,13 @@ public sealed partial class QuestLogPanel {
         OpenDetail(quest);
         return true;
     }
-    public void CloseFromJournal() {
-        if (!MapDrawContext.Current.Config.QuestLogPinned) CloseLog(false);
-    }
-    private void CloseLog(bool notify = true) {
-        var wasOpen = IsOpen;
-        IsOpen = keyboard = rowKeyboard = focusSearch = false;
-        requestedOpen = false;
+    private void CloseLog() {
+        IsOpen = IsPinned = keyboard = rowKeyboard = focusSearch = false;
         HideSearch();
         CloseDetail();
-        if (wasOpen && notify) Closed?.Invoke();
     }
+    public bool IsPinned { get; private set; }
+    private void TogglePin() => IsPinned = IsOpen && !IsPinned;
     public bool IsOpen { get; private set; }
     public bool PointerOver { get; private set; }
     public bool InputActive { get; private set; }
@@ -88,21 +77,15 @@ public sealed partial class QuestLogPanel {
 
     public void OnOpen(MapDrawingConfig config) {
         initialized = true;
-        IsOpen = (requestedOpen || config.QuestLogPinned || config.QuestLogOpenWithMap);
-        requestedOpen = false;
-        keyboard = gesture = swallowEscape = focusSearch = false;
-        searchOpen = false;
+        OnClose();
         if (!config.QuestLogRememberSearch)
             query = "";
-        CloseDetail();
     }
 
     public void OnClose() {
-        var wasOpen = IsOpen;
-        requestedOpen = false;
         if (IsOpen || Opacity > .001f)
             motionEpoch++;
-        IsOpen = keyboard = rowKeyboard = gesture = swallowEscape = focusSearch = InputActive = PointerOver = false;
+        IsOpen = IsPinned = keyboard = rowKeyboard = gesture = swallowEscape = focusSearch = InputActive = PointerOver = false;
         Opacity = 0;
         detailOpacity = 0;
         detailQuest = null;
@@ -112,11 +95,10 @@ public sealed partial class QuestLogPanel {
         Layout = default;
         rows.Clear();
         sections.Clear();
-        if (wasOpen) Closed?.Invoke();
     }
 
     public void Toggle() {
-        if (MapDrawContext.Current.Config.QuestLogPinned)
+        if (IsPinned)
             return;
         if (IsOpen) CloseLog();
         else IsOpen = true;
@@ -148,8 +130,6 @@ public sealed partial class QuestLogPanel {
             selected = 0;
         }
         presentation.Update(snapshot);
-        if (host.Config.QuestLogPinned)
-            IsOpen = true;
         if (detailQuest != null) {
             if (Tab == QuestLogTab.Unaccepted && !detailQuest.ClientKnown && !host.Config.QuestLogShowLocked) {
                 detailQuest = null;
@@ -174,7 +154,7 @@ public sealed partial class QuestLogPanel {
                 HideSearch();
             else if (DetailOpen)
                 CloseDetail();
-            else if (!host.Config.QuestLogPinned)
+            else if (!IsPinned)
                 CloseLog();
             swallowEscape = true;
             keyboard = IsOpen;
@@ -277,7 +257,6 @@ public sealed partial class QuestLogPanel {
     }
 
     private void DrawHeader(Vector2 start, float width, float s, bool inline) {
-        var context = MapDrawContext.Current;
         var small = width < 204 * s || inline;
         var button = (small ? 24 : 30) * s;
         var step = button + AtlasTheme.Grid * s;
@@ -300,13 +279,9 @@ public sealed partial class QuestLogPanel {
         else
             DrawTabs(s, width - 104 * s, start);
         ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, end - button - step), 0));
-        var pinned = context.Config.QuestLogPinned;
-        if (ChromeControls.IconButton("##quest-log-pin", AtlasIcons.Pin, pinned ? "Unpin" : "Pin open", new(button),
-            selected: pinned, iconColor: pinned ? AtlasTheme.WarmAccent : AtlasTheme.Secondary)) {
-            context.Config.QuestLogPinned = !pinned;
-            if (context.Config.QuestLogPinned)
-                IsOpen = true;
-        }
+        if (ChromeControls.IconButton("##quest-log-pin", AtlasIcons.Pin, IsPinned ? "Unpin" : "Pin until the map closes", new(button),
+            selected: IsPinned, iconColor: IsPinned ? AtlasTheme.WarmAccent : AtlasTheme.Secondary))
+            TogglePin();
         PinToggleBounds = ItemBounds();
         ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, end - button), 0));
         if (ChromeControls.IconButton("##quest-log-search-toggle", AtlasIcons.Search,
@@ -316,7 +291,7 @@ public sealed partial class QuestLogPanel {
         SearchToggleBounds = ItemBounds();
         ImGui.SetCursorScreenPos(start + new Vector2(MathF.Max(0, width - button), 0));
         CloseBounds = Vector4.Zero;
-        if (separateClose && !context.Config.QuestLogPinned) {
+        if (separateClose && !IsPinned) {
             var close = ChromeControls.IconButton("##quest-log-close", AtlasIcons.X, "", new(button));
             CloseBounds = ItemBounds();
             if (close) {

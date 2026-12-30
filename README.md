@@ -14,9 +14,9 @@ A replacement for the FFXIV main map, with search, filters, travel cards, a Ques
 
 ## What it does
 
-The map uses one layout with solid panels. Accent colour highlights map controls, the player arrow and search selections. The settings window has a separate colour theme.
+The rectangular map has an inset glow. Accent colour highlights map controls, the player arrow and search selections. Settings uses the K’os Mos theme and Libron typeface.
 
-When upgrading from Classic or applying a Classic profile, teleport actions, nearest aetheryte buttons, the palette teleport button, journal and aethernet replacement, and ghost mode start off. Re-enable the ones you want in settings.
+When upgrading from Classic or applying a Classic profile, teleport actions, nearest aetheryte buttons, the palette teleport button, aethernet replacement and click-through start off. Re-enable the ones you want in settings.
 
 - **A flat ImGui map in place of the game's.** Your usual map key or `/atlas map` opens it.
 - **Search.** Zones, aetherytes, quests, markers, NPCs and your pins, with distance, attunement and teleport cost.
@@ -36,16 +36,15 @@ When upgrading from Classic or applying a Classic profile, teleport actions, nea
   clicks. Mappy's own icon settings can be copied in once.
 - **Lifestream buttons.** When Lifestream is loaded: "Let Lifestream take me there" on an aethernet guide, "Go to
   <world>" for a pin on another world, and "Change instance" and "Stop Lifestream" in the right-click menu.
-- **Remembers your view.** Each zone keeps its own pan and zoom. Small areas fit themselves. Follow player starts again
-  a moment after you drag.
-- **Quest Log.** Accepted, Completed and Available quests next to the map. It can take the place of the game's Journal.
+- **Remembers your view.** Each zone keeps its own pan and zoom. Small areas fit themselves. Turn off Follow player and it stays off when you reopen the map.
+- **Quest Log.** Click the map’s quest button to show Accepted, Completed and Available quests. The panel starts closed each time you open the map. The game’s Journal stays separate.
 - **FATEs.** Every FATE on the map with level, progress, time left and distance, an EXP-bonus badge and Shared FATE
   progress.
 - **Travel cards.** Attuned or not, the fare, and the nearest aetheryte for a quest. The Atlas14 Aethernet window has
   guided trips. A click starts the game's own Teleport.
 - **Flags and links.** Flag history, a measuring tool, arrows to targets off the edge of the map, and `<flag>` links
   copied for you to paste.
-- **Settings.** Window presets, colour presets, a circular map, settings profiles with undo, and a one-time copy of
+- **Settings.** Window presets, independent opacity for Dim and Click-through, settings profiles with undo, and a one-time copy of
   Mappy's `System.config.json`. Settings profiles copied from Gratis (`GRATIS1:` codes) paste in too.
 - **The family look.** The chrome takes its colours from KosLib's MaterialKos scheme in KosMos colours.
 - **Readable text.** A Text size setting (Normal, Large, Larger) for the map's menus, cards and panels and the settings
@@ -109,7 +108,6 @@ presets and the small-room scan (`MapRenderer/MapPixelStore.cs`). BC1 maps go th
 | `/atlas map` | Open or close the map |
 | `/atlas mtr preview` | Preview a walking route to your flag on the current map for up to 30 seconds with MappingTheRealm 2.0. Does not move your character. |
 | `/atlas mtr off` | Clear the route preview |
-| `/atlas journal` | Open or close the Quest Log |
 | `/atlas whatsnew` | Show what changed in the latest version |
 | `/atlas link` | Print a clickable map link to the spot under your cursor (or to you) and copy it |
 | `/atlas lens cycle` | Switch to the next preset |
@@ -122,10 +120,11 @@ presets and the small-room scan (`MapRenderer/MapPixelStore.cs`). BC1 maps go th
 
 ## Settings
 
-The settings window has seven tabs (`Windows/SettingsLayout.Tabs.cs`): **Essentials**, **Appearance**, **Map**,
-**Controls**, **Tweaks**, **Advanced** and **Changelog**. On **Tweaks**, search filters the tweaks list. On other tabs it searches the settings catalogue, including advanced controls when their prerequisites are met.
+The settings window has eight tabs (`Windows/SettingsLayout.Tabs.cs`): **Essentials**, **Appearance**, **Map**,
+**Controls**, **Tweaks**, **Advanced**, **Changelog** and **Profiles**. On **Tweaks**, search filters the tweaks list. On other tabs it searches the settings catalogue, including advanced controls when their prerequisites are met.
 
-- **Appearance → Style → Text size**: Normal (the original 14 px body and 12 px small text), Large (16 and 14,
+- **Essentials → Map fade**: select Dim or Click-through and adjust its opacity. The two values are saved separately.
+- **Appearance → Look → Text size**: Normal (the original 14 px body and 12 px small text), Large (16 and 14,
   default) or Larger (18 and 16).
 - **Map → Filters**: turn on **Show advanced** and expand **Filter buttons** to choose which buttons the filter list shows.
 - **Map → Markers → Your pins**: how many pins you have, your pins on other worlds (with a Lifestream button), and the
@@ -161,7 +160,7 @@ dotnet build Atlas14/Atlas14.csproj -c Release    # zip in Atlas14/bin/Release/A
 
 `Atlas14.Tests` compiles Atlas14's pure files without Dalamud and runs them under xUnit. The tests cover:
 
-- Circular map input, pin sharing and map visibility at gathering nodes.
+- Pin sharing and map visibility at gathering nodes.
 - Settings heading contrast on normal and hovered rows.
 - The filter groups: each of the 20 filters has a name, the first 12 keep their saved positions, and every new
   filter is part of exactly one old filter. A copy of the old grouping is in the test and compared against every icon

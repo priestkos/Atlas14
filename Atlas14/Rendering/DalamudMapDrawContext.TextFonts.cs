@@ -5,14 +5,10 @@ using Dalamud.Interface.ManagedFontAtlas;
 namespace Atlas14.Rendering;
 
 internal sealed partial class DalamudMapDrawContext {
-    // Keep map font activity from consuming the settings face's allocation before the window opens.
-    private FontAtlasBudget settingsBudget = new(FontAtlasBudget.MaximumTextHandles,
+    private readonly FontAtlasBudget textBudget = new(FontAtlasBudget.MaximumTextHandles,
         FontAtlasBudget.MaximumArea / 2);
-    private readonly FontAtlasBudget geistBudget = new(FontAtlasBudget.MaximumTextHandles,
-        FontAtlasBudget.MaximumArea / 2);
-
     private readonly FontAtlasBudget fontBudget = new();
-    private readonly global::System.Collections.Generic.Dictionary<(int Choice, int Size), IFontHandle> textHandles = [];
+    private readonly global::System.Collections.Generic.Dictionary<int, IFontHandle> textHandles = [];
     private readonly global::System.Collections.Generic.Dictionary<IFontHandle, TextFont> textDrawFonts = [];
 
     private DefaultTextFont? defaultText;
@@ -39,7 +35,6 @@ internal sealed partial class DalamudMapDrawContext {
     }
 
     private sealed class TextFont(DalamudMapDrawContext owner, IFontHandle handle, int pixels) : IDrawFont {
-        private readonly bool settings = owner.SettingsTypography;
         public readonly int Pixels = pixels;
         public string Validity = "not-checked";
         public int Fallbacks;
@@ -68,7 +63,7 @@ internal sealed partial class DalamudMapDrawContext {
             Fallbacks++;
             TextFont? nearest = null;
             foreach (var other in owner.textDrawFonts.Values)
-                if (!ReferenceEquals(other, this) && other.settings == settings && other.Validity == "valid"
+                if (!ReferenceEquals(other, this) && other.Validity == "valid"
                     && (nearest is null || Math.Abs(other.Pixels - Pixels) < Math.Abs(nearest.Pixels - Pixels)))
                     nearest = other;
             return (nearest is null ? owner.DefaultText : nearest).Push();
@@ -102,64 +97,36 @@ internal sealed partial class DalamudMapDrawContext {
         Service.Log.Warning(error, "Sized text unavailable; using the default Dalamud UI font.");
     }
 
-    private int settingsFace;
-
-    // Switch only at the next PreDraw, before any settings font is pushed. Font callbacks capture
-    // their own choice so an asynchronous rebuild cannot accidentally see the next selection.
-    internal override void PrepareSettingsFont(int choice) {
-        choice = SettingsFaces.Normalize(choice);
-        if (choice == settingsFace) return;
-        foreach (var key in new global::System.Collections.Generic.List<(int Choice, int Size)>(textHandles.Keys)) {
-            if (key.Choice != 11) continue;
-            var handle = textHandles[key];
-            textDrawFonts.Remove(handle);
-            textHandles.Remove(key);
-            try { handle.Dispose(); }
-            catch (Exception error) { LogFontFailure(error); }
-        }
-        settingsBudget = new(FontAtlasBudget.MaximumTextHandles, FontAtlasBudget.MaximumArea / 2);
-        settingsFace = choice;
-    }
-
     private IDrawFont GetChromeFontCore(float size) {
         var pixels = TextDrawing.PixelSize(size);
-        var key = (SettingsTypography ? 11 : 10, pixels);
-        var budget = SettingsTypography ? settingsBudget : geistBudget;
-        if (!textHandles.TryGetValue(key, out var handle)) {
-            if (!budget.Reserve(key.Item1, pixels, FontAtlasBudget.TextGlyphs)) {
-                IFontHandle? nearest = null;
-                var gap = int.MaxValue;
-                foreach (var pair in textHandles)
-                    if (pair.Key.Item1 == key.Item1 && Math.Abs(pair.Key.Item2 - pixels) < gap) {
-                        gap = Math.Abs(pair.Key.Item2 - pixels);
-                        nearest = pair.Value;
-                    }
-                return nearest is null ? DefaultText : GuardText(nearest, gap == int.MaxValue ? 0 : pixels);
+        if (!textHandles.TryGetValue(pixels, out var handle)) {
+            if (!textBudget.Reserve(0, pixels, FontAtlasBudget.TextGlyphs)) {
+                var nearest = 0;
+                foreach (var cached in textHandles.Keys)
+                    if (nearest == 0 || Math.Abs(cached - pixels) < Math.Abs(nearest - pixels))
+                        nearest = cached;
+                return nearest == 0 ? DefaultText : GuardText(textHandles[nearest], nearest);
             }
-            handle = CreateTextFont(pixels, SettingsTypography ? settingsFace : null);
-            textHandles[key] = handle;
+            handle = CreateTextFont(pixels);
+            textHandles[pixels] = handle;
         }
         return GuardText(handle, pixels);
     }
 
-    private IFontHandle CreateTextFont(int pixels, int? face) {
-        var filename = face.HasValue ? SettingsFaces.FileName(face.Value) : "Geist-Regular.ttf";
+    private IFontHandle CreateTextFont(int pixels) {
         var snap = Config.TextPixelSnap;
         var oversample = Math.Clamp(Config.TextOversampleH, 1, 2);
         textSnap = snap;
         textOversample = oversample;
         return Service.PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(toolkit => {
-            using var stream = face.HasValue ? SettingsFaces.Open(face.Value)
-                : typeof(DalamudMapDrawContext).Assembly.GetManifestResourceStream(
-                $"Atlas14.Assets.Fonts.{filename}")
-                ?? throw new global::System.IO.FileNotFoundException(filename);
+            using var stream = SettingsFaces.Open();
             toolkit.Font = toolkit.AddFontFromStream(stream, new SafeFontConfig {
                 SizePx = pixels,
                 OversampleH = oversample,
                 OversampleV = 1,
                 PixelSnapH = snap,
                 GlyphRanges = FontAtlasBudget.TextRanges
-            }, false, filename);
+            }, false, SettingsFaces.FileName);
             toolkit.AddDalamudAssetFont(global::Dalamud.DalamudAsset.NotoSansCjkMedium, new SafeFontConfig {
                 SizePx = pixels,
                 OversampleH = oversample,
@@ -180,20 +147,18 @@ internal sealed partial class DalamudMapDrawContext {
         long iconArea = 0;
         foreach (var size in iconFonts.Keys)
             iconArea += FontAtlasBudget.Estimate(size, AtlasIcons.GlyphRanges.Length / 2);
-        var totalArea = geistBudget.EstimatedArea + settingsBudget.EstimatedArea + iconArea;
-        message.Append($" settings={SettingsFaces.FileName(settingsFace)} settingsHandles={settingsBudget.Count}/{FontAtlasBudget.MaximumTextHandles}"
-            + $" settingsArea={settingsBudget.EstimatedArea} settingsDenied={settingsBudget.Denied}");
-        message.Append($" handles={geistBudget.Count}/{FontAtlasBudget.MaximumTextHandles} "
+        var totalArea = textBudget.EstimatedArea + iconArea;
+        message.Append($" handles={textBudget.Count}/{FontAtlasBudget.MaximumTextHandles} "
             + $"allOwnedHandles={textHandles.Count + iconFonts.Count} "
             + $"estimatedArea={totalArea}/{FontAtlasBudget.MaximumArea}px "
-            + $"textArea={geistBudget.EstimatedArea} iconArea={iconArea} "
-            + $"budgetWarning={geistBudget.Denied > 0 || settingsBudget.Denied > 0 || totalArea > FontAtlasBudget.MaximumArea / 2} "
-            + $"denied={geistBudget.Denied} iconDenied={fontBudget.Denied} "
-            + $"defaultFallbacks={defaultFallbacks} oversample={textOversample}x1 pixelSnapH={textSnap} resetOnSettingsFaceChange=true");
+            + $"textArea={textBudget.EstimatedArea} iconArea={iconArea} "
+            + $"budgetWarning={textBudget.Denied > 0 || totalArea > FontAtlasBudget.MaximumArea / 2} "
+            + $"denied={textBudget.Denied} iconDenied={fontBudget.Denied} "
+            + $"defaultFallbacks={defaultFallbacks} oversample={textOversample}x1 pixelSnapH={textSnap}");
         foreach (var pair in textHandles) {
             textDrawFonts.TryGetValue(pair.Value, out var font);
             const string ranges = "0020-00FF,0300-03FF,2000-206F,221E,2502,2523,2528,2573,E0BE-E0BF";
-            message.Append($"; text({pair.Key.Choice},{pair.Key.Size}) built={pair.Value.Available} "
+            message.Append($"; text({pair.Key}) built={pair.Value.Available} "
                 + $"loadError={pair.Value.LoadException?.GetType().Name ?? "none"} ranges={ranges} "
                 + $"validity={font?.Validity ?? "not-checked"} fallbacks={font?.Fallbacks ?? 0}");
         }

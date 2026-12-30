@@ -166,9 +166,20 @@ public static class ProfileCodec {
             values[nameof(SystemConfig.PaletteTeleportButton)] = off;
             values[nameof(SystemConfig.AetheryteChips)] = off;
             values[nameof(SystemConfig.UseAethernetWindow)] = off;
-            values.Remove(nameof(SystemConfig.QuestLogReplaceJournal));
             values.Remove(nameof(SystemConfig.GhostMode));
         }
+        values.Remove("SettingsPalette");
+        values.Remove("SettingsFont");
+        values.Remove("MapCircle");
+        values.Remove("FramePreset");
+        values.Remove("FrameFont");
+        values.Remove("NeutralFrame");
+        values.Remove("HideWindowFrame");
+        values.Remove("HideWindowBackground");
+        values.Remove("QuestLogOpenWithMap");
+        values.Remove("QuestLogPinned");
+        values.Remove("QuestLogKeepOpenOnShow");
+        values.Remove("QuestLogReplaceJournal");
         if (values.TryGetValue("ReduceMotion", out var reduce) && reduce.ValueKind == JsonValueKind.True)
             values["InterfaceAnimations"] = JsonSerializer.SerializeToElement((int)InterfaceAnimationMode.Off);
         values.Remove("ReduceMotion");

@@ -15,12 +15,9 @@ public sealed partial class SettingsLayout {
     }
 
     private static readonly EssentialCard[] EssentialDefinitions = [
-        new("look", "Map appearance", AtlasIcons.Eye, ["AccentColor", "MapCircle", "FlatCornerRadius"]),
-        new("settings-window", "Settings window", AtlasIcons.Layers, ["SettingsPalette", "SettingsFont"]),
+        new("look", "Map appearance", AtlasIcons.Eye, ["AccentColor", "FlatCornerRadius"]),
         new("controls", "Controls and motion", AtlasIcons.Layers, ["FollowPlayer"],
             ["controls-visibility", "map-fade", "motion"], ["hide-map"]),
-        new("features", "Features", AtlasIcons.Compass, ["TravelActions", "QuestLogReplaceJournal"],
-            ["quest-log-opens"]),
     ];
     private static (EssentialCard Card, SettingsEntry[] Entries, SettingsPreset[] Presets,
         SettingsMultiSelect[] MultiSelects)[]? essentialCards;
@@ -62,13 +59,13 @@ public sealed partial class SettingsLayout {
 
             ImGui.Spacing();
         }
-        ImGui.Spacing();
-        if (ChromeControls.TextButton("Manage profiles", scale: scale))
-            SelectTab(AppearanceTab, Sub.Look);
-        ImGui.Spacing();
         ImGui.PopID();
         return changed;
     }
+
+    private static SettingsEntry? FadeEditor(SystemConfig config) => config.GhostMode
+        ? Array.Find(Entries, entry => entry.Path == nameof(SystemConfig.GhostOpacity))
+        : config.FadeMode != 0 ? Array.Find(Entries, entry => entry.Path == nameof(SystemConfig.FadePercent)) : null;
 
     private static void DrawHelperLine(string text) {
         using var font = SettingsTheme.Font(12);

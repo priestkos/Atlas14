@@ -79,7 +79,7 @@ public sealed class MapViewMemory {
             previous.Lens = lens;
             return true;
         }
-        var pan = config.FollowPlayer ? null : (Vector2?)offset;
+        var pan = config.FollowingPlayer ? null : (Vector2?)offset;
         var extent = ViewportMath.FrameExtent(frame);
         if (previous is not null && previous.Scale == scale && previous.Offset == pan && previous.FrameExtent == extent
             && previous.Lens == config.ActiveLens && previous.Manual == manual && previous.TextureSize == texture

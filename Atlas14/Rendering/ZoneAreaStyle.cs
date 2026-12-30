@@ -72,7 +72,7 @@ public static class ZoneAreaStyle {
                 && mask.Contains(ZoneShapeMask.Uv(mouse, center - half, size)) && MapShape.Contains(mouse)
                 && ImGui.IsWindowHovered();
         }
-        var clip = !context.Config.MapCircle && MapShape.FeatherWidth > 0 && !MapShape.ContainsSymbol(center, half);
+        var clip = MapShape.FeatherWidth > 0 && !MapShape.ContainsSymbol(center, half);
         var list = ImGui.GetWindowDrawList();
         if (clip) {
             var inset = new Vector2(MapShape.FeatherWidth);
@@ -80,17 +80,11 @@ public static class ZoneAreaStyle {
         }
         try {
             var tint = ImGui.GetColorU32(Tint(context.ActiveColourParameters));
-            if (context.Config.MapCircle)
-                DrawInCircle(list, texture, center - half, size, min, max, tint);
-            else
-                list.AddImage(texture.Handle, center - half, center + half, Vector2.Zero, Vector2.One, tint);
+            list.AddImage(texture.Handle, center - half, center + half, Vector2.Zero, Vector2.One, tint);
             if (hovered) {
                 // The zone under the mouse lights up, as on the game's own region map
                 var glow = ImGui.GetColorU32(HoverGlow);
-                if (context.Config.MapCircle)
-                    DrawInCircle(list, texture, center - half, size, min, max, glow);
-                else
-                    list.AddImage(texture.Handle, center - half, center + half, Vector2.Zero, Vector2.One, glow);
+                list.AddImage(texture.Handle, center - half, center + half, Vector2.Zero, Vector2.One, glow);
             }
             context.MarkerRendering.Record(MarkerDrawPath.GameIcon, marker);
             context.MarkerRendering.RecordArea(marker, texture.Size, size);
@@ -116,44 +110,5 @@ public static class ZoneAreaStyle {
                 list.PopClipRect();
         }
         return true;
-    }
-
-    private static void DrawInCircle(ImDrawListPtr list, DrawTexture texture, Vector2 shapeMin, Vector2 shapeSize,
-        Vector2 min, Vector2 max, uint tint) {
-        var center = (min + max) / 2;
-        var radius = MathF.Min(max.X - min.X, max.Y - min.Y) / 2;
-        var feather = MapShape.FeatherWidth;
-        var innerRadius = MathF.Max(0, radius - (feather > 0 ? feather : .5f));
-        var outerRadius = feather > 0 ? radius : radius + .5f;
-        var segments = FrameMaterialDrawing.ArcSegments(radius, MathF.Tau);
-        var clear = tint & 0x00FFFFFFu;
-        list.PushClipRect(shapeMin, shapeMin + shapeSize, true);
-        DrawBinding.PushTexture(list, texture);
-        list.PrimReserve(segments * 9, 1 + segments * 2);
-        var first = DrawBinding.VertexIndex(list);
-        list.PrimWriteVtx(center, (center - shapeMin) / shapeSize, tint);
-        for (var index = 0; index < segments; index++) {
-            var angle = index * MathF.Tau / segments;
-            var direction = new Vector2(MathF.Cos(angle), MathF.Sin(angle));
-            var inner = center + direction * innerRadius;
-            var outer = center + direction * outerRadius;
-            list.PrimWriteVtx(inner, (inner - shapeMin) / shapeSize, tint);
-            list.PrimWriteVtx(outer, (outer - shapeMin) / shapeSize, clear);
-        }
-        for (var index = 0; index < segments; index++) {
-            var a = (ushort)(first + 1 + index * 2);
-            var b = (ushort)(first + 1 + (index + 1) % segments * 2);
-            list.PrimWriteIdx((ushort)first);
-            list.PrimWriteIdx(a);
-            list.PrimWriteIdx(b);
-            list.PrimWriteIdx(a);
-            list.PrimWriteIdx((ushort)(a + 1));
-            list.PrimWriteIdx((ushort)(b + 1));
-            list.PrimWriteIdx(a);
-            list.PrimWriteIdx((ushort)(b + 1));
-            list.PrimWriteIdx(b);
-        }
-        DrawBinding.PopTexture(list);
-        list.PopClipRect();
     }
 }

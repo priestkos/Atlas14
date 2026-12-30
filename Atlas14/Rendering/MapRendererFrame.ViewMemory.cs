@@ -40,7 +40,7 @@ public sealed partial class MapRendererFrame {
     public string ViewMemoryDiagnostics() =>
         $"map={host.MapId} rememberView/lens={host.Config.RememberMapView}/{host.Config.RememberMapLens} "
         + $"entries={ViewMemory.Normalize(host.Config.MapViews).Count}/{MapViewMemory.Capacity} "
-        + $"restoring={restoringView is not null} follow={host.Config.FollowPlayer}";
+        + $"restoring={restoringView is not null} follow={host.Config.FollowingPlayer}";
 
     private void ResolveRememberedTerritory(ulong? previousKey, bool manual) {
         if (previousKey is not { } previous || !host.Config.RememberMapView || host.InstanceMap || host.MapId == 0) {
@@ -131,7 +131,7 @@ public sealed partial class MapRendererFrame {
                 : scale;
             host.Config.MapScale = next;
             viewportMotion.Zoom.Resolve(viewportSize, next, config.ScaleWithFrame);
-            var target = !config.FollowPlayer && !config.LockCenterOnMap ? OpenCenterOffset() ?? saved.Offset : null;
+            var target = !config.FollowingPlayer && !config.LockCenterOnMap ? OpenCenterOffset() ?? saved.Offset : null;
             if (target is { } pan)
                 DrawOffset = ease && motion.EaseFollow
                     ? MotionMath.DampBounded(DrawOffset, pan, ref restorePanVelocity, viewportMotion.LastStep,
@@ -139,11 +139,10 @@ public sealed partial class MapRendererFrame {
                     : pan;
             if (config.ClampToMap)
                 DrawOffset = new Vector2(1024)
-                    - ViewportMath.ClampCenter(new Vector2(1024) - DrawOffset, viewportSize, viewportTextureSize, next,
-                        config.MapCircle);
+                    - ViewportMath.ClampCenter(new Vector2(1024) - DrawOffset, viewportSize, viewportTextureSize, next);
             var clampedTarget = target is { } t && config.ClampToMap
                 ? new Vector2(1024) - ViewportMath.ClampCenter(new Vector2(1024) - t, viewportSize, viewportTextureSize,
-                    next, config.MapCircle)
+                    next)
                 : target;
             if (MathF.Abs(next - scale) < .0001f
                 && (clampedTarget is null || Vector2.DistanceSquared(DrawOffset, clampedTarget.Value) < .0025f))

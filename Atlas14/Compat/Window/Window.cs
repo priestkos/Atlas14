@@ -53,15 +53,14 @@ public abstract class Window : Dalamud.Interface.Windowing.Window {
     public override void PreOpenCheck() =>
         DisableFadeInFadeOut = System.SystemConfig?.EffectiveInterfaceMotion != Rendering.InterfaceAnimationMode.Full;
 
-    private Rendering.SettingsColours.Scope? toolColours;
+    private Windows.SettingsTheme? toolTheme;
 
-    public override void PreDraw() {
-        toolColours = Rendering.SettingsColours.PushStyle(System.SystemConfig.SettingsPalette);
-    }
+    public override void PreDraw() => toolTheme = Windows.SettingsTheme.Push(System.SystemConfig);
 
     public override void PostDraw() {
-        toolColours?.Dispose();
-        toolColours = null;
+        var theme = toolTheme;
+        toolTheme = null;
+        theme?.Pop();
     }
 
     public virtual void Load() {

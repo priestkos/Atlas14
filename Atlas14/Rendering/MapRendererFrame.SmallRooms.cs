@@ -92,7 +92,7 @@ public sealed partial class MapRendererFrame {
             : new MapContentBounds(Vector2.Zero, viewportTextureSize);
         var fit = ZoomLimits.Fit;
         if (ZoomLimits.Small && !host.InstanceMap)
-            fit = ViewportMath.WidenedFit(host.Config, viewportSize, bounds.Size, fit, MapDrawContext.Current.GlobalScale);
+            fit = ViewportMath.WidenedFit(viewportSize, bounds.Size, fit, MapDrawContext.Current.GlobalScale);
         var target = Constrain(fit, new Vector2(1024) - bounds.Center);
         host.Config.MapScale = target.Scale;
         DrawOffset = target.Offset;
@@ -104,7 +104,7 @@ public sealed partial class MapRendererFrame {
         if (!host.Config.FitSmallRoomsToContent || !ZoomLimits.Small
             || roomBounds is not { } bounds || Scale > ZoomLimits.Fit * 1.001f)
             return target;
-        var half = (ViewportMath.HalfFrame(viewportSize, host.Config.MapCircle)
+        var half = (viewportSize / 2
             - ViewportMath.FitPadding(viewportSize, MapDrawContext.Current.GlobalScale))
             / Scale;
         if (half.X < bounds.Size.X / 2 || half.Y < bounds.Size.Y / 2)

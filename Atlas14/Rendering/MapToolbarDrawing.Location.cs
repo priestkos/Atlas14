@@ -10,7 +10,7 @@ public static partial class MapToolbarDrawing {
     private static readonly ActionLabelCache locationLabel = new();
 
     public static bool LocationInToolbar(MapDrawingConfig config) => config.LocationPlacement == LocationPlacement.InToolbar
-        && config.ShowTitleOnMap && !config.MapCircle;
+        && config.ShowTitleOnMap;
 
     private static bool FitLocation(float lead, float separator, float place, float available, string primary,
         out bool showLead, out string fitted) {

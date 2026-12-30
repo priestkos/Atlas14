@@ -8,10 +8,6 @@ namespace Atlas14.Windows;
 public sealed partial class SettingsLayout {
     private static HashSet<string> AdvancedPaths() {
         string[] advanced = [
-            "MapColour.HueShift", "MapColour.Tint", "MapColour.TintStrength", "MapColour.GradientEnabled",
-            "MapColour.Shadow", "MapColour.Mid", "MapColour.Highlight", "FeatherWidth", "RingThickness",
-            "RingColorA", "RingColorB", "RingAccentColor", "RingAngle", "RingSweepWidth", "RingIntensity",
-            "RingRotate", "RingRotationSpeed",
             "TravelConfirmGil", "RememberMapLens", "FollowReturnIdleSeconds", "FollowReturnEaseMs",
             "LockCenterOnMap", "ZoomLocked", "UseLinearZoom", "ZoomSpeed", "PaletteImagery",
             "PaletteMaxResults", "QuestLogWidth", "SwitchInDuties", "EdgePointerMax",
@@ -31,7 +27,7 @@ public sealed partial class SettingsLayout {
             "Motion.Pings", "Motion.PingSeconds", "Motion.TrailSeconds", "Motion.TrailOpacity", "Motion.EaseFollow",
             "Motion.EaseZoom", "Motion.PanInertiaStrength", "Motion.SettleSeconds", "Motion.ZoneTransition",
             "Motion.ZoneSeconds", "Motion.ZoneSlidePixels",
-            "HideWindowFrame", "HideWindowBackground", "DebugMode",
+            "DebugMode",
         ];
         return [.. advanced, .. Enum.GetValues<MarkerGroup>().Select(group => "Filters." + group)];
     }

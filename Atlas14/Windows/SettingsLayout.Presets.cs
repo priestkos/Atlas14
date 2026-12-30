@@ -39,8 +39,15 @@ public sealed partial class SettingsLayout {
         ImGui.BeginGroup();
         var changed = DrawPresetChoices(config, preset, controls, selected, dropdown, s);
         ImGui.EndGroup();
-        if (essentials)
+        if (essentials) {
+            if (preset.Id == "map-fade" && FadeEditor(config) is { } opacity) {
+                using var editor = ImRaii.PushId(opacity.Path);
+                EditorLabel(opacity.Label, 180 * s);
+                ImGui.SetNextItemWidth(MathF.Max(1, MathF.Min(280 * s, ImGui.GetContentRegionAvail().X)));
+                changed |= opacity.Draw(config);
+            }
             DrawHelperLine(preset.Tooltip);
+        }
         return changed;
     }
 

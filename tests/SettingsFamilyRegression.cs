@@ -33,23 +33,21 @@ foreach (var (id, label, expected) in new[] {
     ("##value", (string?)null, "##value"), ("##value", "Moving", "Moving##value"), ("flag", "Always", "Always##flag") })
     Check((string?)caption?.Invoke(null, [id, label]) == expected, $"Switch caption: {expected}");
 
-var colours = theme.Assembly.GetType("Atlas14.Rendering.SettingsColours", true)!;
-var get = colours.GetMethod("Get")!;
-var names = (string[])colours.GetField("Labels")!.GetValue(null)!;
-Check(names.SequenceEqual(["Dusk", "Ledger", "Signal", "K’os Mos"]), "Stable palette IDs");
-foreach (var i in Enumerable.Range(0, names.Length)) {
-    var scheme = get.Invoke(null, [i])!;
+{
+    var colours = theme.Assembly.GetType("Atlas14.Rendering.SettingsColours", true)!;
+    var scheme = colours.GetProperty("Scheme")!.GetValue(null)!;
     double L(string role) {
         var c = (Vector4)scheme.GetType().GetProperty(role)!.GetValue(scheme)!;
         static double Linear(float v) => v <= .04045 ? v / 12.92 : Math.Pow((v + .055) / 1.055, 2.4);
         return .2126 * Linear(c.X) + .7152 * Linear(c.Y) + .0722 * Linear(c.Z) + .05;
     }
     var ratio = new[] { "Surface", "SurfaceContainerHighest", "SecondaryContainer" }.Min(bg => L("OnSurface") / L(bg));
-    Check(ratio >= 4.5, $"{names[i]} body, input and selected text minimum: {ratio:F2}:1");
+    Check(ratio >= 4.5, $"K’os Mos body, input and selected text minimum: {ratio:F2}:1");
 }
 var combo = theme.Assembly.GetType("Atlas14.Rendering.ChromeControls", true)!
     .GetMethod("ComboPreview", BindingFlags.Static | BindingFlags.NonPublic);
+string[] names = ["Normal", "Large", "Larger"];
 foreach (var (items, selected, expected) in new[] {
-    (Array.Empty<string>(), 0, ""), (names, -1, "Dusk"), (names, 2, "Signal"), (names, 10, "K’os Mos") })
+    (Array.Empty<string>(), 0, ""), (names, -1, "Normal"), (names, 1, "Large"), (names, 10, "Larger") })
     Check((string?)combo?.Invoke(null, [items, selected]) == expected, $"Combo preview: {items.Length} choices, index {selected}");
 return failures;

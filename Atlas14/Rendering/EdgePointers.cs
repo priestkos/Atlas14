@@ -116,13 +116,13 @@ public sealed class EdgePointers {
             if (Drawn.Count >= Math.Clamp(host.Config.EdgePointerMax, 1, 12))
                 break;
             var screen = host.Renderer.WorldToScreen(target.World, origin);
-            var outside = EdgePointerMath.Outside(screen, min, max, host.Config.MapCircle);
+            var outside = EdgePointerMath.Outside(screen, min, max);
             if (outside <= 0)
                 continue;
             var distance = playerPosition is { } player ? Vector2.Distance(target.World, player) : float.NaN;
             var label = host.Config.EdgePointerDistance && float.IsFinite(distance) ? $"{distance:0}y" : "";
             var half = new Vector2(label.Length == 0 ? 13 * s : (ImGui.CalcTextSize(label).X + 34 * s) / 2, 12 * s);
-            if (!EdgePointerMath.Project(screen, min, max, host.Config.MapCircle, half, 8 * s, obstacles,
+            if (!EdgePointerMath.Project(screen, min, max, half, 8 * s, obstacles,
                 out var point))
                 continue;
             obstacles.Add(new(point - half - new Vector2(gap), point + half + new Vector2(gap)));

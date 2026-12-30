@@ -20,15 +20,11 @@ public partial class MapWindow {
         if (Rendering.MoveHandleInput.EdgesEnabled(System.SystemConfig))
             Flags |= ImGuiWindowFlags.NoResize;
         pushedGripColors = 0;
-        pushedChromeStyles = System.SystemConfig.NeutralFrame;
-        if (pushedChromeStyles) {
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding,
-                MathF.Max(System.SystemConfig.FlatCornerRadius, 26) * ImGuiHelpers.GlobalScale);
-        }
-        if ((IsFocused || HoveredFlags.Any()) && !pushedChromeStyles)
-            return;
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding,
+            System.SystemConfig.EffectiveCornerRadius * ImGuiHelpers.GlobalScale);
+        pushedChromeStyles = true;
 
         ImGui.PushStyleColor(ImGuiCol.ResizeGrip, Vector4.Zero);
         ImGui.PushStyleColor(ImGuiCol.ResizeGripHovered, Vector4.Zero);
@@ -46,12 +42,7 @@ public partial class MapWindow {
     }
 
     private unsafe void UpdateStyle() {
-        if (System.SystemConfig.UseCustomWindowChrome) {
-            Flags |= ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground;
-        }
-        else {
-            Flags &= ~(ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground);
-        }
+        Flags |= ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground;
 
         if (System.SystemConfig.LockWindow) {
             Flags |= ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove;
@@ -65,13 +56,6 @@ public partial class MapWindow {
         }
         else {
             Flags &= ~ImGuiWindowFlags.NoFocusOnAppearing;
-        }
-
-        if (System.SystemConfig.HideWindowBackground || System.SystemConfig.NeutralFrame) {
-            Flags |= ImGuiWindowFlags.NoBackground;
-        }
-        else {
-            Flags &= ~ImGuiWindowFlags.NoBackground;
         }
 
         if (!PlacePalette.Overlay.IsOpen && !PlacePalette.Overlay.CapturesInput

@@ -52,10 +52,8 @@ public sealed partial class QuestLogPanel {
         if (quest.DestinationNote == QuestTargetSelection.InstanceMapNote)
             MapDrawContext.Current.ContextMenu.Notify(QuestTargetSelection.ThroughDoor);
         CloseDetail();
-        if (!MapDrawContext.Current.Config.QuestLogPinned && !MapDrawContext.Current.Config.QuestLogKeepOpenOnShow) {
-            KeepMapOnClose = true;
+        if (!IsPinned) {
             CloseLog();
-            KeepMapOnClose = false;
         }
     }
 

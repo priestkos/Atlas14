@@ -46,7 +46,7 @@ public partial class MapDrawingConfig : CharacterConfiguration {
         // The previous layout blocked these actions even when their saved switches were on.
         if (LegacyLayout != 0) {
             TravelActions = PaletteTeleportButton = AetheryteChips = false;
-            UseAethernetWindow = QuestLogReplaceJournal = GhostMode = false;
+            UseAethernetWindow = GhostMode = false;
             LensCycleKey = 0;
             TravelActionsInitialized = true;
             LegacyLayout = 0;
@@ -94,40 +94,34 @@ public partial class MapDrawingConfig : CharacterConfiguration {
     public ChromeAnchor CoordinateAnchor = ChromeAnchor.BottomCenter;
     public ChromeAnchor TravelCardAnchor = ChromeAnchor.TopCenter;
 
-    public bool NeutralFrame = true;
-    public FramePreset FramePreset = FramePreset.Hairline;
     public float FlatCornerRadius = 12;
-    public int FrameFont = 0;
+    [JsonIgnore] public float EffectiveCornerRadius => global::System.Math.Clamp(float.IsFinite(FlatCornerRadius) ? FlatCornerRadius : 12f, 0, 80);
     public bool FeatherEnabled = false;
     public float FeatherWidth = 25;
-    public bool RingEnabled = true;
-    public float RingThickness = 5.9f;
-    public Vector4 RingColorA = new(.943128f, .151973f, .151973f, .12f);
-    public Vector4 RingColorB = new(.336493f, .25835f, .25835f, .12f);
-    public Vector4 RingAccentColor = new(1, 1, 1, .95f);
-    public float RingAngle = 85;
-    public float RingSweepWidth = 180;
-    public float RingIntensity = 1;
-    public bool RingRotate = true;
-    public float RingRotationSpeed = -9.6f;
-
-    [JsonIgnore] public bool UseCustomWindowChrome => HideWindowFrame || NeutralFrame;
 
     public bool ShowCoordinateBar = true;
     public bool HideOverlappingLabels = true;
     public Vector4 MapLabelColor = Vector4.One;
 
     public float IconScale = 0.50f;
+    // Only explicit choices belong in the saved field. Browsing can pause the current viewport.
     public bool FollowPlayer = true;
+    private bool followPaused;
+    internal bool FollowingPlayer => FollowPlayer && !followPaused;
+    internal void PauseFollow() => followPaused = true;
+    internal void ResumeFollow() => followPaused = false;
+    internal void SetFollowPlayer(bool enabled) {
+        FollowPlayer = enabled;
+        ResumeFollow();
+    }
+
     public bool FollowReturnToPlayer = true;
     public FollowReturnTrigger FollowReturnTrigger = FollowReturnTrigger.WhenPlayerMoves;
     public float FollowReturnIdleSeconds = 3;
     public float FollowReturnEaseMs = 658;
     public bool ScalePlayerCone = true;
     public float ConeSize = 123.5f;
-    public bool HideWindowFrame = true;
     public bool ShowTitleOnMap = true;
-    public bool MapCircle = false;
     public bool ScaleWithZoom = true;
     public Vector4 AreaColor = ColorVector(KnownColor.CornflowerBlue) with { W = 0.33f };
     public Vector4 AreaOutlineColor = ColorVector(KnownColor.CornflowerBlue) with { W = 0.30f };

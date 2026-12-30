@@ -30,44 +30,12 @@ public class ConfigurationWindow : Window {
         ImGui.SetWindowFocus(WindowName);
     }
 
-    private SettingsTheme? theme;
-    private SettingsColours.Scope? colours;
-
     public override void OnClose() {
         layout.DisarmReset();
         base.OnClose();
     }
 
-    public override void PreDraw() {
-        var context = Rendering.MapDrawContext.Current;
-        context.SettingsTypography = true;
-        try {
-            context.PrepareSettingsFont(System.SystemConfig.SettingsFont);
-            AtlasTheme.SettingsScheme = SettingsColours.Get(System.SystemConfig.SettingsPalette);
-            theme = SettingsTheme.Push(System.SystemConfig);
-            colours = SettingsColours.PushStyle(System.SystemConfig.SettingsPalette);
-        }
-        catch {
-            PostDraw();
-            throw;
-        }
-    }
-
-    public override void PostDraw() {
-        try {
-            colours?.Dispose();
-        }
-        finally {
-            theme?.Pop();
-            colours = null;
-            AtlasTheme.SettingsScheme = null;
-            Rendering.MapDrawContext.Current.SettingsTypography = false;
-            theme = null;
-        }
-    }
-
     protected override void DrawContents() {
-        using var font = SettingsTheme.Font(14);
         if (!layout.Draw(System.SystemConfig, DrawExtensions, ResetExtensions))
             return;
         if (System.MapWindow.SizeConstraints is { } constraints) {

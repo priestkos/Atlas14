@@ -110,7 +110,7 @@ public unsafe partial class IntegrationsController {
         var coordinates = new Vector2(marker.X, marker.Y) / 16.0f * DrawHelpers.GetMapScaleFactor()
             - DrawHelpers.GetMapOffsetVector();
 
-        System.SystemConfig.FollowPlayer = false;
+        System.SystemConfig.PauseFollow();
         System.MapRenderer.DrawOffset = -coordinates;
     }
 
@@ -118,7 +118,7 @@ public unsafe partial class IntegrationsController {
         var coordinates = marker.Position.AsMapVector() * DrawHelpers.GetMapScaleFactor()
             - DrawHelpers.GetMapOffsetVector();
 
-        System.SystemConfig.FollowPlayer = false;
+        System.SystemConfig.PauseFollow();
         System.MapRenderer.DrawOffset = -coordinates;
     }
 

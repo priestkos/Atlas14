@@ -35,7 +35,7 @@ public partial class MapWindow {
         System.CommandManager.RegisterCommand(new CommandHandler {
             ActivationPath = "/map/follow",
             Delegate = _ => {
-                System.SystemConfig.FollowPlayer = true;
+                System.SystemConfig.SetFollowPlayer(true);
                 SystemConfig.Save();
             },
         });
@@ -43,7 +43,7 @@ public partial class MapWindow {
         System.CommandManager.RegisterCommand(new CommandHandler {
             ActivationPath = "/map/unfollow",
             Delegate = _ => {
-                System.SystemConfig.FollowPlayer = false;
+                System.SystemConfig.SetFollowPlayer(false);
                 SystemConfig.Save();
             },
         });
@@ -92,7 +92,7 @@ public partial class MapWindow {
         System.CommandManager.RegisterCommand(new CommandHandler {
             ActivationPath = "/center/map",
             Delegate = _ => {
-                System.SystemConfig.FollowPlayer = false;
+                System.SystemConfig.PauseFollow();
                 System.MapRenderer.DrawOffset = Vector2.Zero;
             },
         });

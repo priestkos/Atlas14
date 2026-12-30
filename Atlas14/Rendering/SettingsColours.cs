@@ -1,4 +1,3 @@
-// Atlas14-only saved themes, adapted from KosLib 535825a src/{KosStyles,MaterialKos,KosTheme.Styles}.cs.
 #nullable enable
 using System.Numerics;
 
@@ -8,31 +7,11 @@ using Dalamud.Interface.Utility.Raii;
 
 namespace Atlas14.Rendering;
 
-/// <summary>Opt-in dark window colours. Persist the index; append new styles only.</summary>
 internal static class SettingsColours
 {
-    public static readonly string[] Labels = ["Dusk", "Ledger", "Signal", "K’os Mos"];
-    private static readonly MaterialScheme[] Schemes = [
-        Make(0x1c202b, 0xf0d499, 0xbfc4d0),
-        Make(0x302e26, 0xffe5a2, 0xd8d1bf),
-        Make(0x0e2126, 0x8feaca, 0xbdd2d3),
-        MaterialKos.Scheme(KosAccent.KosMos, false)!,
-    ];
+    public static MaterialScheme Scheme { get; } = MaterialKos.Scheme(KosAccent.KosMos, false)!;
+    private static readonly (ImGuiCol, Vector4)[] Slots = Build(Scheme);
 
-    public static MaterialScheme Get(int index) => Schemes[(uint)index < Schemes.Length ? index : 0];
-
-    private static MaterialScheme Make(int background, int highlight, int muted)
-    {
-        static Vector4 Rgb(int c) => new((c >> 16) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f, 1);
-        var bg = Rgb(background);
-        var ink = Rgb(0xeae8e4);
-        var accent = Rgb(highlight);
-        Vector4 Tint(float amount) => Vector4.Lerp(bg, accent, amount);
-        return new MaterialScheme(false, accent, bg, Tint(.20f), ink, Tint(.14f), ink, accent,
-            bg, Tint(.02f), Tint(.04f), Tint(.07f), Tint(.10f), ink, Rgb(muted), Tint(.52f), Tint(.29f));
-    }
-
-    private static readonly (ImGuiCol, Vector4)[][] Slots = global::System.Array.ConvertAll(Schemes, Build);
     private static (ImGuiCol, Vector4)[] Build(MaterialScheme s)
     {
         Vector4 State(Vector4 under, Vector4 ink, float a) => KosColor.Over(ink with { W = a }, under);
@@ -107,14 +86,14 @@ internal static class SettingsColours
         }
     }
 
-    public static Scope PushStyle(int index)
+    public static Scope PushStyle()
     {
         var colors = new ImRaii.ColorDisposable();
         var window = KosTheme.PushWindow(KosAccent.KosMos, material: true, frosted: false);
         var scope = new Scope(window, colors);
         try
         {
-            foreach (var (slot, color) in Slots[(uint)index < Slots.Length ? index : 0]) colors.Push(slot, color);
+            foreach (var (slot, color) in Slots) colors.Push(slot, color);
             return scope;
         }
         catch

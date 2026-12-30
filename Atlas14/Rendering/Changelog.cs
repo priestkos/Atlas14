@@ -29,9 +29,9 @@ public static class Changelog {
     public static IReadOnlyList<ChangelogRelease> Releases { get; } = Array.AsReadOnly(new[] {
         // Atlas14's own history starts here. Credits for the code it builds on are in README.md and NOTICE.md
         // (kept out of the in-app text by the user's decision, 2026-12-17).
-        new ChangelogRelease("0.1.0.5", "30 Dec 2026", "Settings tabs, themes and fonts", [
+        new ChangelogRelease("0.1.0.5", "30 Dec 2026", "Settings tabs and typography", [
             new(ChangeKind.New, [
-                "Open Essentials and look under Settings window to choose a colour theme and font separately. The defaults are Dusk and Libron."]),
+                "Settings use K’os Mos and Libron. The map accent remains separate."]),
             new(ChangeKind.Improved, [
                 "Settings now use horizontal tabs and unnumbered headings."]),
         ]),

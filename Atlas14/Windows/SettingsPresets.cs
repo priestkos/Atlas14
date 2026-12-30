@@ -40,7 +40,8 @@ public static class SettingsPresets {
         MarkerColour("OtherPlayerMarkerColor", "Other players", new MapDrawingConfig().OtherPlayerMarkerColor),
         MarkerColour("EnemyEngagedMarkerColor", "Engaged enemies", new MapDrawingConfig().EnemyEngagedMarkerColor),
         MarkerColour("EnemyIdleMarkerColor", "Idle enemies", new MapDrawingConfig().EnemyIdleMarkerColor),
-        new("motion", "Chrome & motion", "Motion", "Motion", "How much the map and controls animate.", [
+        new("motion", "Chrome & motion", "Motion", "Motion",
+            "Calm slows controls and shortens pings. Full adds a player trail, glide after dragging and a slide on zone changes.", [
             new("Off", new() {
                 ["InterfaceAnimations"] = InterfaceAnimationMode.Off,
                 ["PlayerArrowSmoothing"] = PlayerArrowSmoothing.Off }),
@@ -50,33 +51,22 @@ public static class SettingsPresets {
         ], Keep: ["PlayerArrowSmoothing"]),
 
         new("controls-visibility", "Chrome & motion", "Chrome visibility", "Controls visibility",
-            "When the toolbar and cards show.", [
-            new("Always shown", new() { ["AutoHideChrome"] = false, ["PinChrome"] = false }),
+            "Toolbar rules use your hover settings and hide the toolbar while dragging. Auto-hide fades idle controls. "
+                + "Pinned keeps them visible even during a drag.", [
+            new("Toolbar rules", new() { ["AutoHideChrome"] = false, ["PinChrome"] = false }),
             new("Auto-hide", new() { ["AutoHideChrome"] = true, ["PinChrome"] = false }),
             new("Pinned", new() { ["AutoHideChrome"] = false, ["PinChrome"] = true }),
         ]),
 
-        new("map-fade", "Chrome & motion", "Map opacity", "Map fade", "Dim the map, or click through it.", [
+        new("map-fade", "Chrome & motion", "Map opacity", "Map fade",
+            "Dim fades the unfocused map. Click-through passes clicks to the game while you move. Point at the map to interact.", [
             new("Solid", new() { ["FadeMode"] = (FadeMode)0, ["GhostMode"] = false }),
             new("Dim", new() {
-                ["FadeMode"] = FadeMode.WhenUnFocused, ["FadePercent"] = .81f, ["GhostMode"] = false },
+                ["FadeMode"] = FadeMode.WhenUnFocused, ["GhostMode"] = false },
                 "Dim when unfocused"),
             new("Click-through", new() {
-                ["GhostMode"] = true, ["GhostOpacity"] = .13f, ["GhostRestoreDelay"] = 1.6f }, "Click-through while moving"),
+                ["FadeMode"] = (FadeMode)0, ["GhostMode"] = true }, "Click-through while moving"),
         ], Keep: ["FadeMode"]),
-
-        new("frame-effects", "Appearance", "Frame effects", "Frame effects", "Frame and corner looks in one click.", [
-            new("Quiet", new() {
-                ["NeutralFrame"] = true, ["FramePreset"] = FramePreset.Hairline, ["FeatherEnabled"] = false }),
-            new("Soft", new() {
-                ["NeutralFrame"] = true, ["FramePreset"] = FramePreset.SoftShadow, ["FlatCornerRadius"] = 24f,
-                ["FeatherEnabled"] = true, ["FeatherWidth"] = 25f }),
-            new("Glow", new() {
-                ["NeutralFrame"] = true, ["FramePreset"] = FramePreset.InsetGlow, ["FlatCornerRadius"] = 16f }),
-            new("Etched", new() {
-                ["NeutralFrame"] = true, ["FramePreset"] = FramePreset.DoubleRing, ["FlatCornerRadius"] = 8f,
-                ["FeatherEnabled"] = false }),
-        ], Keep: ["NeutralFrame", "FramePreset", "FlatCornerRadius", "FeatherEnabled"]),
 
         new("map-labels", "Map", "Map labels", "Map labels", "How loud the map's place names are.", [
             new("Off", new() { ["ShowTextLabels"] = false }),
@@ -107,19 +97,12 @@ public static class SettingsPresets {
         ]),
 
         new("map-open", "Map", "On open", "When the map opens", "Where the map points when it opens.", [
-            new("Follow me", new() { ["FollowOnOpen"] = true, ["CenterOnOpen"] = CenterTarget.Player }),
+            new("Follow me", new() { ["FollowPlayer"] = true, ["FollowOnOpen"] = true, ["CenterOnOpen"] = CenterTarget.Player }),
             new("Centre the map", new() { ["FollowOnOpen"] = false, ["CenterOnOpen"] = CenterTarget.Map }),
             new("Stay as I left it", new() {
                 ["FollowOnOpen"] = false, ["CenterOnOpen"] = CenterTarget.Disabled, ["RememberMapView"] = true },
                 "Reopen each map as you left it"),
-        ], Keep: ["RememberMapView"]),
-
-        new("quest-log-opens", "Map", "Quest Log", "Quest log opens", "How the Quest Log shows when the map opens.", [
-            new("Hidden", new() { ["QuestLogOpenWithMap"] = false, ["QuestLogPinned"] = false }),
-            new("With map", new() { ["QuestLogOpenWithMap"] = true, ["QuestLogPinned"] = false },
-                "Opens with the map; you can close it"),
-            new("Pinned", new() { ["QuestLogPinned"] = true }, "Stays open until you unpin it"),
-        ]),
+        ], Keep: ["RememberMapView", "FollowPlayer"]),
     ];
 
     internal static HashSet<string> CoveredPaths() => [.. Definitions.SelectMany(definition =>

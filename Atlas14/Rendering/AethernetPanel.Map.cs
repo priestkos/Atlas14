@@ -234,7 +234,7 @@ public sealed partial class AethernetPanel {
         var whole = imageMin.X <= min.X + .5f && imageMin.Y <= min.Y + .5f && imageMax.X >= max.X - .5f
             && imageMax.Y >= max.Y - .5f;
         var feather = MapShape.FeatherWidth;
-        if (whole && feather > 0 && !context.Config.MapCircle) {
+        if (whole && feather > 0) {
             var origin = AethernetMapLayout.ToScreen(Vector2.Zero, crop, min, size);
             FeatheredMapDrawing.Draw(list, texture, origin, AethernetMapLayout.ToScreen(Vector2.One, crop, min, size) - origin,
                 min, max, rounding, MathF.Max(.5f, feather));

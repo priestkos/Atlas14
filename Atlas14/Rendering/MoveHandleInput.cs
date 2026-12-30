@@ -52,7 +52,7 @@ public sealed class MoveHandleInput {
                 return;
             }
             var (position, size) = WindowEdgeZones.Resize(resizeZone, startPosition, resizeStartSize,
-                ImGui.GetMousePos() - startMouse, host.MinimumWindowSize, resizeArea, config.MapCircle);
+                ImGui.GetMousePos() - startMouse, host.MinimumWindowSize, resizeArea);
             changed |= position != startPosition || size != resizeStartSize;
             config.WindowPosition = position;
             config.WindowSize = size;
@@ -74,7 +74,7 @@ public sealed class MoveHandleInput {
         if (config.MoveHandleSnap && ImGui.GetIO().KeyShift)
             target = MoveHandleMath.SnapDrag(target, config.WindowSize, host.MoveWorkArea, scale);
         var (min, max) = MapShape.Bounds(contentInset, config.WindowSize - contentTrim);
-        var local = MoveHandleMath.Geometry(min, max, config.MapCircle, scale);
+        var local = MoveHandleMath.Geometry(min, max, scale);
         target = MoveHandleMath.Clamp(target, config.WindowSize, host.MoveWorkArea, local, scale);
         config.WindowPosition = target;
         changed |= target != startPosition;
@@ -94,10 +94,10 @@ public sealed class MoveHandleInput {
         contentInset = content - position;
         contentTrim = size - contentSize;
         var (min, max) = MapShape.Bounds(content, contentSize);
-        Geometry = MoveHandleMath.Geometry(min, max, config.MapCircle, scale);
+        Geometry = MoveHandleMath.Geometry(min, max, scale);
         if (!held && Enabled(config) && !config.LockWindow) {
             var area = host.MoveWorkAreaAt(Geometry.Center);
-            var local = MoveHandleMath.Geometry(min - position, max - position, config.MapCircle, scale);
+            var local = MoveHandleMath.Geometry(min - position, max - position, scale);
             var constrained = MoveHandleMath.Clamp(position, size, area, local, scale);
             if (constrained != position) {
                 Apply(host, constrained, size, content - position, contentSize, scale, area);
@@ -112,19 +112,17 @@ public sealed class MoveHandleInput {
         var overWindow = ImGui.IsWindowHovered(ImGuiHoveredFlags.ChildWindows
             | ImGuiHoveredFlags.AllowWhenBlockedByActiveItem);
         Hovered = Enabled(config) && !mapDragging && overWindow && Geometry.Contains(mouse);
-        var inMap = mouse.X >= min.X && mouse.Y >= min.Y && mouse.X <= max.X && mouse.Y <= max.Y
-            && (!config.MapCircle || Vector2.DistanceSquared(mouse,
-                (min + max) / 2) <= MathF.Pow(MathF.Min(max.X - min.X, max.Y - min.Y) / 2, 2));
+        var inMap = mouse.X >= min.X && mouse.Y >= min.Y && mouse.X <= max.X && mouse.Y <= max.Y;
         var edges = EdgesEnabled(config);
         var itemWantsPointer = ImGui.IsAnyItemHovered() || ImGui.IsAnyItemActive()
             || ImGui.IsMouseDown(ImGuiMouseButton.Right) || ImGui.GetIO().MouseWheel != 0;
         if (!held) {
             var (frameMin, frameMax) = MapShape.Bounds(position, size);
             zone = edges && overWindow && !mapDragging
-                ? WindowEdgeZones.At(mouse, frameMin, frameMax, config.MapCircle, scale, yieldEdges || itemWantsPointer)
+                ? WindowEdgeZones.At(mouse, frameMin, frameMax, scale, yieldEdges || itemWantsPointer)
                 : WindowEdgeZone.None;
             near = edges && overWindow && !mapDragging
-                ? WindowEdgeZones.Near(mouse, frameMin, frameMax, config.MapCircle, scale, yieldEdges || itemWantsPointer)
+                ? WindowEdgeZones.Near(mouse, frameMin, frameMax, scale, yieldEdges || itemWantsPointer)
                 : WindowEdgeZone.None;
         }
         var bandHovered = WindowEdgeZones.IsMove(zone);
@@ -219,13 +217,13 @@ public sealed class MoveHandleInput {
     private void Apply(IMapWindowHost host, Vector2 position, Vector2 size, Vector2 contentOffset, Vector2 contentSize,
         float scale, MoveWorkArea? area = null) {
         var (localMin, localMax) = MapShape.Bounds(contentOffset, size - (ImGui.GetWindowSize() - contentSize));
-        var localHandle = MoveHandleMath.Geometry(localMin, localMax, host.Config.MapCircle, scale);
+        var localHandle = MoveHandleMath.Geometry(localMin, localMax, scale);
         position = MoveHandleMath.Clamp(position, size, area ?? host.MoveWorkArea, localHandle, scale);
         ImGui.SetWindowSize(size);
         ImGui.SetWindowPos(position);
         host.Config.WindowPosition = position;
         host.Config.WindowSize = size;
-        Geometry = MoveHandleMath.Geometry(localMin + position, localMax + position, host.Config.MapCircle, scale);
+        Geometry = MoveHandleMath.Geometry(localMin + position, localMax + position, scale);
     }
 
     private void DrawZone(SystemConfig config) {
@@ -244,33 +242,14 @@ public sealed class MoveHandleInput {
         var thickness = MathF.Max(1, MathF.Min(3 * scale, band));
         var list = ImGui.GetWindowDrawList();
         var shadow = ImGui.GetColorU32(new Vector4(0, 0, 0, .28f * glow));
-        DrawZoneShape(list, config, min, max, corner, thickness + 2 * MathF.Max(1, scale), shadow, thickness);
-        DrawZoneShape(list, config, min, max, corner, thickness, ImGui.GetColorU32(ink), thickness);
+        DrawZoneShape(list, min, max, corner, thickness + 2 * MathF.Max(1, scale), shadow, thickness);
+        DrawZoneShape(list, min, max, corner, thickness, ImGui.GetColorU32(ink), thickness);
     }
 
-    private void DrawZoneShape(ImDrawListPtr list, SystemConfig config, Vector2 min, Vector2 max, float corner,
+    private void DrawZoneShape(ImDrawListPtr list, Vector2 min, Vector2 max, float corner,
         float thickness, uint color, float baseThickness) {
         var scale = MapDrawContext.Current.GlobalScale;
         var centreLine = MathF.Max(1, scale) + baseThickness / 2 + MathF.Max(1, scale);
-        if (config.MapCircle) {
-            var center = (min + max) / 2;
-            var radius = MathF.Min(max.X - min.X, max.Y - min.Y) / 2 - centreLine;
-            if (radius <= 0)
-                return;
-            var gap = MathF.Min(MathF.PI / 4, corner / radius);
-            var middle = glowZone switch {
-                WindowEdgeZone.CornerSE => MathF.PI / 4,
-                WindowEdgeZone.CornerSW => MathF.PI * .75f,
-                WindowEdgeZone.CornerNW => MathF.PI * 1.25f,
-                _ => MathF.PI * 1.75f,
-            };
-            var half = gap * 1.25f;
-            if (half <= 0)
-                return;
-            list.PathArcTo(center, radius, middle - half, middle + half, FrameMaterialDrawing.ArcSegments(radius, half * 2));
-            list.PathStroke(color, ImDrawFlags.None, thickness);
-            return;
-        }
         var rounding = MapShape.Rounding(max - min);
         rounding = MathF.Max(rounding, thickness * 2);
         var arm = corner * 1.8f;
@@ -307,24 +286,11 @@ public sealed class MoveHandleInput {
         var horizontal = glowZone == WindowEdgeZone.MoveSouth;
         var half = (horizontal ? new Vector2(18, 2) : new Vector2(2, 18)) * scale;
         var inset = 8 * scale;
-        Vector2 centre;
-        if (config.MapCircle) {
-            var middle = (min + max) / 2;
-            var radius = MathF.Min(max.X - min.X, max.Y - min.Y) / 2;
-            var depth = radius - MathF.Sqrt(MathF.Max(0, radius * radius - 28 * scale * 28 * scale)) + inset;
-            var direction = glowZone switch {
-                WindowEdgeZone.MoveEast => new Vector2(1, 0),
-                WindowEdgeZone.MoveSouth => new Vector2(0, 1),
-                _ => new Vector2(-1, 0),
-            };
-            centre = middle + direction * (radius - depth);
-        }
-        else
-            centre = glowZone switch {
-                WindowEdgeZone.MoveSouth => new Vector2((min.X + max.X) / 2, max.Y - inset),
-                WindowEdgeZone.MoveEast => new Vector2(max.X - inset, (min.Y + max.Y) / 2),
-                _ => new Vector2(min.X + inset, (min.Y + max.Y) / 2),
-            };
+        var centre = glowZone switch {
+            WindowEdgeZone.MoveSouth => new Vector2((min.X + max.X) / 2, max.Y - inset),
+            WindowEdgeZone.MoveEast => new Vector2(max.X - inset, (min.Y + max.Y) / 2),
+            _ => new Vector2(min.X + inset, (min.Y + max.Y) / 2),
+        };
         var active = Dragging && WindowEdgeZones.IsMove(dragZone);
         var ink = active ? config.AccentColor : Vector4.One;
         ink.W = (active ? .9f : .7f) * glow;

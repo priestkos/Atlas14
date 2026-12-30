@@ -7,19 +7,18 @@ namespace Atlas14.Windows;
 
 public sealed partial class SettingsLayout {
     public const int EssentialsTab = 0, AppearanceTab = 1, MapTab = 2, ControlsTab = 3, TweaksTab = 4,
-        AdvancedTab = 5, ChangelogTab = 6;
+        AdvancedTab = 5, ChangelogTab = 6, ProfilesTab = 7;
     public static readonly string[] Tabs = ["Essentials", "Appearance", "Map", "Controls", "Tweaks", "Advanced",
-        "Changelog"];
+        "Changelog", "Profiles"];
     public static readonly string[][] SubTabs = [
         [],
-        ["Look", "Frame", "Map colour"],
+        [],
         ["View", "Places", "Markers", "Filters", "Quest log & tools"],
         ["Layout & visibility", "Cards & motion", "Window"],
-        [], [], []];
+        [], [], [], []];
     internal const int MaxSubTabs = 5;
 
     internal static class Sub {
-        public const int Look = 0, Frame = 1, MapColour = 2;
         public const int View = 0, Places = 1, Markers = 2, Filters = 3, QuestTools = 4;
         public const int Visibility = 0, Layout = 0, Cards = 1, Motion = 1, Window = 2;
     }
@@ -31,20 +30,12 @@ public sealed partial class SettingsLayout {
         ["Chrome & motion", "Map", "Advanced"],
         [],
         ["Advanced", "Chrome & motion"],
-        []];
+        [],
+        ["Profiles"]];
 
 
 
     private static readonly Dictionary<string, (int Tab, int Sub)> Homes = new(StringComparer.Ordinal) {
-        ["Appearance/Profiles"] = (AppearanceTab, Sub.Look),
-        ["Appearance/Style"] = (AppearanceTab, Sub.Look),
-        ["Appearance/Settings window"] = (AppearanceTab, Sub.Look),
-        ["Appearance/Atlas14 style"] = (AppearanceTab, Sub.Look),
-        ["Appearance/Frame effects"] = (AppearanceTab, Sub.Frame),
-        ["Appearance/Edge feather"] = (AppearanceTab, Sub.Frame),
-        ["Appearance/Conic ring"] = (AppearanceTab, Sub.Frame),
-        ["Appearance/Map recolour"] = (AppearanceTab, Sub.MapColour),
-
         ["Map/Viewport"] = (MapTab, Sub.View),
         ["Map/Zoom"] = (MapTab, Sub.View),
         ["Map/On open"] = (MapTab, Sub.View),
@@ -57,7 +48,6 @@ public sealed partial class SettingsLayout {
         ["Map/Measure"] = (MapTab, Sub.Places),
         ["Map/Edge pointers"] = (MapTab, Sub.Places),
         ["Map/Quest Log"] = (MapTab, Sub.QuestTools),
-        ["Map/Journal replacement"] = (MapTab, Sub.QuestTools),
         ["Map/Aethernet"] = (MapTab, Sub.Places),
         ["Map/Window"] = (ControlsTab, Sub.Window),
 
@@ -89,12 +79,12 @@ public sealed partial class SettingsLayout {
         ["Chrome & motion/Extras"] = (AdvancedTab, 0),
 
         ["Advanced/Window behaviour"] = (ControlsTab, Sub.Window),
-        ["Advanced/Native window"] = (AdvancedTab, 0),
         ["Advanced/Diagnostics"] = (AdvancedTab, 0),
     };
 
     internal static (int Tab, int Sub) SectionHome(string section) => section switch {
-        "Appearance" => (AppearanceTab, Sub.Look),
+        "Appearance" => (AppearanceTab, 0),
+        "Profiles" => (ProfilesTab, 0),
         "Map" => (MapTab, Sub.View),
         "Markers" => (MapTab, Sub.Markers),
         "Filters" => (MapTab, Sub.Filters),

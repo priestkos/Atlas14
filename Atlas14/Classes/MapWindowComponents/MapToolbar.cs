@@ -33,9 +33,10 @@ public unsafe class MapToolbar {
                     break;
                 }
             case ToolbarAction.Follow: {
-                    System.SystemConfig.FollowPlayer = !System.SystemConfig.FollowPlayer;
+                    System.SystemConfig.SetFollowPlayer(!System.SystemConfig.FollowingPlayer);
+                    Data.SystemConfig.Save();
 
-                    if (System.SystemConfig.FollowPlayer) {
+                    if (System.SystemConfig.FollowingPlayer) {
                         System.IntegrationsController.OpenOccupiedMap();
                     }
                     break;
@@ -45,14 +46,14 @@ public unsafe class MapToolbar {
                         return;
                     System.MapRenderer.LocatePlayer();
 
-                    if (!System.SystemConfig.FollowPlayer) {
+                    if (!System.SystemConfig.FollowingPlayer) {
                         System.IntegrationsController.OpenOccupiedMap();
                         System.MapRenderer.CenterOnGameObject(Service.ObjectTable.LocalPlayer);
                     }
                     break;
                 }
             case ToolbarAction.CenterMap: {
-                    System.SystemConfig.FollowPlayer = false;
+                    System.SystemConfig.PauseFollow();
                     System.MapRenderer.DrawOffset = Vector2.Zero;
                     break;
                 }
@@ -69,7 +70,7 @@ public unsafe class MapToolbar {
                                 }
 
                                 if (selection.MarkerLocation is { } location) {
-                                    System.SystemConfig.FollowPlayer = false;
+                                    System.SystemConfig.PauseFollow();
                                     System.MapRenderer.DrawOffset = -location + DrawHelpers.GetMapCenterOffsetVector();
                                 }
                             }
@@ -109,7 +110,7 @@ public unsafe class MapToolbar {
 
                 if (Rendering.ChromeControls.MenuItem(label.ToString())) {
                     System.IntegrationsController.OpenMap(marker.DataKey);
-                    System.SystemConfig.FollowPlayer = false;
+                    System.SystemConfig.PauseFollow();
                     System.MapRenderer.DrawOffset = Vector2.Zero;
                 }
             }
@@ -128,7 +129,7 @@ public unsafe class MapToolbar {
                 if (Rendering.ChromeControls.MenuItem(layer.PlaceNameSub.Value.Name.ExtractText(), "",
                     AgentMap.Instance()->SelectedMapId == layer.RowId)) {
                     System.IntegrationsController.OpenMap(layer.RowId);
-                    System.SystemConfig.FollowPlayer = false;
+                    System.SystemConfig.PauseFollow();
                     System.MapRenderer.DrawOffset = Vector2.Zero;
                 }
             }

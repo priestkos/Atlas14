@@ -23,13 +23,13 @@ public static partial class WindowEdgeZones {
         return (corner, MathF.Min(BandWidth * scale, corner / 2));
     }
 
-    public static WindowEdgeZone At(Vector2 point, Vector2 min, Vector2 max, bool circle, float scale, bool yield = false) =>
-        Find(point, min, max, circle, scale, yield, reveal: false);
+    public static WindowEdgeZone At(Vector2 point, Vector2 min, Vector2 max, float scale, bool yield = false) =>
+        Find(point, min, max, scale, yield, reveal: false);
 
-    public static WindowEdgeZone Near(Vector2 point, Vector2 min, Vector2 max, bool circle, float scale, bool yield = false) =>
-        Find(point, min, max, circle, scale, yield, reveal: true);
+    public static WindowEdgeZone Near(Vector2 point, Vector2 min, Vector2 max, float scale, bool yield = false) =>
+        Find(point, min, max, scale, yield, reveal: true);
 
-    private static WindowEdgeZone Find(Vector2 point, Vector2 min, Vector2 max, bool circle, float scale, bool yield,
+    private static WindowEdgeZone Find(Vector2 point, Vector2 min, Vector2 max, float scale, bool yield,
         bool reveal) {
         if (yield || !float.IsFinite(point.X) || !float.IsFinite(point.Y) || !float.IsFinite(scale) || scale <= 0
             || !(max.X > min.X) || !(max.Y > min.Y))
@@ -37,7 +37,7 @@ public static partial class WindowEdgeZones {
         var (corner, band) = reveal ? RevealMetrics(max - min, scale) : Metrics(max - min, scale);
         if (corner <= 0)
             return WindowEdgeZone.None;
-        return circle ? AtCircle(point, min, max, corner, band) : AtRectangle(point, min, max, corner, band);
+        return AtRectangle(point, min, max, corner, band);
     }
 
     private static (float Corner, float Band) RevealMetrics(Vector2 size, float scale) {
@@ -63,24 +63,6 @@ public static partial class WindowEdgeZones {
         if (top < band)
             return WindowEdgeZone.MoveNorth;
         return bottom < band ? WindowEdgeZone.MoveSouth : WindowEdgeZone.None;
-    }
-
-    private static WindowEdgeZone AtCircle(Vector2 point, Vector2 min, Vector2 max, float corner, float band) {
-        var center = (min + max) / 2;
-        var radius = MathF.Min(max.X - min.X, max.Y - min.Y) / 2;
-        var offset = point - center;
-        var distance = offset.Length();
-        if (distance > radius || distance < radius - corner)
-            return WindowEdgeZone.None;
-        var diagonal = radius * .70710678f;
-        var anchor = new Vector2(offset.X < 0 ? -diagonal : diagonal, offset.Y < 0 ? -diagonal : diagonal);
-        if (Vector2.Distance(offset, anchor) <= corner)
-            return Corner(offset.X < 0, offset.Y < 0);
-        if (distance < radius - band)
-            return WindowEdgeZone.None;
-        return MathF.Abs(offset.Y) > MathF.Abs(offset.X)
-            ? offset.Y < 0 ? WindowEdgeZone.MoveNorth : WindowEdgeZone.MoveSouth
-            : offset.X < 0 ? WindowEdgeZone.MoveWest : WindowEdgeZone.MoveEast;
     }
 
     private static WindowEdgeZone Corner(bool west, bool north) => west

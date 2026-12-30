@@ -17,7 +17,8 @@ public sealed partial class SettingsLayout {
         "Advanced",
         "Filters",
         "Tweaks",
-        "Changelog"];
+        "Changelog",
+        "Profiles"];
     public string Search {
         get;
         set {
@@ -38,15 +39,25 @@ public sealed partial class SettingsLayout {
             && entry.Matches(search)).ToArray();
     }
 
-    // Resetting an earlier field (e.g. NeutralFrame) can hide other rows in the same operation.
+    // A page reset is not consent to restore an opt-in that defaults to on.
+    private static bool MayReset(SystemConfig config, string path) => path switch {
+        nameof(SystemConfig.TravelActions) => config.TravelActions,
+        nameof(SystemConfig.PaletteTeleportButton) => config.PaletteTeleportButton,
+        nameof(SystemConfig.AetheryteChips) => config.AetheryteChips,
+        nameof(SystemConfig.UseAethernetWindow) => config.UseAethernetWindow,
+        _ => true,
+    };
+
+    // Resetting an earlier field can hide other rows in the same operation.
     private static SettingsEntry[] ResetCandidates(SystemConfig config, string? section = null) =>
-        Entries.Where(entry => (section == null || entry.Section == section) && (entry.Visible(config)
-            || entry.Path is "CenterOnFlag" or "CenterOnGathering" or "CenterOnQuest")).ToArray();
+        Entries.Where(entry => (section == null || entry.Section == section) && MayReset(config, entry.Path)
+            && (entry.Visible(config) || entry.Path is "CenterOnFlag" or "CenterOnGathering" or "CenterOnQuest")).ToArray();
 
     public static void Reset(SystemConfig config, string section) {
         if (section == "Tweaks") {
             foreach (var tweak in TweakCatalog.All)
-                tweak.Reset(config);
+                if (MayReset(config, tweak.ConfigPath))
+                    tweak.Reset(config);
             return;
         }
         var entries = ResetCandidates(config, section);

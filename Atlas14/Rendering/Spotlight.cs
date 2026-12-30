@@ -45,7 +45,7 @@ public sealed partial class Spotlight {
         if (!OwnsViewport || map != mapKey) {
             savedScale = scale;
             savedOffset = offset;
-            savedFollow = config.FollowPlayer;
+            savedFollow = config.FollowingPlayer;
             savedExtent = ViewportMath.FrameExtent(frame);
         }
         if (!OwnsViewport || map != mapKey)
@@ -147,7 +147,7 @@ public sealed partial class Spotlight {
         var maximum = MathF.Min(Safe(options.MaxScale, .05f, 20, 3) * relativeScale,
             savedScale * relativeScale * Safe(options.MaxZoomMultiplier, 1, 20, 3));
         var fit = ViewportMath.FitBounds(targetTexture, IncludePlayer ? playerTexture : targetTexture, frame, texture,
-            config.MapCircle, config.ClampToMap, maximum, new Vector4(48, 80, 48, 80) * UiScale,
+            config.ClampToMap, maximum, new Vector4(48, 80, 48, 80) * UiScale,
             ViewportMath.Limits(config, frame, texture).Minimum);
         FitZoom = fit.Scale;
         var restoring = !Active;
@@ -156,8 +156,7 @@ public sealed partial class Spotlight {
         if (config.ClampToMap) {
             targetScale = MathF.Max(targetScale, ViewportMath.Limits(config, frame, texture).Minimum);
             targetOffset = new Vector2(1024)
-                - ViewportMath.ClampCenter(new Vector2(1024) - targetOffset, frame, texture, targetScale,
-                    config.MapCircle);
+                - ViewportMath.ClampCenter(new Vector2(1024) - targetOffset, frame, texture, targetScale);
         }
         var safe = ViewportMath.Constrain(config, frame, texture, targetScale, targetOffset);
         targetScale = safe.Scale;

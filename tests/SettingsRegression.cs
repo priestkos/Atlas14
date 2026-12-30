@@ -26,9 +26,8 @@ Check(typeof(SystemConfig).GetField("AccentColor") != null, "Map accent remains 
 var options = Atlas14.Compat.Configuration.Configuration.SerializerOptions;
 var legacy = System.Text.Json.JsonSerializer.Deserialize<SystemConfig>(
     """{"VisualStyle":1,"GlassEnabled":true,"SettingsPalette":2,"SettingsFont":1,"TravelActions":true,"QuestLogReplaceJournal":true,"UseAethernetWindow":true}""", options)!;
-Check(!legacy.TravelActions && !legacy.QuestLogReplaceJournal && !legacy.UseAethernetWindow && !legacy.PaletteTeleportButton,
+Check(!legacy.TravelActions && !legacy.UseAethernetWindow && !legacy.PaletteTeleportButton,
     "Retiring the old layout does not enable travel or native window replacement");
-Check(legacy.SettingsPalette == 2 && legacy.SettingsFont == 1, "Preserve independent settings appearance");
 legacy.TravelActions = true;
 var migratedJson = System.Text.Json.JsonSerializer.Serialize(legacy, options);
 Check(!migratedJson.Contains("VisualStyle") && !migratedJson.Contains("GlassEnabled") &&
@@ -37,10 +36,10 @@ var normal = System.Text.Json.JsonSerializer.Deserialize<SystemConfig>("""{"Visu
 Check(normal.TravelActions && normal.UseAethernetWindow, "Existing Atlas choices are unchanged");
 SystemConfig Reload(SystemConfig c) => JsonSerializer.Deserialize<SystemConfig>(JsonSerializer.Serialize(c, options), options)!;
 bool Permissions(SystemConfig c, bool on) => c.TravelActions == on && c.PaletteTeleportButton == on
-    && c.AetheryteChips == on && c.UseAethernetWindow == on && c.QuestLogReplaceJournal == on && c.GhostMode == on;
-var enabled = new SystemConfig { QuestLogReplaceJournal = true, GhostMode = true,
-    AccentColor = new(.25f, .5f, .75f, 1), RingAccentColor = new(1, .75f, .5f, .25f) };
-bool Colours(SystemConfig c) => c.AccentColor == enabled.AccentColor && c.RingAccentColor == enabled.RingAccentColor;
+    && c.AetheryteChips == on && c.UseAethernetWindow == on && c.GhostMode == on;
+var enabled = new SystemConfig { GhostMode = true,
+    AccentColor = new(.25f, .5f, .75f, 1) };
+bool Colours(SystemConfig c) => c.AccentColor == enabled.AccentColor;
 var json = JsonSerializer.Serialize(enabled, options).Insert(1, "\"VisualStyle\":1,");
 var retired = JsonSerializer.Deserialize<SystemConfig>(json, options)!;
 Check(Permissions(retired, false) && retired.TravelActionsInitialized && Colours(retired), "Classic JSON blocks chips and dormant permissions, preserves colours");
@@ -61,7 +60,7 @@ foreach (var style in new int?[] { null, 0, 1 }) {
     Check(!ProfileManager.HasUnsavedChanges(target), "Migrated slot matches the applied profile");
     Check(Permissions(Reload(target), false), "Classic profile opt-outs survive reload");
     target.TravelActions = target.AetheryteChips = target.PaletteTeleportButton = target.UseAethernetWindow = true;
-    target.GhostMode = target.QuestLogReplaceJournal = true;
+    target.GhostMode = true;
     target = Reload(target);
     Check(Permissions(target, true) && Colours(target), "Re-enabling actions survives reload with old slot present");
     target.ProfileOptions.Undo = payload;
@@ -69,7 +68,7 @@ foreach (var style in new int?[] { null, 0, 1 }) {
     Check(ProfileManager.Undo(target) && Permissions(target, false) && Colours(target), "Classic Undo blocks dormant permissions");
     values["AetheryteChips"] = values["TravelActions"] = values["PaletteTeleportButton"] = values["UseAethernetWindow"] = JsonSerializer.SerializeToElement(true);
     var clipboard = ProfileCodec.Encode("Imported", values);
-    var destination = new SystemConfig { GhostMode = true, QuestLogReplaceJournal = true };
+    var destination = new SystemConfig { GhostMode = true };
     Check(ProfileCodec.TryDecode(clipboard, out var data, out _) && !data!.Values.ContainsKey("VisualStyle"), "Consume retired profile selector on import");
     if (data is null) continue;
     var imported = ProfileManager.Import(destination, data);
@@ -175,21 +174,34 @@ Check(ProfileManager.HasUnsavedChanges(importedConfig) && importedConfig.TravelA
 importedConfig.TravelActions = false;
 importedConfig.ZoomLocked = true;
 Check(ProfileManager.HasUnsavedChanges(importedConfig), "Changing a saved default is dirty");
-var resources = assembly.GetManifestResourceNames().Where(x => x.StartsWith("KosLib.Fonts.")).ToArray();
-Check(resources.Length == 44, "All bundled Settings faces embedded once");
-var fonts = assembly.GetType("Atlas14.Rendering.SettingsFaces", true)!;
-var open = fonts.GetMethod("Open")!;
-var labels = (string[])fonts.GetField("Labels")!.GetValue(null)!;
-foreach (var (label, index) in labels.Select((label, index) => (label, index))) {
-    using var stream = (Stream)open.Invoke(null, [index])!;
-    if (index != 2) {
-        var key = index == 1 ? "AtkinsonHyperlegible" : label.Replace(' ', '_');
-        using var expected = assembly.GetManifestResourceStream($"KosLib.Fonts.{key}-Regular.ttf")!;
-        Check(System.Security.Cryptography.SHA256.HashData(stream).SequenceEqual(System.Security.Cryptography.SHA256.HashData(expected)), $"Saved face {index} opens {key}");
-        stream.Position = 0;
-    }
-    using var reader = new BinaryReader(stream);
-    Check(reader.ReadUInt32() == 0x100 && stream.Length > 1024, $"Readable TrueType: {label}");
+var removed = new[] { "SettingsPalette", "SettingsFont", "MapCircle", "FramePreset", "QuestLogOpenWithMap", "QuestLogReplaceJournal",
+    "NeutralFrame", "HideWindowFrame", "HideWindowBackground", "FrameFont" };
+var oldChoices = removed.ToDictionary(x => x, x => x is "MapCircle" or "QuestLogOpenWithMap" or "QuestLogReplaceJournal"
+    ? JsonSerializer.SerializeToElement(true) : JsonSerializer.SerializeToElement(1));
+foreach (var flag in new[] { "NeutralFrame", "HideWindowFrame", "HideWindowBackground" })
+    oldChoices[flag] = JsonSerializer.SerializeToElement(false);
+oldChoices["FlatCornerRadius"] = JsonSerializer.SerializeToElement(37f);
+oldChoices["ZoomLocked"] = JsonSerializer.SerializeToElement(true);
+var retiredPayload = ProfileCodec.Encode("Old choices", oldChoices);
+Check(ProfileCodec.TryDecode(retiredPayload, out var clean, out _) && clean!.Values.ContainsKey("ZoomLocked")
+    && !removed.Any(clean.Values.ContainsKey), "Strip retired options on profile import without losing supported edits");
+var prior = JsonSerializer.Deserialize<SystemConfig>(JsonSerializer.Serialize(oldChoices), options)!;
+using var persisted = JsonDocument.Parse(JsonSerializer.Serialize(Reload(prior), options));
+foreach (var key in removed)
+    Check(!persisted.RootElement.TryGetProperty(key, out _) && !SettingsLayout.Entries.Any(e => e.Path == key), $"No retired editor or persisted choice: {key}");
+Check(prior.ZoomLocked, "Old settings preserve zoom lock");
+Check(Reload(prior).EffectiveCornerRadius == 37f, "Legacy native frame keeps the chosen corner radius");
+foreach (var (input, expected) in new[] { (-1f, 0f), (81f, 80f), (float.NaN, 12f), (4f, 4f) }) {
+    prior.FlatCornerRadius = input;
+    Check(prior.EffectiveCornerRadius == expected, $"Bounded corner radius: {input}");
+}
+var fade = SettingsLayout.Presets.Single(p => p.Id == "map-fade");
+var opacity = new SystemConfig { FadePercent = .42f, GhostOpacity = .28f };
+foreach (var i in new[] { 1, 2, 0, 2, 1 }) {
+    fade.Apply(opacity, i);
+    opacity = Reload(opacity);
+    Check(fade.Current(opacity) == i && opacity.FadePercent == .42f && opacity.GhostOpacity == .28f
+        && opacity.GhostMode == (i == 2), $"Independent fade amounts survive switching and reload: {i}");
 }
 var cone = new SystemConfig { FlatPlayer = false, ShowPlayerIcon = false, ConeSize = 239,
     PlayerConeColor = new(.1f, .2f, .3f, .4f), PlayerConeOutlineColor = new(.8f, .7f, .6f, .5f) };
@@ -221,18 +233,6 @@ facing.ArrowPoints = Atlas14.Rendering.PlayerArrowDirection.Camera;
 Check(ProfileManager.Apply(facing, headingSlot) > 0 && facing.ArrowPoints == split, "Independent headings survive profile recall");
 Check(Reload(facing).ArrowPoints == split, "Independent headings survive reload");
 var config = new SystemConfig { ZoomLocked = true };
-foreach (var (path, count) in new[] { ("SettingsPalette", 4), ("SettingsFont", 45) }) {
-    var row = SettingsLayout.Entries.SingleOrDefault(e => e.Path == path);
-    Check(row?.ChoiceCount == count && row.Visible(config), $"{path} catalog choices");
-    if (row is null) continue;
-    Check((int)row.Value(config) == 0, $"{path} defaults to first choice");
-    row.Set(config, count - 1);
-    var saved = ProfileManager.Save(config, path);
-    SettingsLayout.Reset(config, "Appearance");
-    Check((int)row.Value(config) == 0, $"{path} reset");
-    Check(ProfileManager.Apply(config, saved) > 0 && (int)row.Value(config) == count - 1, $"{path} profile");
-    row.Reset(config, new SystemConfig());
-}
 config.WindowPresetOptions.Presets.Add(new() { Slot = 1, Name = "Raid", Size = new(500, 500) });
 config.WindowPresets.OpenAt = 1;
 SettingsLayout.Reset(config, "Map");
@@ -243,17 +243,13 @@ config.ActiveLens = "Gathering";
 SettingsLayout.Reset(config, "Filters");
 Check(config.ActiveLens == new SystemConfig().ActiveLens && config.CustomLenses.SingleOrDefault()?.Name == "Gathering",
     "Filters section reset deselects but keeps the saved preset");
-config.NeutralFrame = false;
-config.FramePreset = Atlas14.Rendering.FramePreset.Hairline;
-config.RingThickness = 8;
-Check(SettingsLayout.Find(config, "Appearance", "RingThickness").Length > 0, "Ring thickness starts visible");
+config.FlatCornerRadius = 8;
+Check(SettingsLayout.Find(config, "Appearance", "FlatCornerRadius").Length > 0, "Corner radius starts visible");
 SettingsLayout.Reset(config, "Appearance");
-Check(config.RingThickness == new SystemConfig().RingThickness, "Appearance reset restores initially visible ring settings");
-config.NeutralFrame = false;
-config.FramePreset = Atlas14.Rendering.FramePreset.Hairline;
-config.RingThickness = 8;
+Check(config.FlatCornerRadius == new SystemConfig().FlatCornerRadius, "Appearance reset restores initially visible frame settings");
+config.FlatCornerRadius = 8;
 SettingsLayout.ResetPage(config, SettingsLayout.AppearanceTab, -1);
-Check(config.RingThickness == new SystemConfig().RingThickness, "Whole tab reset restores initially visible ring settings");
+Check(config.FlatCornerRadius == new SystemConfig().FlatCornerRadius, "Whole tab reset restores initially visible frame settings");
 foreach (var preset in SettingsLayout.Presets) {
     for (var i = 0; i < preset.ChoiceCount; ++i) {
         var source = new SystemConfig();

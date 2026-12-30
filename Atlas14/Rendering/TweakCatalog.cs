@@ -64,7 +64,7 @@ public static class TweakCatalog {
         Add("small-rooms", "Navigation", AtlasIcons.House, "Zoom small areas to fit",
             "The first time you visit a small room or instance, the map zooms in on it.", "FitSmallRoomsToContent");
         Add("follow-open", "Navigation", AtlasIcons.LocateFixed, "Follow on open",
-            "Start following the player whenever the map opens.", "FollowOnOpen");
+            "Resume Follow player on open after panning, if enabled.", "FollowOnOpen");
         Add("place-search", "Navigation", AtlasIcons.Search, "Place search",
             "Search for zones, aetherytes, services and pins.", "Palette", section: "Map",
             configureGroup: "Place search");

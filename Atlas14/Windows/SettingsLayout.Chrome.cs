@@ -16,19 +16,16 @@ public sealed partial class SettingsLayout {
     internal static string GroupLabel(string group) => group switch {
         "Chrome visibility" => "Auto-hide controls",
         "Viewport" => "View",
-        "Conic ring" => "Gradient border",
-        "Edge feather" => "Soft edge",
+        "Style" => "Look",
+        "Map recolour" => "Map colour",
         "Legacy zoom scale" => "Icon zoom",
-        "Native window" => "Game window frame",
         "Chrome layout" => "Control positions",
         "Atlas14 toolbar" => "Toolbar",
         "Atlas14 title" => "Location card",
         "Atlas14 coordinates" => "Coordinates",
-        "Atlas14 style" => "Map style",
         _ => group,
     };
-    private static bool ExpandedByDefault(string group) => group is not
-        ("Filter buttons" or "Conic ring" or "Edge feather");
+    private static bool ExpandedByDefault(string group) => group != "Filter buttons";
     private static char GroupIcon(string group) => group switch {
         "Travel" or "Place search" or "Aethernet" => AtlasIcons.Compass,
         "Chrome layout" => AtlasIcons.Anchor,
@@ -38,7 +35,7 @@ public sealed partial class SettingsLayout {
         "Coordinates" or "Atlas14 coordinates" or "Viewport" or "Zoom" => AtlasIcons.LocateFixed,
         "Motion" or "Player" or "Atlas14 player" => AtlasIcons.Footprints,
         "Pins and notes" or "Marker colours and size" => AtlasIcons.MapPin,
-        "Map recolour" or "Edge feather" or "Conic ring" or "Frame effects" => AtlasIcons.Sparkles,
+        "Map recolour" or "Frame" => AtlasIcons.Sparkles,
         _ => AtlasIcons.Settings,
     };
     internal static string RowLabel(SettingsEntry entry) => entry.Path switch {
@@ -86,7 +83,7 @@ public sealed partial class SettingsLayout {
                 ImGui.BeginGroup();
                 if (value is bool flag) {
                     if (DrawSwitch("##value", label, ref flag) && enabled) {
-                        entry.Set(config, flag);
+                        entry.SetFromEditor(config, flag);
                         changed = true;
                     }
                 }

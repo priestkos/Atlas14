@@ -7,7 +7,7 @@ namespace Atlas14.Tests;
 /// <summary>The map window's own resize corners and move bands (Atlas14 look), on a 400 x 300 window at scale 1.</summary>
 public class EdgeZoneTests {
     private static readonly Vector2 Min = new(100, 100), Max = new(500, 400);
-    private static WindowEdgeZone At(float x, float y, float scale = 1) => WindowEdgeZones.At(new(x, y), Min, Max, false, scale);
+    private static WindowEdgeZone At(float x, float y, float scale = 1) => WindowEdgeZones.At(new(x, y), Min, Max, scale);
 
     [Fact] public void TwentyPixelsInFromTheCornerResizes() => Assert.Equal(WindowEdgeZone.CornerSE, At(480, 380)); // was None at 14 px
     [Fact] public void CornerZoneScalesWithTheUi() => Assert.Equal(WindowEdgeZone.CornerSE, At(460, 360, scale: 1.5f));
@@ -22,7 +22,7 @@ public class EdgeZoneTests {
     [Fact] public void OutsideIsNothing() => Assert.Equal(WindowEdgeZone.None, At(510, 410));
     [Fact] public void ATinyWindowKeepsItsCentre() {
         // the corner is capped at half the short side, so a 40 x 40 window still has a centre that is not a corner
-        Assert.Equal(WindowEdgeZone.CornerNW, WindowEdgeZones.At(new(10, 10), Vector2.Zero, new(40, 40), false, 1));
-        Assert.Equal(WindowEdgeZone.None, WindowEdgeZones.At(new(20, 20), Vector2.Zero, new(40, 40), false, 1));
+        Assert.Equal(WindowEdgeZone.CornerNW, WindowEdgeZones.At(new(10, 10), Vector2.Zero, new(40, 40), 1));
+        Assert.Equal(WindowEdgeZone.None, WindowEdgeZones.At(new(20, 20), Vector2.Zero, new(40, 40), 1));
     }
 }

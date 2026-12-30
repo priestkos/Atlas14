@@ -168,7 +168,7 @@ public sealed class ViewportMotion {
         }
         else {
             Follow.Update(config, mapId, player, target, offset, now, false, hovered, focused);
-            if (config.FollowPlayer) {
+            if (config.FollowingPlayer) {
                 var followTarget = ClampOffset(config, size, texture, scale, target + FollowZoomOffset);
                 if (!enabled || !motion.EaseFollow || changed || elapsed < 0) {
                     offset = followTarget;
@@ -182,21 +182,21 @@ public sealed class ViewportMotion {
             else
                 followVelocity = Vector2.Zero;
         }
-        if (returnEnabled && config.FollowPlayer && Follow.State == FollowState.Following
+        if (returnEnabled && config.FollowingPlayer && Follow.State == FollowState.Following
             && previousState == FollowState.Following && !Follow.Snapped && !changed && elapsed >= 0 && enabled
             && motion.EaseFollow) {
             offset = MotionMath.DampBounded(before, offset, ref followVelocity, LastStep, motion.SettleSeconds);
         }
         else if (returnEnabled) {
             followVelocity = Vector2.Zero;
-            if (config.FollowPlayer && Follow.State == FollowState.Following && !Follow.Snapped
+            if (config.FollowingPlayer && Follow.State == FollowState.Following && !Follow.Snapped
                 && (!enabled || !motion.EaseFollow))
                 Reason(!enabled ? "disabled" : "follow-off");
         }
         if (offset != before)
             Written("offset", Follow.State == FollowState.Returning ? "return" : "follow");
 
-        if (config.FollowPlayer && (!returnEnabled || Follow.State != FollowState.Detached))
+        if (config.FollowingPlayer && (!returnEnabled || Follow.State != FollowState.Detached))
             CancelPan();
         if (!interacting && gliding && PanVelocity != Vector2.Zero) {
             var velocity = PanVelocity;
@@ -222,7 +222,7 @@ public sealed class ViewportMotion {
             var resolved = Resolve(config, size, texture, next, minimum);
             var center = ViewportMath.ZoomAtCursor(new Vector2(1024) - offset, zoomCursor, scale, resolved);
             var nextOffset = new Vector2(1024) - center;
-            if (!returnEnabled && config.FollowPlayer)
+            if (!returnEnabled && config.FollowingPlayer)
                 FollowZoomOffset += nextOffset - offset;
             offset = nextOffset;
             scale = resolved;

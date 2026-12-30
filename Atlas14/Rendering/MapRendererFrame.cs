@@ -119,7 +119,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
         PrepareSmallRoomView();
         PrepareRememberedView();
         PreparePendingSpotlightReturn();
-        wasFollowing = host.Config.FollowPlayer;
+        wasFollowing = host.Config.FollowingPlayer;
         MapDrawContext.Current.Trace?.MotionAdvance();
         AdvanceViewportMotion();
         AdvanceRememberedView();
@@ -152,7 +152,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
             cursorFromCenter, Scale, scale);
         WriteScale(scale);
         WriteOffset(offset);
-        if (config.FollowPlayer)
+        if (config.FollowingPlayer)
             followZoomOffset = DrawOffset - followTargetOffset;
     }
 
@@ -164,7 +164,7 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
         if (host.Config.FollowReturnToPlayer)
             InteractWithViewport();
         else
-            host.Config.FollowPlayer = false;
+            host.Config.PauseFollow();
         ZoomViewport(scale * 1.8f, Vector2.Zero, false);
         WriteOffset(new Vector2(1024) - texturePosition);
     }
@@ -203,7 +203,8 @@ public sealed partial class MapRendererFrame(IMapRendererHost host) {
             Spotlight.Release(host.Now, "input: keeping view");
             return;
         }
-        host.Config.FollowPlayer = viewportMotion.Interact(host.Config, host.Now, drag);
+        if (!viewportMotion.Interact(host.Config, host.Now, drag))
+            host.Config.PauseFollow();
     }
 
     public void PanViewport(Vector2 delta) {

@@ -5,19 +5,6 @@ using System.Numerics;
 namespace Atlas14.Rendering;
 
 public static class TravelPopoverMath {
-    internal static Vector4 ResolveInCircle(Vector2 center, float radius, Vector2 size, Vector2 target,
-        IReadOnlyList<Vector4> obstacles, float gap, float minimumGap) {
-        var half = size / 2;
-        if (radius <= 0 || half.LengthSquared() > radius * radius)
-            return default;
-        var across = new Vector2(MathF.Sqrt(radius * radius - half.Y * half.Y), half.Y);
-        var result = Resolve(center - across, center + across, size, target, obstacles, gap, false, minimumGap);
-        if (result != default)
-            return result;
-        var down = new Vector2(half.X, MathF.Sqrt(radius * radius - half.X * half.X));
-        return Resolve(center - down, center + down, size, target, obstacles, gap, false, minimumGap);
-    }
-
     public static Vector4 Resolve(Vector2 min, Vector2 max, Vector2 size, Vector2 target,
         IReadOnlyList<Vector4> obstacles, float gap, bool allowOverlap = false, float minimumGap = 4) {
         if (size.X > max.X - min.X || size.Y > max.Y - min.Y)

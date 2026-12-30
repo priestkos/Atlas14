@@ -27,14 +27,14 @@ public sealed class FollowReturn {
 
     public bool Interact(MapDrawingConfig config, double now, bool drag) {
         if (!config.FollowReturnToPlayer)
-            return !drag && config.FollowPlayer;
-        if (config.FollowPlayer) {
+            return !drag && config.FollowingPlayer;
+        if (config.FollowingPlayer) {
             State = FollowState.Detached;
             velocity = Vector2.Zero;
             movementAnchor = previousPlayer;
             lastInteraction = now;
         }
-        return config.FollowPlayer;
+        return config.FollowingPlayer;
     }
 
     public Vector2 Update(MapDrawingConfig config, ulong mapId, Vector2 player, Vector2 target, Vector2 current,
@@ -46,7 +46,7 @@ public sealed class FollowReturn {
             || Vector2.DistanceSquared(previousPlayer, player) > 50 * 50;
         map = mapId;
         previousPlayer = player;
-        enabled = config.FollowPlayer && config.FollowReturnToPlayer;
+        enabled = config.FollowingPlayer && config.FollowReturnToPlayer;
         if (!enabled || reset) {
             State = FollowState.Following;
             velocity = Vector2.Zero;

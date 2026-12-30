@@ -92,10 +92,10 @@ public sealed partial class MapWindowFrame {
         MapDrawContext.Current.WindowMoveInputBlocked = moveBlocked || paletteInput || assistanceInput || questInput;
         if (moveBlocked || paletteInput || assistanceInput || questInput)
             isDragStarted = false;
-        if (host.Config.FollowPlayer && host.PlayerPosition is { } player)
+        if (host.Config.FollowingPlayer && host.PlayerPosition is { } player)
             host.Renderer.FollowPlayer(player);
         if (host.Config.LockCenterOnMap && !host.Renderer.Spotlight.OwnsViewport) {
-            host.Config.FollowPlayer = false;
+            host.Config.PauseFollow();
             host.Renderer.DrawOffset = Vector2.Zero;
         }
 
@@ -280,7 +280,6 @@ public sealed partial class MapWindowFrame {
             isDragStarted = false;
             return;
         }
-        // EndChild leaves a rectangular item, including the invisible margins of a circular map.
         if (mouseOverFrame && ImGui.IsItemClicked(ImGuiMouseButton.Right)) {
             ImGui.OpenPopup("Atlas_Context_Menu");
         }

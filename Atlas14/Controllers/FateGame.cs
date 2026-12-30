@@ -86,7 +86,7 @@ public sealed unsafe class FateGame : IFateListSource {
         var request = new SpotlightRequest(fate.World, agent->CurrentMapId, SpotlightSource.Search, Icon: fate.IconId,
             IncludePlayer: System.SystemConfig.SpotlightIncludePlayer);
         if (!System.MapRenderer.BeginSpotlight(request)) {
-            System.SystemConfig.FollowPlayer = false;
+            System.SystemConfig.PauseFollow();
             System.MapRenderer.CenterOnCoordinate(fate.World);
         }
         System.MapWindow.ProcessingCommand = true;
@@ -106,7 +106,7 @@ public sealed unsafe class FateGame : IFateListSource {
         if (agent == null || agent->SelectedMapId != agent->CurrentMapId)
             return false;
         System.IntegrationsController.OpenOccupiedMap();
-        System.SystemConfig.FollowPlayer = false;
+        System.SystemConfig.PauseFollow();
         System.MapRenderer.DrawOffset = -fate.World;
         if (System.SystemConfig.SetFlagOnFateClick)
             PlaceFlag(agent, fate);

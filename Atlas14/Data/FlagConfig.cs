@@ -33,7 +33,7 @@ public unsafe record Flag(uint Territory, uint Map, float X, float Y, uint IconI
     public Vector2 GetMapCoordinate() => MapUtil.WorldToMap(GetCoordinate());
 
     public void Focus() {
-        System.SystemConfig.FollowPlayer = false;
+        System.SystemConfig.PauseFollow();
         System.IntegrationsController.OpenMap(Map);
         System.MapRenderer.CenterOnCoordinate(GetCoordinate());
     }

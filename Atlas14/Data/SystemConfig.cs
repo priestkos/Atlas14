@@ -58,7 +58,6 @@ public class SystemConfig : Atlas14.Rendering.MapDrawingConfig {
     public bool ShowRadarInDuties = false;
     public Vector4 RadarColor = ColorVector(KnownColor.Gray) with { W = 0.10f };
     public Vector4 RadarOutlineColor = ColorVector(KnownColor.Gray) with { W = 0.30f };
-    public bool HideWindowBackground = true;
     public bool EnableShiftDragMove = true;
     public bool LockWindow = false;
     public bool MoveHandle = true;

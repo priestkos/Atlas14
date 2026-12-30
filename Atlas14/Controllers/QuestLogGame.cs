@@ -278,7 +278,7 @@ public sealed partial class QuestLogGame : IQuestLogSource, IDisposable {
             System.IntegrationsController.OpenMap(target.MapId);
         if (!System.MapRenderer.Frame.BeginQuestSpotlight(world, target.MapId,
             target.MapId == agent->CurrentMapId, target.Icon)) {
-            System.SystemConfig.FollowPlayer = false;
+            System.SystemConfig.PauseFollow();
             System.MapRenderer.CenterOnCoordinate(world);
         }
         System.MapWindow.ProcessingCommand = true;
