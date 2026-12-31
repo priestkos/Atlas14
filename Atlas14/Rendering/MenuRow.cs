@@ -32,10 +32,9 @@ public static class RowFaces {
         Height = AtlasTheme.ControlHeight, MinimumWidth = 1, TextInset = 8, TrailingInset = 8,
         Ink = AtlasTheme.Primary, Fit = true, TextDrawing = true, TruncatedTooltip = true, OutlineSelection = true,
     };
-    public static readonly RowProfile Navigation = new() {
-        Height = AtlasTheme.ControlHeight, MinimumWidth = 200, TextInset = 36,
-        IconInset = 16, IconSize = AtlasTheme.IconSize,
-        Ink = AtlasTheme.Primary, SecondaryInk = AtlasTheme.Secondary,
+    public static readonly RowProfile Navigation = Location with {
+        TextInset = 36, IconInset = 16, IconSize = AtlasTheme.IconSize,
+        SecondaryInk = AtlasTheme.Secondary, Control = true, ClampFit = true,
     };
     public static readonly RowProfile Reward = new() {
         Height = 36, TextInset = 8, Ink = AtlasTheme.Primary, SecondaryInk = AtlasTheme.Secondary, TextDrawing = true,
@@ -43,7 +42,7 @@ public static class RowFaces {
     public static readonly RowProfile Context = Location with {
         TextInset = 40, IconInset = 18, IconSize = AtlasTheme.IconSize,
         ChildReserve = 24, ChildInset = 16, ChildHalfSize = new(2, 4),
-        SecondaryInk = AtlasTheme.Secondary, SelectionFill = AtlasTheme.WarmAccent with { W = .08f },
+        SecondaryInk = AtlasTheme.Secondary, SelectionFill = SettingsColours.Scheme.SecondaryContainer,
         SelectionKey = "##context-highlight", ClampFit = true, Control = true, DisabledScope = true,
         OutlineSelection = false,
     };

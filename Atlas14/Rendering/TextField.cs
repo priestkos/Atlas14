@@ -15,7 +15,7 @@ public readonly record struct FieldProfile {
     public float? Radius { get; init; }
     public Vector4? Fill { get; init; }
     public Vector4? Ink { get; init; }
-    public Vector2 IconPosition { get; init; }
+    public float IconInset { get; init; }
     public float IconSize { get; init; }
     public FieldClear Clear { get; init; }
     public float ClearSize { get; init; }
@@ -34,8 +34,8 @@ public static class FieldFaces {
         Hint = "Find a zone", Capacity = 256, Flags = ImGuiInputTextFlags.EnterReturnsTrue,
     };
     public static readonly FieldProfile Settings = new() {
-        Hint = "Search settings...", Capacity = 128, Padding = new(32, 11),
-        IconPosition = new(16, 18), IconSize = 14, Clear = FieldClear.Fixed, ClearSize = 36,
+        Hint = "Search settings...", Capacity = 128, Padding = new(26, 4),
+        IconInset = 13, IconSize = 14, Clear = FieldClear.Fixed, ClearSize = 26,
     };
 }
 
@@ -77,15 +77,16 @@ public static class TextField {
             ImGui.PopStyleColor(colors);
             ImGui.PopStyleVar(vars);
         }
+        var fieldHeight = ImGui.GetItemRectMax().Y - start.Y;
         if (face.IconSize > 0)
-            AtlasIcons.Draw(ImGui.GetWindowDrawList(), start + face.IconPosition * s,
+            AtlasIcons.Draw(ImGui.GetWindowDrawList(), start + new Vector2(face.IconInset * s, fieldHeight / 2),
                 AtlasIcons.Search, AtlasTheme.Secondary, face.IconSize * s);
         var cleared = false;
         var clearBounds = Vector4.Zero;
         if (showClear) {
             var next = ImGui.GetCursorPos();
             var clearPos = start + new Vector2(width - clearSize, 0);
-            var size = new Vector2(clearSize, face.Clear == FieldClear.Adjacent ? options.Size.Y : clearSize);
+            var size = new Vector2(clearSize, face.Clear == FieldClear.Adjacent ? options.Size.Y : fieldHeight);
             ImGui.SetCursorScreenPos(clearPos);
             clearBounds = new(clearPos.X, clearPos.Y, clearPos.X + size.X, clearPos.Y + size.Y);
             cleared = face.Clear == FieldClear.Adjacent

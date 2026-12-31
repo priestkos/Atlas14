@@ -34,23 +34,20 @@ public readonly record struct MapLocation(string Region, string Zone, string Are
 public static class BottomCardsDrawing {
     public const float Height = 56;
     public const float CoordinateHeight = 36;
-    private static readonly string[] Digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
-    private static readonly string[] CoordinateGlyphs = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", ".", "/"];
+
     private static readonly CoordinateTextCache PlayerText = new(), CursorText = new();
     private static MapDrawContext? context;
     private static MapLocation location;
     private static Vector4 locationBounds, coordinatesBounds;
     private static int frame = -1;
     private static float coordinateWidth;
-    private static readonly float[] glyphWidths = new float[CoordinateGlyphs.Length];
-    private static nint widthsFont;
-    private static float widthsSize = -1;
+
     private static readonly ActionLabelCache primaryLabel = new(), secondaryLabel = new(), regionLabel = new();
     public static string LocationRegion { get; private set; } = "";
     public static string LocationPrimary { get; private set; } = "";
     public static string LocationSecondary { get; private set; } = "";
     public static bool LocationTruncated { get; private set; }
-    public static float DigitAdvance { get; private set; }
+
     public static void Prepare(string title, SubZoneLocation? sub = null, MapLocation? place = null) {
         using var benchmark = BenchmarkProbe.Measure(BenchmarkSection.LocationPrepare);
         if (!ReferenceEquals(context, MapDrawContext.Current)) {
@@ -218,20 +215,12 @@ public static class BottomCardsDrawing {
         if (!alpha.Visible)
             return;
         using var font = c.GetChromeFont(AtlasTheme.TextSize * s, ChromeFontRole.Body)?.Push();
-        DigitAdvance = 0;
-        for (var index = 0; index < CoordinateGlyphs.Length; index++) {
-            var measured = ImGui.CalcTextSize(CoordinateGlyphs[index]).X;
-            glyphWidths[index] = measured;
-            DigitAdvance = MathF.Max(DigitAdvance, measured);
-        }
-        DigitAdvance = MathF.Ceiling(DigitAdvance);
-        widthsFont = DrawBinding.FontId(ImGui.GetFont());
-        widthsSize = ImGui.GetFontSize();
+
         var mode = Enum.IsDefined(c.Config.CoordinatesShow) ? c.Config.CoordinatesShow : CoordinateContent.Both;
         var both = mode == CoordinateContent.Both;
-        var valueWidth = 11 * DigitAdvance;
-        var cardWidth = valueWidth + 46 * s;
-        var gap = AtlasTheme.Gap * s;
+        var valueWidth = MathF.Ceiling(TextDrawing.Measure("88.8/88.8", tabularDigits: true).X);
+        var cardWidth = valueWidth + 34 * s;
+        var gap = AtlasTheme.Grid * s;
         var width = both ? cardWidth * 2 + gap : cardWidth;
         var (safeMin, safeMax) = ChromeLayout.SafeBounds();
         var time = c.Config.ShowEorzeaTime ? EorzeaTime.Format(c.UnixTimeSeconds) : "";
@@ -274,7 +263,7 @@ public static class BottomCardsDrawing {
             }
             MapWindowDrawing.DrawSurface(list, cardPos, cardPos + cardSize, AtlasTheme.Radius.Card * s,
                 chromeId: isPlayer ? "Coordinates.Player" : "Coordinates.Cursor");
-            var start = cardPos + new Vector2((compact ? AtlasTheme.Gap : 12) * s, (size.Y - ImGui.GetFontSize()) / 2);
+            var start = cardPos + new Vector2(AtlasTheme.Gap * s, (size.Y - ImGui.GetFontSize()) / 2);
             var ink = value.HasValue ? AtlasTheme.Primary : AtlasTheme.Secondary with { W = .45f };
             var icon = start + new Vector2(7 * s, ImGui.GetFontSize() / 2);
             if (isPlayer) {
@@ -285,11 +274,11 @@ public static class BottomCardsDrawing {
             }
             else
                 AtlasIcons.Draw(list, icon, AtlasIcons.Crosshair, ink, AtlasTheme.IconSize * s);
-            var textPos = start + new Vector2((compact ? 20 : 22) * s, 0);
+            var textPos = start + new Vector2(18 * s, 0);
             var cache = isPlayer ? PlayerText : CursorText;
             var text = cache.Format(value);
-            if (!compact && text.Length <= 11)
-                DrawFixed(list, textPos, text, ImGui.GetColorU32(ink));
+            if (!compact && TextDrawing.Measure(text, tabularDigits: true).X <= valueWidth)
+                TextDrawing.Draw(list, textPos, ImGui.GetColorU32(ink), text, tabularDigits: true);
             else {
                 using var small = c.GetChromeFont(AtlasTheme.SmallTextSize * s, ChromeFontRole.Body)?.Push();
                 var measured = TextDrawing.Measure(cache.Stacked);
@@ -323,22 +312,5 @@ public static class BottomCardsDrawing {
         }
         ImGui.SetCursorScreenPos(pos);
         ImGui.Dummy(size);
-    }
-
-    public static void DrawFixed(ImDrawListPtr list, Vector2 pos, string text, uint ink) {
-        var measuredFont = widthsFont == DrawBinding.FontId(ImGui.GetFont()) && widthsSize == ImGui.GetFontSize();
-        foreach (var ch in text) {
-            var glyph = ch is >= '0' and <= '9' ? Digits[ch - '0'] : ch switch {
-                '-' => "-",
-                '.' => ".",
-                '/' => "/",
-                _ => " "
-            };
-            var cached = ch is >= '0' and <= '9' ? ch - '0' : ch switch { '-' => 10, '.' => 11, '/' => 12, _ => -1 };
-            var width = measuredFont && cached >= 0 ? glyphWidths[cached] : ImGui.CalcTextSize(glyph).X;
-            if (ch != ' ')
-                list.AddText(new(MathF.Round(pos.X + (DigitAdvance - width) / 2), MathF.Round(pos.Y)), ink, glyph);
-            pos.X += DigitAdvance;
-        }
     }
 }

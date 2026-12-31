@@ -55,7 +55,7 @@ public abstract class Window : Dalamud.Interface.Windowing.Window {
 
     private Windows.SettingsTheme? toolTheme;
 
-    public override void PreDraw() => toolTheme = Windows.SettingsTheme.Push(System.SystemConfig);
+    public override void PreDraw() => toolTheme = Windows.SettingsTheme.Push(System.SystemConfig, this is Windows.ConfigurationWindow);
 
     public override void PostDraw() {
         var theme = toolTheme;

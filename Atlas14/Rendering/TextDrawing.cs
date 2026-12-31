@@ -9,6 +9,7 @@ public static class TextDrawing {
     public static readonly int[] Sizes = [11, 12, 13, 14, 16, 18, 20, 24];
     public static readonly int[] IconSizes = [10, 11, 12, 13, 14, 16, 18, 20, 24, 32, 48];
     public static int PixelSize(float requested) => Nearest(requested, Sizes);
+    public static int SettingsPixels(float requested) => PixelSize(requested * 1.08f);
     public static int IconPixelSize(float requested) => Nearest(requested, IconSizes);
     private static int Nearest(float requested, int[] sizes) {
         if (!float.IsFinite(requested))

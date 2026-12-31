@@ -15,12 +15,6 @@ internal readonly record struct PopupProfile {
     public float GrabInset { get; init; }
     public Vector2 FramePadding { get; init; }
     public Vector2 ItemSpacing { get; init; }
-    public Vector4 Border { get; init; }
-    public Vector4 Ink { get; init; }
-    public Vector4 DisabledInk { get; init; }
-    public Vector4 Fill { get; init; }
-    public Vector4 HoverFill { get; init; }
-    public Vector4 ActiveFill { get; init; }
 }
 
 internal static class PopupFaces {
@@ -30,9 +24,7 @@ internal static class PopupFaces {
     public static readonly PopupProfile Chrome = Native with {
         Controls = true, Padding = new(12), ChildRadius = AtlasTheme.Radius.Card,
         FrameRadius = AtlasTheme.Radius.Control, GrabInset = 2,
-        FramePadding = new(10, 7), ItemSpacing = new(8, 4), Border = AtlasTheme.Border,
-        Ink = AtlasTheme.Primary, DisabledInk = AtlasTheme.Secondary,
-        Fill = new(1, 1, 1, .04f), HoverFill = new(1, 1, 1, .08f), ActiveFill = new(1, 1, 1, .12f),
+        FramePadding = new(10, 7), ItemSpacing = new(8, 4),
     };
 }
 
@@ -62,19 +54,9 @@ internal static class PopupSurface {
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, profile.ItemSpacing * s);
         ImGui.PushStyleColor(ImGuiCol.PopupBg, background);
         ImGui.PushStyleColor(ImGuiCol.WindowBg, background);
-        ImGui.PushStyleColor(ImGuiCol.Border, profile.Border);
-        ImGui.PushStyleColor(ImGuiCol.Text, profile.Ink);
-        ImGui.PushStyleColor(ImGuiCol.TextDisabled, profile.DisabledInk);
-        ImGui.PushStyleColor(ImGuiCol.FrameBg, profile.Fill);
-        ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, profile.HoverFill);
-        ImGui.PushStyleColor(ImGuiCol.FrameBgActive, profile.ActiveFill);
-        ImGui.PushStyleColor(ImGuiCol.Header, profile.Fill);
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, profile.HoverFill);
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive, profile.ActiveFill);
-        ImGui.PushStyleColor(ImGuiCol.Button, profile.Fill);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, profile.HoverFill);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, profile.ActiveFill);
-        return new(11, 14);
+        foreach (var (slot, color) in SettingsColours.PopupControls)
+            ImGui.PushStyleColor(slot, color);
+        return new(11, 2 + SettingsColours.PopupControls.Length);
     }
 
     public readonly struct Scope(int variables, int colors) : IDisposable {

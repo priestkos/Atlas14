@@ -11,6 +11,11 @@ internal static class SettingsColours
 {
     public static MaterialScheme Scheme { get; } = MaterialKos.Scheme(KosAccent.KosMos, false)!;
     private static readonly (ImGuiCol, Vector4)[] Slots = Build(Scheme);
+    internal static readonly (ImGuiCol, Vector4)[] PopupControls = global::System.Array.FindAll(Slots, pair =>
+        pair.Item1 is ImGuiCol.Text or ImGuiCol.TextDisabled or ImGuiCol.Border or ImGuiCol.CheckMark
+            or ImGuiCol.FrameBg or ImGuiCol.FrameBgHovered or ImGuiCol.FrameBgActive
+            or ImGuiCol.Header or ImGuiCol.HeaderHovered or ImGuiCol.HeaderActive
+            or ImGuiCol.Button or ImGuiCol.ButtonHovered or ImGuiCol.ButtonActive);
 
     private static (ImGuiCol, Vector4)[] Build(MaterialScheme s)
     {

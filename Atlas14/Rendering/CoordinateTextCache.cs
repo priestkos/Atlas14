@@ -5,7 +5,8 @@ namespace Atlas14.Rendering;
 
 internal sealed class CoordinateTextCache {
     private int x, y;
-    private string text = "--.- / --.-";
+    private const string Missing = "--.-/--.-";
+    private string text = Missing;
     private string first = "", second = "";
     private string? stacked;
     private bool hasValue;
@@ -14,7 +15,7 @@ internal sealed class CoordinateTextCache {
     public string Format(Vector2? value) {
         if (value is not { } point) {
             hasValue = false;
-            return "--.- / --.-";
+            return Missing;
         }
         var nextX = BitConverter.SingleToInt32Bits(point.X);
         var nextY = BitConverter.SingleToInt32Bits(point.Y);
@@ -24,7 +25,7 @@ internal sealed class CoordinateTextCache {
             hasValue = true;
             first = CoordinateShare.Axis(point.X);
             second = CoordinateShare.Axis(point.Y);
-            text = first.PadLeft(4) + " / " + second.PadRight(4);
+            text = first + "/" + second;
             stacked = null;
         }
         return text;

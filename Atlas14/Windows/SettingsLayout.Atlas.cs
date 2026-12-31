@@ -29,8 +29,7 @@ public sealed partial class SettingsLayout {
         if (UiMotion.Child("settings-content", new Vector2(0, available.Y),
             ImGuiWindowFlags.NoScrollWithMouse | (pageInput ? ImGuiWindowFlags.None : ImGuiWindowFlags.NoInputs))) {
             UiMotion.Scroll();
-            using var pageMotion = new UiMotion.VisualScope(ImGui.GetWindowDrawList(), ImGui.GetWindowPos(), pageAlpha,
-                UiMotion.Full ? new Vector2((1 - pageAlpha) * 6 * scale, 0) : Vector2.Zero);
+            using var pageMotion = PageMotion(pageAlpha, scale);
             var searching = !string.IsNullOrWhiteSpace(Search);
             if (SelectedTab == ChangelogTab && config.LastSeenTweakVersion != TweakNews.LatestVersion) {
                 TweakNews.Dismiss(config);
@@ -88,19 +87,25 @@ public sealed partial class SettingsLayout {
         bool pageInput, float scale) {
         PrepareTab(config, tab);
         var changed = false;
-        var hasSubTabs = SubTabs[tab].Length > 0;
-        ImGui.PushID(tab);
+        using var tabId = ImRaii.PushId(tab);
         var sub = EffectiveSubTab(tab);
-        if (hasSubTabs) {
-            if (shownSubTabCount > 1) {
-                var next = DrawNavigation("##subtabs", SubTabs[tab], sub, ref lastSubTabs[tab],
-                    shownSubTabs.AsSpan(0, shownSubTabCount), out var activated);
-                if (activated || next != sub) {
-                    DisarmReset();
-                    chosenSubTab[tab] = sub = next;
-                }
+        var visible = shownSubTabs.AsSpan(0, shownSubTabCount);
+        if (SubTabs[tab].Length > 0 && shownSubTabCount > 1) {
+            var next = DrawNavigation("##subtabs", SubTabs[tab], sub, ref lastSubTabs[tab], visible, out var activated);
+            if (activated || next != sub) {
+                DisarmReset();
+                chosenSubTab[tab] = sub = next;
             }
         }
+        var shown = UiMotion.Page("##settings-subpage", sub, out var alpha, out var interactive);
+        if (!visible.Contains(shown)) {
+            alpha = 1;
+            interactive = true;
+        }
+        else
+            sub = shown;
+        using var transition = PageMotion(alpha, scale);
+        using var disabled = ImRaii.Disabled(!interactive);
         ImGui.Spacing();
         if (shownSubTabCount == 0)
             SettingsTheme.Helper("No settings are available on this page.");
@@ -113,15 +118,18 @@ public sealed partial class SettingsLayout {
                 if (group.Tab == tab && group.Sub == sub)
                     changed |= DrawGroup(config, group, false, scale);
         }
-        if (tab == AdvancedTab && tab == SelectedTab && pageInput)
+        if (tab == AdvancedTab && tab == SelectedTab && pageInput && interactive)
             changed |= DrawResets(config, scale);
         if (tab == MapTab && sub == Sub.QuestTools && ExtensionMatches(config, "Modules / tools", "")
             && drawExtension is not null)
             changed |= drawExtension("Modules / tools", "");
         ImGui.Spacing();
-        ImGui.PopID();
         return changed;
     }
+
+    private static UiMotion.VisualScope PageMotion(float alpha, float scale) =>
+        new(ImGui.GetWindowDrawList(), ImGui.GetWindowPos(), alpha,
+            UiMotion.Full ? new Vector2((1 - alpha) * 6 * scale, 0) : Vector2.Zero);
 
     internal void DisarmReset() => FamilyInput.CancelReset();
 

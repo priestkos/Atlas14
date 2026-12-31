@@ -120,7 +120,6 @@ public static partial class MapToolbarDrawing {
                         origin.Y + 31 * scale);
                     x += spacing;
                 }
-                var radius = AtlasTheme.Radius.Inner(AtlasTheme.Radius.Card * scale, 4 * scale);
                 var min = origin + new Vector2(x, inset);
                 var buttonSize = new Vector2(height - 2 * inset);
                 ButtonBounds[buttonIndex] = new(min.X, min.Y, min.X + buttonSize.X, min.Y + buttonSize.Y);
@@ -131,18 +130,9 @@ public static partial class MapToolbarDrawing {
                 var buttonId = ButtonIds[buttonIndex];
                 context.Trace?.Widget(ImGui.GetID(buttonId));
                 var clicked = ChromeControls.Button(buttonId, buttonSize);
-                var hovered = ImGui.IsItemHovered();
                 using var press = UiMotion.Control(list, min, min + buttonSize);
-                var lift = UiMotion.Value(UiMotion.Item, 1, hovered ? 1 : 0, initial: 0);
-                var chosen = UiMotion.Value(UiMotion.Item, 6, active ? 1 : 0);
-                if (chosen > 0 || lift > 0)
-                    list.AddRectFilled(min, min + buttonSize,
-                        ImGui.GetColorU32(Vector4.Lerp(new Vector4(1, 1, 1, .06f * lift),
-                            context.Config.AccentColor with { W = .12f }, chosen)),
-                        radius);
-                ChromeControls.Feedback(list, min, min + buttonSize, active,
-                    fill: false, radius: radius);
-                var ink = active ? context.Config.AccentColor : AtlasTheme.Primary;
+                ChromeControls.Feedback(list, min, min + buttonSize, active, tonal: true);
+                var ink = active ? context.Config.AccentColor : SettingsColours.Scheme.OnSecondaryContainer;
                 if (id == "Lens" && count < FullButtonCount) {
                     tooltip = "Map menu: FATEs, quests, flag history and settings";
                     var center = min + buttonSize / 2;
@@ -193,7 +183,7 @@ public static partial class MapToolbarDrawing {
                     if (ImGui.IsPopupOpen("Atlas_Show_Layers"))
                         context.Chrome.Reveal(ImGui.GetTime());
                     using var menuStyle = PopupSurface.Push(PopupFaces.Chrome);
-                    using var menuFont = context.GetChromeFont(AtlasTheme.TextSize * scale,
+                    using var menuFont = context.GetChromeFont(TextDrawing.SettingsPixels(AtlasTheme.TextSize * scale),
                         ChromeFontRole.Body)?.Push();
                     drawLayersContextMenu();
                 }

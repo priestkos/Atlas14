@@ -98,7 +98,7 @@ internal sealed partial class DalamudMapDrawContext {
     }
 
     private IDrawFont GetChromeFontCore(float size) {
-        var pixels = TextDrawing.PixelSize(size);
+        var pixels = Windows.SettingsTheme.SettingsType ? TextDrawing.SettingsPixels(size) : TextDrawing.PixelSize(size);
         if (!textHandles.TryGetValue(pixels, out var handle)) {
             if (!textBudget.Reserve(0, pixels, FontAtlasBudget.TextGlyphs)) {
                 var nearest = 0;

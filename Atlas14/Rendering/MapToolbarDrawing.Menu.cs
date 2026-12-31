@@ -19,7 +19,7 @@ public static partial class MapToolbarDrawing {
         var context = MapDrawContext.Current;
         ToolbarAction? selected = null;
         using var style = PopupSurface.Push(PopupFaces.Chrome);
-        using var font = context.GetChromeFont(AtlasTheme.TextSize * AtlasTheme.ChromeScale,
+        using var font = context.GetChromeFont(TextDrawing.SettingsPixels(AtlasTheme.TextSize * AtlasTheme.ChromeScale),
             ChromeFontRole.Body)?.Push();
         var s = AtlasTheme.ChromeScale;
         var (min, max) = ChromeLayout.PopoverBounds();

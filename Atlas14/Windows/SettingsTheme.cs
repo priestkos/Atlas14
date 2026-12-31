@@ -12,17 +12,21 @@ public sealed class SettingsTheme {
     private readonly IDisposable? font;
     private readonly bool previousMotion;
     private readonly bool previousSettings;
+    private readonly bool previousType;
+    internal static bool SettingsType { get; private set; }
     private readonly SettingsColours.Scope? colours;
     private int styleCount;
 
     internal static Vector2 TitleSpacing(Vector2 current, float scale) =>
         new(MathF.Max(current.X, 8 * scale), current.Y);
 
-    private SettingsTheme(SystemConfig config) {
+    private SettingsTheme(SystemConfig config, bool settingsType) {
         motionPolicy = UiMotion.Policy(config);
         previousMotion = MaterialKos.Motion;
         previousSettings = AtlasTheme.InSettings;
+        previousType = SettingsType;
         try {
+            SettingsType = settingsType;
             AtlasTheme.InSettings = true;
             MaterialKos.Motion = UiMotion.Full;
             font = Font(14);
@@ -39,7 +43,7 @@ public sealed class SettingsTheme {
         }
     }
 
-    public static SettingsTheme Push(SystemConfig config) => new(config);
+    public static SettingsTheme Push(SystemConfig config, bool settingsType = false) => new(config, settingsType);
 
     public void Pop() {
         try {
@@ -53,6 +57,7 @@ public sealed class SettingsTheme {
             finally {
                 MaterialKos.Motion = previousMotion;
                 AtlasTheme.InSettings = previousSettings;
+                SettingsType = previousType;
                 motionPolicy.Dispose();
             }
         }

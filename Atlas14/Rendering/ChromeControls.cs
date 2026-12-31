@@ -27,7 +27,7 @@ public static partial class ChromeControls {
     }
 
     public static void Feedback(ImDrawListPtr list, Vector2 min, Vector2 max, bool selected = false, bool fill = true,
-        float? scale = null, float? radius = null) {
+        float? scale = null, float? radius = null, bool tonal = false) {
         if (!ImGui.IsItemVisible())
             return;
         var s = scale ?? AtlasTheme.ChromeScale;
@@ -37,11 +37,17 @@ public static partial class ChromeControls {
         var active = UiMotion.Value(UiMotion.Item, 6, selected ? 1 : 0);
         var focus = UiMotion.Value(UiMotion.Item, 7, ImGui.IsItemFocused() && ImGui.GetIO().NavVisible ? 1 : 0,
             initial: 0);
-        if (fill && (hovered > 0 || pressed > 0 || active > 0))
+        if (fill && (tonal || hovered > 0 || pressed > 0 || active > 0)) {
+            var scheme = SettingsColours.Scheme;
+            var strength = MathF.Max(KosLib.MaterialKos.Hover * hovered, KosLib.MaterialKos.Press * pressed);
+            var color = tonal
+                ? KosLib.KosColor.Over(scheme.OnSecondaryContainer with { W = strength },
+                    Vector4.Lerp(scheme.SecondaryContainer, scheme.SurfaceContainer, active))
+                : Vector4.Lerp(scheme.OnSurface with { W = strength }, scheme.SecondaryContainer, active);
             list.AddRectFilled(min + new Vector2(s), max - new Vector2(s),
-                ImGui.GetColorU32(Vector4.Lerp(new Vector4(1, 1, 1, .06f * hovered + .06f * pressed),
-                    AtlasTheme.WarmAccent with { W = .12f }, active)),
+                ImGui.GetColorU32(color),
                 AtlasTheme.Radius.Inner(r, s));
+        }
         if (focus > 0)
             list.AddRect(min + new Vector2(2 * s), max - new Vector2(2 * s),
                 ImGui.GetColorU32(AtlasTheme.Crystal with { W = focus }),

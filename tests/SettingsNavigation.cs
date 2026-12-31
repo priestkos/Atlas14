@@ -112,12 +112,19 @@ string Source(string file, [System.Runtime.CompilerServices.CallerFilePath] stri
 var atlas = Source("SettingsLayout.Atlas.cs");
 var chrome = Source("SettingsLayout.Chrome.cs");
 Check(atlas.Contains("ImRaii.TabBar(") && atlas.Contains("ImGui.BeginTabItem(") && !atlas.Contains("TextTab(")
-    && atlas.Contains("UiMotion.Page(") && atlas.Contains("UiMotion.Scroll()"), "Native pages retain motion and scroll");
-Check(!Source("ConfigurationWindow.cs").Contains("OpenTool(")
-    && File.ReadAllText("Atlas14/Rendering/MapToolbarDrawing.Menu.cs").Contains("RowFaces.Navigation"),
-    "Tool actions use family map menu rows instead of Settings buttons");
+    && atlas.Contains("UiMotion.Page(\"##settings-page\"") && atlas.Contains("UiMotion.Page(\"##settings-subpage\"")
+    && atlas.Contains("UiMotion.Scroll()"), "Native tabs and subtabs retain motion and scroll");
 Check(!chrome.Contains("BeginTable(") && chrome.Contains("DrawSwitch(") && !atlas.Contains("DrawTweaks(")
     && !atlas.Contains("DrawEssentials("), "Flat settings without duplicate render paths");
+CheckSearch();
+void CheckSearch() {
+    var searchFace = Atlas14.Rendering.FieldFaces.Settings;
+    Check(searchFace.Padding is { Y: <= 5 } && searchFace.ClearSize <= 28, "Thin settings search and clear target");
+}
+var cache = Activator.CreateInstance(typeof(SettingsLayout).Assembly.GetType("Atlas14.Rendering.CoordinateTextCache", true)!)!;
+string Format(System.Numerics.Vector2? point) => (string)cache.GetType().GetMethod("Format")!.Invoke(cache, [point])!;
+Check(Format(new(6.5f, 12.1f)) == "6.5/12.1" && Format(null) == "--.-/--.-" && Format(new(-1, 99)) == "-1.0/99.0",
+    "Compact coordinates retain precision, signs and missing state");
 var choices = Source("SettingsLayout.Presets.cs");
 Check(choices.Contains("SecondaryControls.Width(") && choices.Contains("inline: i > 0")
     && choices.Contains("current == i ? MaterialButton.Filled : MaterialButton.Outlined") && !choices.Contains("TabPressed("),
@@ -139,6 +146,10 @@ var mapMenu = File.ReadAllText("Atlas14/Rendering/MapToolbarDrawing.Menu.cs");
 var toolbar = File.ReadAllText("Atlas14/Classes/MapWindowComponents/MapToolbar.cs");
 var segmented = File.ReadAllText("Atlas14/Rendering/MapToolbarDrawing.Segmented.cs");
 Check(!segmented.Contains("fullBand", StringComparison.OrdinalIgnoreCase), "Toolbar has no full-width layout branch");
+Check(!Source("ConfigurationWindow.cs").Contains("OpenTool(") && mapMenu.Contains("RowFaces.Navigation"),
+    "Tool actions use family map menu rows instead of Settings buttons");
+Check(segmented.Contains("tonal: true") && segmented.Contains("active ? context.Config.AccentColor"),
+    "Tonal toolbar buttons retain the configured active accent");
 var barType = typeof(Atlas14.Rendering.MapToolbarDrawing);
 var slot = barType.GetMethod("ButtonIndex", BindingFlags.NonPublic | BindingFlags.Static);
 var ids = (string[])barType.GetField("ButtonIds", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
@@ -243,6 +254,12 @@ const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
 const BindingFlags helper = BindingFlags.NonPublic | BindingFlags.Static;
 var scheme = typeof(SettingsLayout).Assembly.GetType("Atlas14.Rendering.SettingsColours", true)!
     .GetProperty("Scheme")!.GetValue(null)!;
+var navigation = Atlas14.Rendering.RowFaces.Navigation;
+Check(navigation.Fit && navigation.Ink == (System.Numerics.Vector4)scheme.GetType().GetProperty("OnSurface")!.GetValue(scheme)!,
+    "Map menu uses Settings ink and fits narrow rows");
+Func<float, int> textSize = Atlas14.Rendering.TextDrawing.SettingsPixels;
+Check(textSize(12) == 13 && textSize(14) == 16 && textSize(16) == 18 && textSize(24) == 24
+    && Atlas14.Rendering.TextDrawing.PixelSize(14) == 14, "Larger Settings type within the existing atlas; map text unchanged");
 double Light(System.Numerics.Vector4 c) {
     static double Linear(float v) => v <= .04045 ? v / 12.92 : Math.Pow((v + .055) / 1.055, 2.4);
     return .2126 * Linear(c.X) + .7152 * Linear(c.Y) + .0722 * Linear(c.Z) + .05;

@@ -46,8 +46,8 @@ var oldTitle = Load("""{"LocationPlacement":1,"ShowTitleOnMap":true,"SegmentedTo
 Check(oldTitle.ShowTitleOnMap && typeof(SystemConfig).GetField("LocationPlacement") == null
     && typeof(MapToolbarDrawing).GetMethod("LocationInToolbar") == null && !rows.Any(e => e.Path == "LocationPlacement"),
     "Old inline location becomes floating");
-Check(typeof(SystemConfig).GetField("SegmentedToolbar") == null && !rows.Any(e => e.Path == "SegmentedToolbar")
-    && rows.Single(e => e.Path == "IconSize").Visible(oldTitle), "Legacy toolbar flag is ignored; icon size remains editable");
+Check(typeof(SystemConfig).GetField("SegmentedToolbar") == null && rows.Single(e => e.Path == "IconSize").Visible(oldTitle),
+    "Icon size remains editable without a legacy toolbar field");
 Check(!rows.Any(e => e.Path == "ShowWeather") && typeof(SystemConfig).GetField("ShowWeather") == null
     && typeof(ILocationMenuSource).GetProperty("WeatherHint") == null
     && typeof(ILocationMenuSource).GetProperty("AetherHint") != null,
