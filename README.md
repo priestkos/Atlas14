@@ -18,7 +18,7 @@ The rectangular map has an optional inset glow. Accent colour sets the colour of
 
 When upgrading from Classic or applying a Classic profile, teleport actions, nearest aetheryte buttons, the palette teleport button, aethernet replacement and click-through start off. Re-enable the ones you want in settings.
 
-- **A flat ImGui map in place of the game's.** Your usual map key or `/atlas map` opens it.
+- **A flat ImGui map in place of the game's.** Use your usual map key to open it.
 - **Search.** Zones, aetherytes, quests, markers, NPCs and your pins, with distance, attunement and teleport cost.
   Browse by expansion and zone when you have no place in mind.
 - **Click a zone to open it.** On a region map such as La Noscea, click anywhere on a zone's shape to open that zone.
@@ -102,18 +102,20 @@ presets and the small-room scan (`MapRenderer/MapPixelStore.cs`). BC1 maps go th
 | Command | Effect |
 | --- | --- |
 | `/atlas` | Open settings |
-| `/atlas map` | Open or close the map |
 | `/atlas mtr preview` | Preview a walking route to your flag on the current map for up to 30 seconds with MappingTheRealm 2.0. Does not move your character. |
 | `/atlas mtr off` | Clear the route preview |
-| `/atlas whatsnew` | Show what changed in the latest version |
 | `/atlas link` | Print a clickable map link to the spot under your cursor (or to you) and copy it |
 | `/atlas lens cycle` | Switch to the next preset |
-| `/atlas fatelist`, `/atlas questlist`, `/atlas flaglist` | Open the FATE, quest or flag history list |
+| `/atlas fatelist enable` | Open the FATE list |
+| `/atlas questlist enable` | Create the quest list or toggle an existing window |
+| `/atlas flaglist enable` | Create flag history or toggle an existing window |
 | `/atlas probe` | Check current location and Lifestream status without requesting travel |
 | `/atlas perf` | Time Atlas14's own drawing while the map is open |
 | `/atlas report` | Save a diagnostic report file (no character names) |
 
-`/atlas help` lists the rest (diagnostics such as `/atlas pvp`, `/atlas markers`).
+Each list command requires a verb: `enable`, `disable` or `toggle`. For example, `/atlas fatelist disable` closes the FATE list.
+
+`/atlas help` lists visible commands, including diagnostics such as `/atlas pvp` and `/atlas markers`.
 
 ## Settings
 
@@ -157,7 +159,7 @@ dotnet build Atlas14/Atlas14.csproj -c Release    # zip in Atlas14/bin/Release/A
 1. Disable Gratis and Mappy first: two map replacements fight over the map key.
 2. `/xlsettings` → Experimental → Dev Plugin Locations → add `Atlas14\bin\Debug\Atlas14.dll` (or the Release one).
 3. `/xlplugins` → Dev Tools → enable **Atlas14**.
-4. `/atlas map` opens the map. `/atlas` opens settings.
+4. Use your usual map key to open the map. `/atlas` toggles settings.
 
 ## Tests
 
