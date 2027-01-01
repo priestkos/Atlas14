@@ -339,7 +339,6 @@ public sealed partial class SettingsLayout {
         Add("HideInCombat", "Hide in combat");
         Add("SuppressNativeMapOpenSound", "Mute the game's map sound");
         Group("Advanced", "Diagnostics");
-        Add("ShowWhatsNew", "Show what's new", tip: "Show update notes and the unread badge on the settings button.");
         Add("DebugMode", "Debug marker details", tip: "Shows a marker's ID when you point at it. This setting is not saved.");
         presetCache = SettingsPreset.CreateAll(SettingsPresets.Definitions, entries);
         foreach (var preset in presetCache)

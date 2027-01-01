@@ -43,9 +43,6 @@ public static class PillFaces {
         Padding = new(10, 4), Inset = new(5, 2), Fill = AtlasTheme.Primary with { W = .10f },
         Ink = AtlasTheme.Primary, Rounding = PillRounding.Inner, RadiusInset = 1,
     };
-    public static readonly PillProfile SettingsDot = new() {
-        Layout = PillLayout.Dot, Inset = new(28, 8), Radius = 2.5f, Fill = AtlasTheme.WarmAccent,
-    };
     public static readonly PillProfile FilterDot = new() {
         Layout = PillLayout.Dot, Inset = new(28, 8), Radius = 2.5f, Fill = AtlasTheme.WarmAccent,
     };

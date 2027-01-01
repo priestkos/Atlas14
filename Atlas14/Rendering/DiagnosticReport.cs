@@ -93,8 +93,6 @@ public static class DiagnosticReport {
             : "Modified tweaks: " + string.Join(", ",
                 modifiedTweaks.Select(t =>
                     $"{t.Id} ({t.Name})={t.Get(context.Settings).ToString().ToLowerInvariant()}")));
-        Line($"What's new enabled: {context.Settings.ShowWhatsNew}; unseen releases: "
-            + $"{TweakNews.Unseen(context.Settings).Length}.");
         Line();
         Line("## Settings");
         Line("**Non-default** values are bold. Collections show counts; text values are omitted.");

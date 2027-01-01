@@ -121,7 +121,7 @@ Each list command requires a verb: `enable`, `disable` or `toggle`. For example,
 
 Open **Map tools, presets and layers** on the map toolbar for **FATEs**, **Quests** and **Flag history**.
 
-Settings has six tabs: **Appearance**, **Map**, **Controls**, **Advanced**, **Changelog** and **Profiles**.
+Settings has five tabs: **Appearance**, **Map**, **Controls**, **Advanced** and **Profiles**.
 A small blue **!** marks a setting that differs from its default.
 
 - **Advanced → Resets**: hold Ctrl while clicking the reset button for the scope you want. A plain click does nothing. Resets leave disabled travel actions, teleport buttons, aetheryte chips, the Atlas14 aethernet window and Lifestream buttons off. Applying a saved profile can change them.
@@ -199,7 +199,7 @@ dotnet run --project tests/MtrPreview -c Release
   original sizes.
 - Share codes (`atlas-pin:`) carry the map, position, title, note and colour, not the world or character scope. A
   pin from a share code starts as an All worlds pin for every character.
-- The licence notice is at the bottom of Settings → Changelog. Credits are in this README and NOTICE.md only.
+- The licence notice is at the bottom of Settings → Advanced. Credits are in this README and NOTICE.md only.
 - Gratis's visual tests and preview harness were never part of its repository, so the map drawing itself has no
   off-game test.
 - Two hitches after a reload remain, to look at later. Both were seen once in `dalamud.log` on 2026-12-22 and have

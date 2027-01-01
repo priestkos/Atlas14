@@ -18,7 +18,7 @@ public static class ProfileCodec {
     public const string LegacyPrefix = "GRATIS1:";
     private const int MaxJson = 65536, MaxValues = 1024;
     private static readonly HashSet<string> Excluded = [
-        "SetFlagOnFateClick", "ShowWhatsNew",
+        "SetFlagOnFateClick",
         "Profiles", "WindowPresets", "ActiveLens", "CustomLenses", "LensCycleKey", "TextPixelSnap",
         "TextOversampleH", "PvpMapOnly", "DebugMode", "WindowPosition", "WindowSize",
     ];

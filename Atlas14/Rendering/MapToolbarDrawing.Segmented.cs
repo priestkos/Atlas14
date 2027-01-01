@@ -146,17 +146,12 @@ public static partial class MapToolbarDrawing {
                 }
                 else
                     DrawToolbarGlyph(list, min + buttonSize / 2, buttonIndex, action, ink, scale);
-                var news = UiMotion.Value(UiMotion.Item, 14,
-                    id == "Settings" && TweakNews.HasUnseen(context.Config) ? 1 : 0, InterfaceMotionTokens.Standard,
-                    initial: 0);
-                if (news > 0)
-                    Pill.Draw(list, min, "", PillFaces.SettingsDot, scale, alpha: news);
                 if (id == "Filters" && FilterBarDrawing.ActiveCount > 0)
                     Pill.Draw(list, min, "", PillFaces.FilterDot, scale);
                 ChromeControls.Tooltip(tooltip, windowBounds: WindowBounds,
                     meta: id == "Filters" && FilterBarDrawing.TriggerLabel.Length > 0
                         ? FilterBarDrawing.TriggerLabel
-                        : id == "Settings" && news > .5f ? "New changes to read" : null);
+                        : null);
                 if (clicked) {
                     if (id != "Search" && palette?.IsOpen == true)
                         palette.Close(false);

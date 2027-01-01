@@ -128,9 +128,6 @@ public static class TweakCatalog {
             "Show the name of the area you just entered for a moment.", "SubZoneBanner");
         Add("mute-map-sound", "Time and info", AtlasIcons.Bell, "Mute the game's map sound",
             "No sound from the game when the map opens.", "SuppressNativeMapOpenSound");
-        Add("whats-new", "Time and info", AtlasIcons.Sparkles, "Show what's new",
-            "Show a short What's new window once after each update, and a small badge on the settings button when "
-            + "there is something new in the Changelog.", "ShowWhatsNew");
         if (items.Select(t => t.Id).Distinct(StringComparer.Ordinal).Count() != items.Count
             || items.Select(t => t.ConfigPath).Distinct(StringComparer.Ordinal).Count() != items.Count
             || items.Any(t => !Groups.Contains(t.Group) || string.IsNullOrWhiteSpace(t.Description)))

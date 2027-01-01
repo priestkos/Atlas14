@@ -47,7 +47,6 @@ public sealed class Atlas14Plugin : IDalamudPlugin {
         System.WindowManager = new WindowManager(Service.PluginInterface);
         System.WindowManager.AddWindow(System.ConfigWindow, WindowFlags.IsConfigWindow | WindowFlags.RequireLoggedIn);
         System.WindowManager.AddWindow(System.MapWindow, WindowFlags.RequireLoggedIn);
-        System.WindowManager.AddWindow(new WhatsNewWindow());
         screenshotCapture = new Atlas14.Classes.ScreenshotCapture();
         lensCommand = new Atlas14.Rendering.LensCommand();
 

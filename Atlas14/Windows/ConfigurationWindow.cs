@@ -23,13 +23,6 @@ public class ConfigurationWindow : Window {
         ImGui.SetWindowFocus(WindowName);
     }
 
-    public void OpenSetting(string path) {
-        if (!layout.OpenSetting(path, System.SystemConfig))
-            return;
-        UnCollapseOrShow();
-        ImGui.SetWindowFocus(WindowName);
-    }
-
     public override void OnClose() {
         layout.DisarmReset();
         base.OnClose();

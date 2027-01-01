@@ -31,15 +31,9 @@ public sealed partial class SettingsLayout {
             UiMotion.Scroll();
             using var pageMotion = PageMotion(pageAlpha, scale);
             var searching = !string.IsNullOrWhiteSpace(Search);
-            if (SelectedTab == ChangelogTab && config.LastSeenTweakVersion != TweakNews.LatestVersion) {
-                TweakNews.Dismiss(config);
-                changed = true;
-            }
             var found = true;
             if (searching)
                 changed |= DrawSearchResults(config, drawExtension, scale, out found);
-            else if (contentTab == ChangelogTab)
-                DrawChangelog(config);
             else
                 changed |= DrawTabPage(config, contentTab, drawExtension, pageInput, scale);
             if (!found)
@@ -120,11 +114,23 @@ public sealed partial class SettingsLayout {
         }
         if (tab == AdvancedTab && tab == SelectedTab && pageInput && interactive)
             changed |= DrawResets(config, scale);
+        if (tab == AdvancedTab)
+            DrawLicenceNotice();
         if (tab == MapTab && sub == Sub.QuestTools && ExtensionMatches(config, "Modules / tools", "")
             && drawExtension is not null)
             changed |= drawExtension("Modules / tools", "");
         ImGui.Spacing();
         return changed;
+    }
+
+    private static void DrawLicenceNotice() {
+        ImGui.Spacing();
+        using (SettingsTheme.Font(12)) {
+            ImGui.PushTextWrapPos(0);
+            ImGui.TextColored(AtlasTheme.Secondary, "Atlas14 is free software under the GNU Affero General Public "
+                + "License v3 or later, with no warranty. Source, credits and licences are in its repository.");
+            ImGui.PopTextWrapPos();
+        }
     }
 
     private static UiMotion.VisualScope PageMotion(float alpha, float scale) =>

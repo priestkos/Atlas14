@@ -16,7 +16,6 @@ public sealed partial class SettingsLayout {
         "Modules / tools",
         "Advanced",
         "Filters",
-        "Changelog",
         "Profiles"];
     public string Search {
         get;
@@ -26,7 +25,6 @@ public sealed partial class SettingsLayout {
             field = value;
         }
     } = "";
-    public int SelectedSection;
     public static SettingsEntry[] Entries { get; } = CreateEntries();
 
     public static SettingsEntry[] Find(SystemConfig config, string section, string search) {

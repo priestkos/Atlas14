@@ -6,13 +6,13 @@ using Atlas14.Rendering;
 namespace Atlas14.Windows;
 
 public sealed partial class SettingsLayout {
-    public const int AppearanceTab = 0, MapTab = 1, ControlsTab = 2, AdvancedTab = 3, ChangelogTab = 4, ProfilesTab = 5;
-    public static readonly string[] Tabs = ["Appearance", "Map", "Controls", "Advanced", "Changelog", "Profiles"];
+    public const int AppearanceTab = 0, MapTab = 1, ControlsTab = 2, AdvancedTab = 3, ProfilesTab = 4;
+    public static readonly string[] Tabs = ["Appearance", "Map", "Controls", "Advanced", "Profiles"];
     public static readonly string[][] SubTabs = [
         [],
         ["View", "Places", "Markers", "Filters", "Quest log & tools"],
         ["Layout & visibility", "Cards & motion", "Window"],
-        [], [], []];
+        [], []];
     internal const int MaxSubTabs = 5;
 
     internal static class Sub {
@@ -25,7 +25,6 @@ public sealed partial class SettingsLayout {
         ["Map", "Markers", "Filters", "Modules / tools"],
         ["Chrome & motion", "Map", "Advanced"],
         ["Advanced", "Chrome & motion"],
-        [],
         ["Profiles"]];
 
 
@@ -82,7 +81,6 @@ public sealed partial class SettingsLayout {
         "Filters" => (MapTab, Sub.Filters),
         "Modules / tools" => (MapTab, Sub.QuestTools),
         "Chrome & motion" => (ControlsTab, Sub.Visibility),
-        "Changelog" => (ChangelogTab, 0),
         _ => (AdvancedTab, 0),
     };
 
@@ -108,7 +106,6 @@ public sealed partial class SettingsLayout {
         if (index < 0 && tab < 0)
             return false;
         if (index >= 0) {
-            SelectedSection = index;
             var home = group is null ? SectionHome(section) : Home(section, group);
             SelectTab(home.Tab, home.Sub);
         }

@@ -18,37 +18,47 @@ void Check(bool ok, string name) {
     if (!ok) failures++;
 }
 var layout = new SettingsLayout { Search = "zoom" };
+var subs = (int[])typeof(SettingsLayout).GetField("chosenSubTab", BindingFlags.Instance | BindingFlags.NonPublic)!
+    .GetValue(layout)!;
+bool Navigate(string path, string? tab = null, string? sub = null) {
+    var entry = SettingsLayout.Entries.SingleOrDefault(e => e.Path == path);
+    if (entry == null || !layout.OpenSection(entry.Section, entry.Group))
+        return false;
+    if (tab != null && SettingsLayout.Tabs[layout.SelectedTab] != tab)
+        return false;
+    return sub == null || SettingsLayout.SubTabs[layout.SelectedTab][subs[layout.SelectedTab]] == sub;
+}
 var config = new SystemConfig { TravelActions = false };
-Check(layout.OpenSetting("FeatherWidth", config) && layout.SelectedTab == SettingsLayout.AppearanceTab
+Check(Navigate("FeatherWidth") && layout.SelectedTab == SettingsLayout.AppearanceTab
     && layout.Search == "", "Appearance links clear search");
 Check(SettingsLayout.SubTabs[SettingsLayout.AppearanceTab].Length == 0,
     "One Appearance page exposes all applicable controls");
 Check(new[] { "AccentColor", "FlatCornerRadius", "FeatherWidth", "MapColour.HueShift", "MapColour.Highlight" }
-    .All(path => layout.OpenSetting(path, config) && layout.SelectedTab == SettingsLayout.AppearanceTab),
+    .All(path => Navigate(path) && layout.SelectedTab == SettingsLayout.AppearanceTab),
     "Look, frame and colour share one page");
 Check(SettingsLayout.Entries.Where(e => e.Section == "Appearance").Select(e => e.Group).Distinct()
     .SequenceEqual(new[] { "Style", "Frame", "Map recolour" })
     && SettingsLayout.Entries.Single(e => e.Path == "FeatherWidth").Group == "Frame",
     "Frame contains both corners and feather before map colour");
-Check(layout.OpenSetting("Profiles", config) && SettingsLayout.Tabs[layout.SelectedTab] == "Profiles"
-    && layout.OpenSetting("TravelActions", config) && layout.SelectedTab == SettingsLayout.MapTab
+Check(Navigate("Profiles") && SettingsLayout.Tabs[layout.SelectedTab] == "Profiles"
+    && Navigate("TravelActions") && layout.SelectedTab == SettingsLayout.MapTab
     && !config.TravelActions, "Profiles have a page and finding travel does not grant consent");
 Check(new[] { "MapCircle", "SettingsPalette", "SettingsFont", "FramePreset", "NeutralFrame", "QuestLogReplaceJournal",
-    "QuestLogOpenWithMap", "QuestLogPinned", "QuestLogKeepOpenOnShow" }.All(path => !layout.OpenSetting(path, config))
+    "QuestLogOpenWithMap", "QuestLogPinned", "QuestLogKeepOpenOnShow" }.All(path => !Navigate(path))
     && !SettingsLayout.Presets.Any(p => p.Id is "quest-log-opens" or "frame-effects"), "Retired controls cannot appear in search");
-Check(SettingsLayout.Tabs.SequenceEqual(new[] { "Appearance", "Map", "Controls", "Advanced", "Changelog", "Profiles" })
+Check(SettingsLayout.Tabs.SequenceEqual(new[] { "Appearance", "Map", "Controls", "Advanced", "Profiles" })
+    && SettingsLayout.Tabs.Length == SettingsLayout.SubTabs.Length
+    && SettingsLayout.Tabs[SettingsLayout.ProfilesTab] == "Profiles"
     && new SettingsLayout().SelectedTab == SettingsLayout.AppearanceTab && !SettingsLayout.Sections.Contains("Tweaks"),
     "Start on Appearance without duplicate pages");
 Check(!SettingsLayout.Presets.Any(p => p.Id is "map-fade" or "motion"),
     "No bundled fade or motion choices");
 foreach (var tweak in Atlas14.Rendering.TweakCatalog.All.Where(t => !t.Locked))
-    Check(layout.OpenSetting(tweak.ConfigPath, config) && SettingsLayout.Breadcrumb(tweak.ConfigPath) != null,
+    Check(Navigate(tweak.ConfigPath),
         $"Editable tweak has a home: {tweak.ConfigPath}");
-Check(!layout.OpenSetting("PvpMapOnly", config) && layout.OpenSetting("SetFlagOnFateClick", config)
-    && layout.SelectedTab == SettingsLayout.MapTab && !config.SetFlagOnFateClick
-    && layout.OpenSetting("ShowWhatsNew", config) && layout.SelectedTab == SettingsLayout.AdvancedTab,
-    "PvP remains locked, FATE flag and update notices have dedicated homes");
-Check(layout.OpenSetting("FeatherWidth", config), "Return to Appearance");
+Check(!Navigate("PvpMapOnly") && Navigate("SetFlagOnFateClick")
+    && layout.SelectedTab == SettingsLayout.MapTab && !config.SetFlagOnFateClick, "PvP remains locked and FATE flag has a map control");
+Check(Navigate("FeatherWidth"), "Return to Appearance");
 var refused = new SystemConfig { TravelActions = false, PaletteTeleportButton = false, AetheryteChips = false,
     UseAethernetWindow = false, LifestreamButtons = false };
 SettingsLayout.ResetPage(refused, SettingsLayout.MapTab, Array.IndexOf(SettingsLayout.SubTabs[SettingsLayout.MapTab], "Places"));
@@ -87,7 +97,7 @@ if (apply != null) {
     Edit("FadeMode", FadeMode.WhenUnFocused);
     Check(!c.GhostMode && editor(c)?.Path == "FadePercent" && c.FadePercent == .53f && c.GhostOpacity == .28f,
         "Choosing a fade trigger clears click-through without losing either opacity");
-    Check(!SettingsLayout.Presets.Any(p => p.Id == "controls-visibility") && new SettingsLayout().OpenSetting("AutoHideChrome", c), "Auto-hide switch replaces toolbar modes");
+    Check(!SettingsLayout.Presets.Any(p => p.Id == "controls-visibility") && SettingsLayout.Entries.Any(e => e.Path == "AutoHideChrome"), "Auto-hide switch replaces toolbar modes");
     Edit("AnimationSpeed", .77f);
     Edit("Motion.PlayerTrail", true);
     Edit("InterfaceAnimations", Atlas14.Rendering.InterfaceAnimationMode.Off);
@@ -130,12 +140,10 @@ Check(choices.Contains("SecondaryControls.Width(") && choices.Contains("inline: 
     && choices.Contains("current == i ? MaterialButton.Filled : MaterialButton.Outlined") && !choices.Contains("TabPressed("),
     "Preset buttons wrap by measured width and indicate the current choice without tab activation");
 layout.Search = "markers";
-Check(!layout.OpenSetting("not-a-setting", config) && layout.Search == "markers"
+Check(!layout.OpenSection("not-a-section") && layout.Search == "markers"
     && layout.SelectedTab == SettingsLayout.AppearanceTab, "Invalid deep link leaves search and page alone");
 Check(layout.OpenSection("Map", "Quest Log") && layout.SelectedTab == SettingsLayout.MapTab
     && layout.Search.Length == 0, "Section navigation clears the filter");
-var subs = (int[])typeof(SettingsLayout).GetField("chosenSubTab", BindingFlags.Instance | BindingFlags.NonPublic)!
-    .GetValue(layout)!;
 layout.SelectTab(SettingsLayout.AppearanceTab);
 layout.SelectTab(SettingsLayout.MapTab);
 Check(SettingsLayout.SubTabs[layout.SelectedTab][subs[layout.SelectedTab]] == "Quest log & tools",
@@ -188,7 +196,7 @@ Check(!atlas.Contains("Show advanced") && !atlas.Contains("Marker declutter sett
     && typeof(SystemConfig).GetField("ShowAdvancedSettings") == null, "No advanced switch or View shortcut");
 Check(new[] { "FollowPlayer", "FollowOnOpen", "CenterOnOpen",
     "ZoomLocked", "ZoomSpeed", "UseLinearZoom" }.All(path => SettingsLayout.Entries.Single(e => e.Path == path).Group == "Viewport"
-        && SettingsLayout.Breadcrumb(path)!.StartsWith("Map > View > ")), "View groups follow, opening and zoom outside Essentials");
+        && Navigate(path, "Map", "View")), "View groups follow, opening and zoom outside Essentials");
 Check(!SettingsLayout.Presets.Any(p => p.Id is "map-open" or "follow-return" or "spotlight")
     && SettingsLayout.Entries.Single(e => e.Path == "FollowReturnTrigger").Label == "Go back to you",
     "Individual controls replace open, return and spotlight presets");
@@ -218,18 +226,17 @@ var windowRows = Rows("Advanced");
 Check(new[] { "Move window with", "Hide the map when" }.All(q => SettingsLayout.Find(state, "Advanced", q).Length == 3)
     && SettingsLayout.Find(state, "Advanced", "game UI hidden").SingleOrDefault()?.Path == "HideWithGameGui",
     "Retired dropdown terms find the direct switches");
-Check(SettingsLayout.Find(state, "Map", "fate-flag").Any(e => e.Path == "SetFlagOnFateClick")
-    && SettingsLayout.Find(state, "Advanced", "whats-new").Any(e => e.Path == "ShowWhatsNew"),
-    "Existing tweak search terms work in global search");
-Check(!ProfileCodec.Portable.Any(e => e.Path is "SetFlagOnFateClick" or "ShowWhatsNew"),
-    "Moving switches does not make them writable by old profiles");
+Check(SettingsLayout.Find(state, "Map", "fate-flag").Any(e => e.Path == "SetFlagOnFateClick"),
+    "The FATE flag search term works in global search");
+Check(!ProfileCodec.Portable.Any(e => e.Path == "SetFlagOnFateClick"),
+    "Moving the FATE switch does not make them writable by old profiles");
 Check(SettingsLayout.MultiSelects.All(m => m.Id is not ("move-window" or "hide-map"))
     && new[] { "HideWithGameGui", "HideBetweenAreas", "HideInCombat", "MoveHandle", "AltDragMovesWindow", "EnableShiftDragMove" }
-        .All(p => windowRows.Count(row => row == p) == 1 && SettingsLayout.Breadcrumb(p)!.StartsWith("Controls > Window > ")
+        .All(p => windowRows.Count(row => row == p) == 1 && Navigate(p, "Controls", "Window")
             && SettingsLayout.Find(state, "Advanced", "Map Window behaviour").Any(e => e.Path == p)),
     "Six direct, searchable window switches replace the two dropdowns");
-Check(Rows("Map").Contains("SetFlagOnFateClick") && windowRows.Contains("ShowWhatsNew"),
-    "Unique tweak rows are visible without search");
+Check(Rows("Map").Contains("SetFlagOnFateClick"),
+    "FATE flag is visible without search");
 Check(new[] { "ZoomSpeed", "FollowReturnIdleSeconds", "QuestSpotlight", "SpotlightDim", "SpotlightPulse",
     "SpotlightSeconds", "SpotlightGuideLine", "SpotlightHideOthers" }.All(rows.Contains)
     && Rows("Advanced").Contains("DebugMode"), "Fine controls appear without search");
@@ -330,8 +337,6 @@ Interrupted("Subpage A-B-A", () => { layout.SelectTab(SettingsLayout.MapTab, 0);
 Interrupted("Tab A-B-A", () => { layout.SelectTab(SettingsLayout.AppearanceTab); layout.SelectTab(SettingsLayout.MapTab); });
 Interrupted("Query A-B-A", () => { layout.Search = "map"; layout.Search = ""; });
 Interrupted("Same section link", () => layout.OpenSection("Map", "Quest Log"));
-layout.OpenSetting("FeatherWidth", config);
-Interrupted("Same setting link", () => layout.OpenSetting("FeatherWidth", config));
 var windowType = typeof(SettingsLayout).Assembly.GetType("Atlas14.Windows.ConfigurationWindow", true)!;
 var window = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(windowType);
 windowType.GetField("layout", hidden)!.SetValue(window, layout);
